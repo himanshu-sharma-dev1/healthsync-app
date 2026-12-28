@@ -4,6 +4,7 @@ HealthSync connects a patient, an assigned doctor and a clinic administrator aro
 
 **This is a synthetic sandbox.** Use fictional records only. Checkout runs against a local payment ledger, messages stay in the clinic and outgoing mail goes to a private test mailbox.
 
+- [Documentation and demo files](docs/README.md) includes the [captioned video](docs/showcase/walkthrough.mp4), [visual guide](docs/showcase/visual-guide.pdf) and [desktop and phone gallery](docs/showcase/README.md).
 - [Demo walkthrough](docs/MVP_WALKTHROUGH.md) shows one visit across all three workspaces, with the result to check at each step.
 - [Clinic guide](docs/CLINIC.md) covers sign-in, document sharing, reminders, sandbox payment scenarios and remote access.
 - [Structure and verification](docs/CLINIC_STRUCTURE.md) maps the React, Express, MongoDB and Python code, including the browser and restart tests.
@@ -16,6 +17,8 @@ HealthSync connects a patient, an assigned doctor and a clinic administrator aro
 | Admin and reception | Register a patient, book on their behalf, manage doctors and availability, resolve uncertain payments, review delivery status and export daily reports |
 
 Use **Demo guide** on a sandbox dashboard to open the next role in a separate login tab. The guide uses the clinic's actual appointments. It never creates a visit or signs a note for you.
+
+To explore without booking, choose **Sandbox → Patient portal** and open **My records** from the menu. Maya's shared example history starts with four signed visits. Search for `activity journal`, then choose **With prescriptions** to download the fictional prescription. A separately registered patient starts with their own empty history.
 
 ## Start a new local sandbox
 

@@ -1,0 +1,129 @@
+1
+00:00:00,000 --> 00:00:04,000
+HealthSync · One visit, three roles
+Follow Maya through a video consultation, from booking to her next visit.
+
+2
+00:00:04,000 --> 00:00:08,000
+Patient · Start with the patient
+Maya can see her records, medicine schedule and upcoming visits in one place.
+
+3
+00:00:08,000 --> 00:00:11,000
+Patient · Choose a doctor
+She selects Dr. Aditi Rao for a follow-up.
+
+4
+00:00:11,000 --> 00:00:15,000
+Patient · Reserve a time
+The clinic holds a time for checkout and uses the fee from the doctor’s profile.
+
+5
+00:00:15,000 --> 00:00:19,000
+Patient · Try a payment delay
+This sandbox simulates a charge that succeeds before a response arrives.
+
+6
+00:00:19,000 --> 00:00:23,208
+Patient · Keep the booking on hold
+The payment stays under review. Maya can check back without paying twice.
+
+7
+00:00:23,208 --> 00:00:26,792
+Admin · Find the exception
+The same visit appears in the clinic’s payment review queue.
+
+8
+00:00:26,792 --> 00:00:30,500
+Admin · Verify the first attempt
+Staff check the sandbox ledger using the original payment reference.
+
+9
+00:00:30,500 --> 00:00:34,208
+Admin · A verified receipt
+Reception sees the receipt and appointment activity. The journal stays private.
+
+10
+00:00:34,208 --> 00:00:38,208
+Patient · Share reviewed text
+Maya checks the extracted fields and chooses what to share with her doctor.
+
+11
+00:00:38,208 --> 00:00:41,583
+Patient · Check in
+The clinic can see Maya’s arrival. She can join the video room when ready.
+
+12
+00:00:41,583 --> 00:00:45,208
+Doctor · Find the waiting patient
+The doctor’s queue brings checked-in patients and live calls to the top.
+
+13
+00:00:45,208 --> 00:00:49,583
+Doctor · Trace a previous note
+History search finds an exact passage in this patient’s earlier signed visit.
+
+14
+00:00:49,583 --> 00:00:53,083
+Doctor · Read the source
+Dr. Rao checks the signed record, then returns to the current visit.
+
+15
+00:00:53,083 --> 00:00:58,000
+Patient · Meet in the room
+Two browsers connect over WebRTC using simulated devices. Maya controls transcription consent.
+
+16
+00:00:58,000 --> 00:01:03,000
+Doctor · Check the draft sources
+With consent, local speech recognition captured a sample sentence. Dr. Rao reviews it alongside the intake.
+
+17
+00:01:03,000 --> 00:01:07,792
+Doctor · Save privately
+Dr. Rao edits the note, sets a fictional schedule and requests a follow-up. The draft stays private.
+
+18
+00:01:07,792 --> 00:01:12,000
+Doctor · Review before release
+Signing shares this version with Maya and creates the reminder schedule.
+
+19
+00:01:12,000 --> 00:01:16,792
+Patient · Take the record home
+Maya can save the signed summary or download just her prescription. The payment receipt is separate.
+
+20
+00:01:16,792 --> 00:01:21,417
+Patient · Log a scheduled dose
+A due entry can be marked taken, skipped or snoozed. The clinic keeps the prescribed time.
+
+21
+00:01:21,417 --> 00:01:25,417
+Patient · Keep the history
+Maya can review her own reports, correct a mistake and reopen the linked prescription.
+
+22
+00:01:25,417 --> 00:01:29,417
+Patient · Check the original wording
+The assistant quotes the latest signed instructions and links to the source visit.
+
+23
+00:01:29,417 --> 00:01:32,917
+Patient · Book the recheck
+The follow-up starts with the same doctor and the requested date.
+
+24
+00:01:32,917 --> 00:01:37,417
+Patient · Keep both visits linked
+Maya can open the new booking from the original request. The clinic can see it has been arranged.
+
+25
+00:01:37,417 --> 00:01:41,917
+Admin · Review the clinic day
+Staff can drill into a day and export totals for visits, waiting times and sandbox payments.
+
+26
+00:01:41,917 --> 00:01:46,917
+Admin · Close the loop
+Staff see the signed visit and booked recheck. The note, prescription and messages stay private.

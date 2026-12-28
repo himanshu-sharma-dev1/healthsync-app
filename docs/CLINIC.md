@@ -14,13 +14,23 @@ The operator can read the current code from `.clinic/code` in the project direct
 
 | Sandbox portal | Example | Where to start |
 | --- | --- | --- |
-| Patient | Maya Shah | Book appointment |
-| Doctor | Dr. Aditi Rao by default | Patient queue |
+| Patient | Maya Shah | My records |
+| Doctor | Dr. Aditi Rao by default | Clinical records |
 | Admin | Vikram Das | Clinic operations |
 
 Select the same clinician at booking and doctor login. Two other examples, Dr. Ishaan Mehta and Dr. Leela Nair, have independent schedules. Use **Demo guide** on a sandbox dashboard to open another role's login in a fresh tab. Each role signs in separately. Duplicating a signed-in tab can copy its session. The [MVP walkthrough](MVP_WALKTHROUGH.md) includes the expected handoffs.
 
 The server uses a temporary self-signed certificate unless the operator supplies a trusted one. Browsers can display a trust warning or block camera and microphone access. Have the operator install a trusted certificate for regular remote use. The [local setup](#on-a-new-local-machine) is also available for testing.
+
+### Where the examples appear
+
+On first start, Compose gives the shared patient four completed visits and an upcoming appointment in the next available slot with Dr. Rao. All five have sandbox receipts. Each seeded visit is labelled **Fictional example**. The shared accounts can change these examples. Visit dates are relative to the original start and stay fixed across restarts.
+
+- **Patient** — Open **More → My records** or use the phone menu. Search for `activity journal` to find two summaries. Choose **With prescriptions** for the one containing Example A, its reminder schedule and a follow-up. Use **Payments** for receipts and **Medicines** for the practice schedule.
+- **Doctor** — Open **Clinical records**. Dr. Rao sees two of the four signed examples. Dr. Mehta and Dr. Nair each see one. Select the corresponding doctor on the sign-in page.
+- **Admin** — Check appointments, payments and follow-ups. This role cannot open signed clinical notes.
+
+If records look empty, first clear the filters. Registered patients see their own signed visits only. **Open demo patient login** opens the shared patient login in a separate tab and leaves your original session intact. See the [illustrated example](showcase/records-desktop.png).
 
 ### On a new local machine
 
@@ -33,6 +43,8 @@ curl --fail http://127.0.0.1:9019/api/health
 ~~~
 
 Open [local login](http://127.0.0.1:9019/login). This configuration binds the app to IPv4 loopback, with no shared code. It should stay on the development machine. The default port is 9019. `HEALTHSYNC_PORT` changes the local binding. Use `docker compose stop` and `docker compose start` to stop and resume the stack. MongoDB stores records in the `appointments` named volume. Removing that volume deletes clinic data.
+
+For a fresh local practice with the shared logins but no examples, run `HEALTHSYNC_SAMPLE_VISITS=false docker compose up -d --build --wait`. Keep that setting for later updates if you want the practice to remain empty. Changing the setting never removes saved visits. The loader skips the entire practice as soon as any patient has a visit.
 
 ### Update the domain deployment
 

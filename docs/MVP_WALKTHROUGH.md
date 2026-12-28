@@ -4,6 +4,12 @@ The fastest way to try the clinic is to follow a single appointment across three
 
 [Set up or sign in](CLINIC.md) · [Find the code and tests](CLINIC_STRUCTURE.md)
 
+## Explore the examples first
+
+Open **Sandbox → Patient portal → My records**. On desktop, the records link may be under **More**. On a phone, use the top-right menu. The default example history has four signed visits. Search for `activity journal` to narrow it to two. Choose **With prescriptions** to see one. Download the summary and prescription, then find the matching receipt in **Payments**. Use **Clear filters** to return to the full timeline.
+
+The shared sandbox preserves changes, so counts can differ after other visitors use it. A newly registered account has a separate history. See [example records](CLINIC.md#where-the-examples-appear) for each role. To walk through an entire visit yourself, book a fresh slot below.
+
 ## Prepare the workspaces
 
 1. Open **Sandbox** at the clinic's `/login` page. Choose **Patient portal** and sign in as Maya Shah. The domain asks for the private clinic code. A default local installation skips that field.

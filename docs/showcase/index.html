@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HealthSync · Clinic walkthrough</title>
+<style>
+*{box-sizing:border-box}
+html{background:#0b1325;color:#f4f8ff;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{margin:0;background:radial-gradient(ellipse at 50% 10%,#192c50,transparent 68%);min-height:100vh}
+header,main,footer{max-width:1380px;margin:auto;padding:20px clamp(14px,4vw,52px)}
+header,.brand,.row,.bar,.controls,.steps,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer,.bar,.steps{justify-content:space-between}header{border-bottom:1px solid #30405a}
+.brand{font-size:24px;font-weight:800;letter-spacing:-.9px;gap:9px}
+.brand img{width:36px;height:36px}
+button,a,select{color:#cddaf0;border:1px solid #344867;background:#15243e;padding:8px 13px;border-radius:11px;text-decoration:none;cursor:pointer;font-size:14px;font-family:inherit;font-weight:600;line-height:1.5;min-height:40px}
+button:hover,a:hover,select:hover{color:white;border-color:#53dbff}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #60ddff;outline-offset:3px}
+button[aria-pressed=true],.video{background:#9ae9ff;border-color:#a2eaff;color:#0b1a32}
+p{font-size:16px;color:#bdcde6;margin:5px 0 18px;max-width:850px}
+h1{font-size:clamp(26px,3.5vw,38px);margin:3px 0 0;letter-spacing:-1.2px;line-height:1.22}
+h2{font-size:18px;margin:0 0 10px}
+.eyebrow{color:#6ce4fb;letter-spacing:1.5px;font-weight:700;font-size:13px;text-transform:uppercase;margin-top:24px}
+.bar{gap:16px}.row,.controls{gap:7px}
+.controls button,.steps button{padding-inline:12px}.controls{flex-wrap:wrap}
+.stage{border-radius:19px;border:1px solid #324766;padding:10px;background:#0c1629;text-align:center;line-height:0;box-shadow:0 14px 48px #05091455}
+#image{width:100%;height:auto;max-height:76vh;object-fit:contain;border-radius:12px}
+.stage.phone{max-width:426px;margin:auto}.stage.phone img{max-height:none}
+.stage a{display:block;background:none;border:none;margin:0;padding:0;line-height:0;min-height:0}
+.steps{margin:12px 0 20px;gap:12px}
+select{max-width:100%;width:min(100%,370px);text-overflow:ellipsis}
+section{margin:30px auto;border-top:1px solid #354863;padding-top:18px}
+section a{display:inline-block;margin:3px 3px 3px 0}
+footer{font-size:13px;color:#9eb4d4;border-top:1px solid #354863}
+@media(max-width:790px){.bar{gap:10px}.steps{display:grid;grid-template-columns:1fr 1fr}.steps select{grid-row:1;grid-column:1/3;width:100%}.stage{padding:5px}.steps button{width:100%}p{font-size:15px}.row button{padding-inline:10px}.controls button{padding-inline:10px}.brand{font-size:21px}.eyebrow{margin-top:15px}}
+</style>
+<header>
+ <div class="brand"><img src="clinic.svg" alt="">HealthSync</div>
+ <nav class="row" aria-label="Materials">
+  <a class="video" href="walkthrough.mp4">Watch the demo ↗</a>
+  <a href="visual-guide.pdf">Visual guide</a>
+  <a href="#samples">Sample PDFs</a>
+ </nav>
+</header>
+<main>
+ <div class="bar">
+  <nav class="row" id="roles" aria-label="Choose a workspace"></nav>
+  <div class="controls">
+   <div class="row" id="theme" aria-label="Screenshot theme" role="group"></div>
+   <div class="row" id="size" aria-label="Screen size" role="group"></div>
+  </div>
+ </div>
+ <div aria-live="polite">
+  <div class="eyebrow" id="tag"></div>
+  <h1 id="title"></h1>
+  <p id="text"></p>
+ </div>
+ <div class="steps"><button id="prev">← Previous</button><select id="choose" aria-label="Jump to a screen"></select><button id="next">Next →</button></div>
+ <div class="stage" id="stage"><a id="zoom" href="#" target="_blank" rel="noopener" title="Open the full-size screenshot"><img id="image" alt=""></a></div>
+ <section id="samples">
+  <h2>Example downloads</h2>
+  <p>All three files come from the same fictional visit in an isolated sandbox. The receipt includes the payment. The separate prescription leaves out the general consultation note.</p>
+  <a href="samples/receipt.pdf">Receipt</a>
+  <a href="samples/prescription.pdf">Prescription</a>
+  <a href="samples/summary.pdf">Visit summary</a>
+ </section>
+ <section>
+  <h2>Try the workflow</h2>
+  <p>These are screenshots. Use the arrow keys to browse, or open a picture at full size. The video follows one booking across all roles. Its independent demo run uses simulated devices. The clinic mailbox captures test messages, and no real payments are taken.</p>
+  <a href="../MVP_WALKTHROUGH.md">Visit walkthrough</a>
+  <a href="../CLINIC.md">Access and limits</a>
+  <a href="../CLINIC_STRUCTURE.md">Structure and tests</a>
+  <a href="walkthrough.srt">Video captions</a>
+ </section>
+</main>
+<footer><span>HealthSync · Outpatient clinic</span><span>Fictional data only · India Standard Time</span></footer>
+<script>
+const entries=[["Start", "home", "An outpatient visit", "One appointment connects a patient, an assigned doctor and the clinic desk. The clinic uses fictional information and a shared sandbox."], ["Start", "directory", "Meet the doctors", "Compare languages, specialties and consultation fees in the public directory. Choosing a clinician carries that choice through patient sign-in."], ["Start", "login", "Choose your workspace", "Open the patient, doctor and admin portals in separate tabs. This local example has no access code. The hosted sandbox asks for the private clinic code."], ["Start", "guide", "Try another role", "The demo guide links to the next step and can open a separate sign-in tab. Each person signs in independently."], ["Patient", "patient", "Maya’s dashboard", "Check the next visit, open a recheck or jump to a scheduled dose. The dashboard distinguishes an earlier visit from the action that is still due."], ["Patient", "book", "Choose a consultation", "Filter the available doctors, choose a day and reserve an opening. If a day is full, look for the next available slot."], ["Patient", "checkout", "Pay for a held slot", "The reservation has a 15-minute hold. An approved payment produces a receipt. A delayed response keeps the original attempt open for review."], ["Patient", "visit", "Get ready for the call", "Check in, edit the reason and save a calendar event. A doctor’s presence in the video room is separate from check-in."], ["Patient", "document", "Share a reviewed document", "The browser can read text, Markdown or a selectable-text PDF. Confirm the fields and text before sharing. The original file stays on the device."], ["Patient", "inbox", "Find a conversation", "Search visits and messages. Unread conversations and conversations awaiting a reply have separate filters."], ["Patient", "messages", "Keep the visit in context", "The thread connects one patient and one assigned doctor. Draft messages stay with the correct conversation in the current tab."], ["Patient", "records", "Search signed visits", "Find a previous note, prescription or amendment. Doctor drafts stay private until release."], ["Patient", "record", "Read the signed version", "Open the summary and patient instructions. The visit keeps a history of revisions, with older PDF exports clearly marked."], ["Patient", "medicines", "Track a schedule", "Today, Scheduled, Week and History use the clinic’s clock. A patient can snooze an alert or report a due entry as taken or skipped."], ["Patient", "prescription", "Check the prescription", "The entry links to its own signed version. If it has been superseded, the earlier record is labeled and a link leads to the current visit."], ["Patient", "notifications", "Act on a reminder", "Open the exact scheduled entry from a reminder. Reading the alert and reporting a dose are separate actions."], ["Patient", "billing", "Review verified receipts", "Inspect a payment, check an uncertain attempt or download a receipt showing the net amount after any sandbox refund."], ["Patient", "profile", "Set reminder preferences", "Choose English or Hindi reminders, a quiet period in IST, and in-app alerts or private test mail. Reminder preferences leave the prescribed time unchanged."], ["Patient", "assistant", "Check the source", "The assistant quotes the latest signed instructions and links back to the appointment. It does not make treatment decisions."], ["Doctor", "doctor", "See who is ready", "Filter the queue by actual room presence, check-in or a consultation in progress. A doctor can also open unfinished drafts."], ["Doctor", "appointments", "Review the schedule", "Look up a visit by date and status. The doctor sees only assigned appointments."], ["Doctor", "schedule", "Set practice hours", "Manage working times and days away. Availability and reservations use the same clinic schedule."], ["Doctor", "consultation", "Review the intake", "Read the patient’s reason and reviewed document, see earlier visits and start the consultation."], ["Doctor", "source", "Trace a history result", "Search for passages from previous signed records with the same patient. Open the source and use Back to current visit to resume the editor."], ["Doctor", "video", "Meet over WebRTC", "Preview the microphone and camera or join with audio only. Transcription requires the patient’s consent and each participant’s microphone choice."], ["Doctor", "review", "Check a correction", "The revision preview identifies changed sections and can expand the previous signed record. A summary-only correction preserves the existing medicine reminders."], ["Admin", "admin", "Run the clinic", "Find payment checks, waiting follow-ups and recent activity. Reception can register and check in a patient without reading their clinical notes."], ["Admin", "reception", "Book at reception", "Find or register a patient, choose an opening and collect the sandbox payment. The patient supplies private information separately."], ["Admin", "follow-ups", "Coordinate the recheck", "Take ownership, preview an invitation and wait for a reply. Staff can arrange a linked appointment when the patient requests help."], ["Admin", "users", "Manage access", "Review pending doctors and change access with confirmation. Patients and clinicians have different workspaces and permissions."], ["Admin", "deliveries", "Check test deliveries", "Inspect the private mail queue. A captured email confirms sandbox acceptance only. Messages do not go to external addresses."], ["Admin", "reports", "Review daily totals", "Compare completed and missed visits, time from check-in to start, and verified payments. The CSV export contains aggregate data."], ["Admin", "audit", "Trace an appointment", "Filter by date, patient or appointment number. The operational timeline covers booking, payment and handoffs without exposing the note or messages."]]
+const el=k=>document.getElementById(k)
+let index=0,theme='Dark',size=matchMedia('(max-width:650px)').matches?'Phone':'Desktop'
+function tabs(key,values,click) {
+ for(const v of values) {
+   const b=document.createElement('button')
+   b.textContent=v
+   b.onclick=()=>{click(v);show()}
+   el(key).append(b)
+ }
+}
+tabs('roles',[...new Set(entries.map(r=>r[0]))],v=>index=entries.findIndex(r=>r[0]===v))
+tabs('theme',['Dark','Light'],v=>theme=v)
+tabs('size',['Desktop','Phone'],v=>size=v)
+function show(){
+ const [role,id,title,body]=entries[index]
+ const assets='screens/'+size.toLowerCase()+'/'+theme.toLowerCase()+'/'+id+'.png'
+ el('tag').textContent=role+'   /   '+String(index+1).padStart(2,'0')+' of '+entries.length
+ el('title').textContent=title
+ el('text').textContent=body
+ el('choose').value=index
+ el('stage').classList.toggle('phone',size==='Phone')
+ el('image').alt=role+' · '+title+' · '+size+' · '+theme
+ el('image').src=assets
+ el('zoom').href=assets
+ for(const [key,choice] of [['roles',role],['size',size],['theme',theme]]){
+  for(const b of el(key).children)b.setAttribute('aria-pressed',String(b.textContent===choice))
+ }
+}
+entries.forEach(([role,id,name],i)=>el('choose').add(new Option((i+1)+' · '+name,i)))
+function move(n){index=(index+n+entries.length)%entries.length;show()}
+el('choose').onchange=e=>{index=Number(e.target.value);show()}
+el('prev').onclick=()=>move(-1)
+el('next').onclick=()=>move(1)
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT'||e.altKey||e.metaKey||e.ctrlKey)return
+ if(e.key==='ArrowRight')move(1)
+ if(e.key==='ArrowLeft')move(-1)
+})
+show()
+</script>
+</html>

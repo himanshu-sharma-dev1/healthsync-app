@@ -43,6 +43,7 @@ The production build serves one React application from Express. The domain profi
 | `client/src/clinic/features/SandboxGuide.tsx` | Role-specific demo steps and separate sign-in links |
 | `server/src/index.js` and `server/src/clinic/app.js` | Process startup, MongoDB, Express and WebSocket lifecycle, static front end and five-second worker |
 | `server/src/clinic/identity.js`, `administration.js` and `server/src/models/User.js` | Accounts, demo identities, profile, sessions, access changes and practice details |
+| `server/src/clinic/samples.js` | Initial fictional history, practice reminder schedule and matched sandbox payments for the shared patient |
 | `server/src/clinic/visits.js` and `care-schema.js` | Visit document, active-slot constraints, projection for each role, event history and follow-up links |
 | `server/src/clinic/scheduling.js` and `billing.js` | Availability, booking, holds, arrival, missed visits, payment attempts, receipts, refunds and cancellations |
 | `server/src/clinic/rooms.js`, `records.js` and `assistant.js` | Room admission, participant messaging, draft revision checks, releases, dose reports and constrained assistant tools |
@@ -54,6 +55,8 @@ The production build serves one React application from Express. The domain profi
 The original React pages and the previous server entry at `server/src/prototype.js` remain available for comparison. The clinic entry does not mount the prototype's payment, demo-success or consultation routes. Use a dedicated clinic database. There is no automatic import of prototype data.
 
 ## Data ownership and failure behavior
+
+The server loads examples only when both `CLINIC_SANDBOX` and `CLINIC_SAMPLE_VISITS` are true. Compose enables both by default. After account and index setup, the loader skips any practice with existing visits. For an empty practice it selects verified, enabled demo identities by address and role. Example visits use the ordinary MongoDB collection, availability checks for the future booking, dose planner, receipt formatter and role projections. A cancellation therefore releases an actual sandbox slot and matches a sandbox charge. The browser receives a `sample` flag for labelling these visits. There is no client-side fallback history.
 
 - **Identity** • A sandbox role opens a seeded example account. Newly registered users are patients. An administrator creates and approves doctors. Server sessions expire after 12 hours. The browser holds the session in tab storage. Theme and navigation language persist in local storage. A doctor can move between the visit and room while editing. Save the draft to persist it across a refresh.
 - **Booking** • An active reservation constrains both doctor and patient at a start time through two unique indexes. Each patient booking request carries a unique reference. Repeating the reference with different data fails. The server uses the approved doctor's schedule and snapshots the specialty and price. Fees on visits are in paise. Dates and slots are interpreted in Asia/Kolkata. A user can book up to 90 days out.
@@ -103,6 +106,7 @@ Run from the repository root on a Linux Docker host with Node 22, npm, Python 3 
 ~~~
 
 - `check.sh` runs the Python tests, clinic API integration tests, existing frontend tests, TypeScript checks, Vite build, legacy API compatibility tests and Chromium journeys. The server and browser tests create uniquely named test databases and drop only their own databases on normal exit. Synthetic delivery tests use the configured mail sink. The legacy status-code checks alone cannot verify a payment or a video stream.
+- `server/test/samples.integration.js` checks both startup switches, signed records, doctor and admin visibility, an empty personal account, slot release, a refund and restart persistence. `client/e2e/history.spec.ts` checks the separate demo tab, the transition from empty to signed history, result counts, filters and links to the original visit.
 - `server/test/persistence.js` starts a disposable MongoDB container on its own internal network. It exercises code-gated entry, restarts the app and database during an uncertain payment, reconciles it after restart and tests manual care with the assistant unavailable. It leaves the running Compose database alone.
 - `check-call.sh` needs a built client. It starts a disposable coturn container without publishing ports, requires relay candidates in both browsers and verifies selected connection statistics and received video. The ordinary browser test uses direct local candidates. Both use simulated Chromium devices. Run these checks sequentially so they do not share Playwright output files.
 
