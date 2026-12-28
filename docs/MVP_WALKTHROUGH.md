@@ -32,7 +32,7 @@ The fastest way to try the clinic is to follow a single appointment across three
 ## Try the assistant with a source you can check
 
 - **During a call**, the patient may allow transcription. Each person separately enables capture of their own microphone. Speak a short fictional sentence in English. Review the recognized text and the sources in **Prepare draft**. The doctor decides what to include. Withdrawing consent stops further transcription. Existing text remains on the visit.
-- **On a return visit**, the same doctor can search previous signed records for “activity journal”. Choose **Find passages** and **Open source**. Compare the displayed text with the signed record. A first visit may have no matches.
+- **On a return visit**, the same doctor can search previous signed records for “activity journal”. Choose **Find passages** and **Open source**. Compare the displayed text with the signed record. **Back to current visit** restores the editor and local text in the same tab. During a video call the source opens in a dialog so the call stays connected. A first visit may have no matches.
 - **As the patient**, try **My latest instructions**. Check the answer against the signed summary. A question about messages awaiting a reply uses sender and time, without sending conversation text to the assistant.
 - **As the administrator**, compare totals with the practice report for the same date. An approved sandbox payment made today for a future visit counts today in revenue and on the future date in the appointment list.
 
@@ -47,7 +47,7 @@ The local assistant helps find information, transcribe consented speech and extr
 | Select an unreadable PDF or remove a document | The patient can paste corrected text. Only deliberately shared text is visible to the doctor. | `preparation.spec.ts` |
 | Amend a signed prescription with the patient's tab still open | A fresh export rechecks the release. Earlier summaries say **SUPERSEDED** on every page. The current prescription uses the latest revision. | `documents.spec.ts` |
 | Save a newer draft in a second doctor tab | An obsolete preview cannot be signed. Compare the versions and choose the copy to load. An amendment that only corrects the summary preserves pending dose links. | `amendments.spec.ts` |
-| Snooze an alert, then correct a recorded dose | The scheduled time stays fixed. The record shows the correction. | `medicines.spec.ts` |
+| Snooze an alert, then correct a recorded dose | The scheduled time stays fixed. The record shows the correction. After a prescription change, **View earlier prescription** opens the signed version for that report and marks it as superseded. | `medicines.spec.ts` |
 | Switch between two conversations | Each visit retains its own unsent text in the current tab. Reading one conversation leaves unrelated alerts alone. | `messages.spec.ts` |
 | Request help with a follow-up | Staff can own the task, send an invitation and book a linked visit without seeing the signed note. | `follow-ups.spec.ts` |
 

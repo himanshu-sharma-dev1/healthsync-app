@@ -1,5 +1,6 @@
 import { needsReply } from '../features/Messages';
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   AlarmClock,
   ArrowRight,
@@ -669,13 +670,23 @@ export function AdminHome() {
   );
 }
 export function VisitHeader({ v }: { v: Visit }) {
-  const { me, go } = useClinic();
+  const { me, go, open, visits } = useClinic();
+  const { state } = useLocation();
+  const from =
+    me.role === 'doctor' && state?.returnVisit
+      ? visits.find(
+          (row) =>
+            row.id === state.returnVisit &&
+            row.patient.id === v.patient.id &&
+            row.doctor.id === v.doctor.id,
+        )
+      : undefined;
   const who = me.role === 'patient' ? v.doctor : v.patient;
   return (
     <div className="page-heading">
       <div>
-        <button className="link" onClick={() => go('appointments')}>
-          ← Appointments
+        <button className="link" onClick={() => (from ? open(from) : go('appointments'))}>
+          {from ? '← Back to current visit' : '← Appointments'}
         </button>
         <div className="person">
           <Avatar name={who.name} size={52} />

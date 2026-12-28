@@ -6,7 +6,7 @@ test('patient controls alert preferences and can correct a self-report without c
   browser,
   request,
 }) => {
-  const { login, sign, visit } = await sampleVisit(request, 'Devika', 45);
+  const { login, sign, visit, update } = await sampleVisit(request, 'Devika', 45);
   const doseAt = Math.floor((Date.now() + 4000) / 60000) * 60000;
   const clinicTime = new Date(doseAt + 19800000).toISOString();
   const signed = await sign({
@@ -35,6 +35,11 @@ test('patient controls alert preferences and can correct a self-report without c
   await expect.poll(() => Date.now(), { timeout: 6000 }).toBeGreaterThanOrEqual(doseAt);
   await page.goto('/patient/home');
   await page.getByRole('button', { name: /Example M.*IST.*Scheduled/ }).click();
+  await expect(page).toHaveURL('/patient/medicines?entry=' + signed.doses![0].id);
+  await page.getByRole('button', { name: 'View prescription' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('button', { name: 'Download prescription' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(page).toHaveURL('/patient/medicines?entry=' + signed.doses![0].id);
   await page.getByRole('button', { name: 'Show full schedule' }).click();
   await expect(page).toHaveURL('/patient/medicines');
@@ -74,6 +79,23 @@ test('patient controls alert preferences and can correct a self-report without c
   await expect(page.getByRole('button', { name: '0 Active prescriptions' })).toBeVisible();
   await page.getByRole('button', { name: 'Prescriptions', exact: true }).click();
   await expect(page.locator('.visit-line')).toContainText('Aditi Rao');
+  const correction = await update(visit.id, 'draft', {
+    revision: signed.revision,
+    summary: 'New fictional note',
+    instructions: 'Later visit directions',
+    medicines: [],
+    followUp: '',
+  });
+  await update(visit.id, 'sign', { revision: correction.revision });
+  await page.goto('/patient/medicines');
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await page.getByRole('button', { name: 'View earlier prescription' }).click();
+  await expect(sheet).toContainText('Superseded revision 1');
+  await expect(sheet).toContainText('Example M');
+  await expect(sheet).not.toContainText('Later visit directions');
+  await expect(sheet.getByRole('button', { name: 'Download prescription' })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Open full visit' }).click();
+  await expect(page.getByText('Later visit directions')).toBeVisible();
 });
 
 test('a reminder opens the exact dose, snoozing preserves its time, and a replaced reminder cannot be recorded', async ({

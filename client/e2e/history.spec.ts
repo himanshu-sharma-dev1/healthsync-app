@@ -16,6 +16,8 @@ test('return visits show linked signed sources, searchable records and exact pat
   await loginDemo(doctor, 'Doctor');
   await doctor.goto('/doctor/visit/' + next.id);
   await expect(doctor.getByRole('heading', { name: 'Previous visits' })).toBeVisible();
+  await doctor.getByRole('button', { name: 'Start consultation' }).click();
+  await doctor.getByLabel('Visit summary').fill('Working copy from the later visit');
   await doctor.getByLabel('Search signed history').fill('What did we discuss about the evening journal?');
   await doctor.getByRole('button', { name: 'Find passages' }).click();
   await expect(doctor.locator('.source-answer').first()).toContainText(
@@ -27,7 +29,9 @@ test('return visits show linked signed sources, searchable records and exact pat
     .getByRole('button', { name: /Open source/ })
     .click();
   await expect(doctor).toHaveURL(new RegExp(visit.id + '$'));
-  await doctor.goto('/doctor/visit/' + next.id);
+  await doctor.getByRole('button', { name: /Back to current visit/ }).click();
+  await expect(doctor).toHaveURL(new RegExp(next.id + '$'));
+  await expect(doctor.getByLabel('Visit summary')).toHaveValue('Working copy from the later visit');
   await doctor.getByRole('button', { name: 'Patient timeline' }).click();
   await expect(doctor.getByLabel('Patient records')).toHaveValue(visit.patient.id);
   await expect(doctor.getByText('A fictional evening journal was discussed.')).toBeVisible();

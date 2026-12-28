@@ -419,8 +419,8 @@ function BackgroundPanel({ v }: { v: Visit }) {
   );
 }
 export function VisitPage({ v }: { v: Visit }) {
-  const { me, go } = useClinic();
-  const [writing, setWriting] = useState(!!v.draft);
+  const { me, go, edits } = useClinic();
+  const [writing, setWriting] = useState(!!v.draft || edits.has(v.id));
   const { run, busy, error } = useAction();
   const [missed, setMissed] = useState(false);
   const canJoin = ['in-progress', 'confirmed'].includes(v.status) && me.role !== 'admin';

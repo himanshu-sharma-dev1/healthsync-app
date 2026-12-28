@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, CalendarDays, Download, History, Pill, Search, Sparkles } from 'lucide-react';
 import { api, appointment, stamp, title, useAction, useClinic, when } from '../api';
 import { Dialog, Empty, Heading, Panel, Problem, VisitList } from '../ui';
@@ -245,9 +245,10 @@ type Passages = {
 };
 export function VisitHistory({ v, inRoom = false }: { v: Visit; inRoom?: boolean }) {
   const { visits, go } = useClinic();
+  const navigate = useNavigate();
   const { busy, error, run, clear } = useAction();
   const [input, setInput] = useState('');
-  const [source, setSource] = useState<Visit>();
+  const [sourceId, setSourceId] = useState<string>();
   const [matches, setMatches] = useState<Passages>();
   const previous = visits
     .filter(
@@ -258,6 +259,7 @@ export function VisitHistory({ v, inRoom = false }: { v: Visit; inRoom?: boolean
         row.records?.length,
     )
     .sort((a, b) => b.start.localeCompare(a.start));
+  const source = previous.find((row) => row.id === sourceId);
   const last = previous[0];
   if (!last)
     return inRoom ? null : (
@@ -275,8 +277,8 @@ export function VisitHistory({ v, inRoom = false }: { v: Visit; inRoom?: boolean
     ),
   );
   const show = (id: string) => {
-    if (inRoom) setSource(previous.find((row) => row.id === id));
-    else go('visit/' + id);
+    if (inRoom) setSourceId(id);
+    else navigate('/doctor/visit/' + id, { state: { returnVisit: v.id } });
   };
   return (
     <Panel
@@ -380,7 +382,7 @@ export function VisitHistory({ v, inRoom = false }: { v: Visit; inRoom?: boolean
         })}
       </div>
       {source && (
-        <Dialog title={'Signed visit · ' + when(source.date)} close={() => setSource(undefined)}>
+        <Dialog title={'Signed visit · ' + when(source.date)} close={() => setSourceId(undefined)}>
           <Record v={source} record={latest(source)} />
         </Dialog>
       )}

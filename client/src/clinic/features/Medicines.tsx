@@ -16,6 +16,7 @@ import {
 } from '../api';
 import { Dialog, Empty, Heading, Panel, Problem, Status } from '../ui';
 import type { Dose } from '../types';
+import { Record } from './History';
 
 const offset = (day: string, delta: number) =>
   new Date(Date.parse(day) + delta * 86400000).toISOString().slice(0, 10);
@@ -117,6 +118,10 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
   const [filter, setFilter] = useState('Today');
   const [limit, setLimit] = useState(14);
   const [editing, setEditing] = useState('');
+  const [prescription, setPrescription] = useState<{ visit: string; revision: number }>();
+  const visit = prescription && visits.find((v) => v.id === prescription.visit);
+  const record = visit?.records?.find((r) => r.revision === prescription?.revision);
+  const earlier = !!record && record.revision !== visit?.records?.at(-1)?.revision;
   const [now, update] = useState(Date.now);
   useEffect(() => {
     const clock = window.setInterval(() => update(Date.now()), 5000);
@@ -249,8 +254,11 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
                 ))}
               </details>
             )}
-            <button className="link" onClick={() => go('visit/' + d.visit)}>
-              View prescription
+            <button
+              className="link"
+              onClick={() => setPrescription({ visit: d.visit, revision: d.revision })}
+            >
+              {d.current ? 'View prescription' : 'View earlier prescription'}
             </button>
           </div>
           {d.status === 'scheduled' && Date.parse(d.at) <= now ? (
@@ -292,6 +300,28 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
         <button className="secondary wide spaced" onClick={() => setLimit(limit + 14)}>
           Show more · {list.length - limit} remaining
         </button>
+      )}
+      {visit && record && (
+        <Dialog
+          title={earlier ? 'Earlier prescription' : 'Prescription'}
+          close={() => setPrescription(undefined)}
+        >
+          <div className="stack">
+            {earlier && (
+              <div className="hint">
+                <b>Superseded revision {record.revision}</b>
+                <p>
+                  This is the signed record for that log entry. Open the full visit to see the latest
+                  instructions.
+                </p>
+              </div>
+            )}
+            <Record v={visit} record={record} />
+            <button className="link" onClick={() => go('visit/' + visit.id)}>
+              Open full visit
+            </button>
+          </div>
+        </Dialog>
       )}
       {correction && (
         <Dialog
