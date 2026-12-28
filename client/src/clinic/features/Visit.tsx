@@ -7,6 +7,7 @@ import { FollowUpCard } from './FollowUps';
 import { VisitHeader } from '../portals/Home';
 import { Thread } from './Messages';
 import { Record, VisitHistory } from './History';
+import { Changes, NotePreview } from './NotePreview';
 import { Checkout } from './Checkout';
 import { VisitPreparation, Presence, VisitProgress } from './VisitPreparation';
 
@@ -108,9 +109,10 @@ function MedicineFields({
 export function Editor({ v, done, inRoom = false }: { v: Visit; done: () => void; inRoom?: boolean }) {
   const { run, busy, error, clear } = useAction();
   const { edits } = useClinic();
+  const signed = v.records?.at(-1);
   const latest = (): Draft =>
     v.draft ||
-    v.records?.at(-1) || {
+    signed || {
       summary: '',
       instructions: '',
       followUp: '',
@@ -121,6 +123,18 @@ export function Editor({ v, done, inRoom = false }: { v: Visit; done: () => void
   const [form, setForm] = useState<Draft>(() => edits.get(v.id) || latest());
   const [saved, setSaved] = useState(!!v.draft && !edits.has(v.id));
   const [review, setReview] = useState(false);
+  const [compare, setCompare] = useState(false);
+  const [releaseSeen, setReleaseSeen] = useState(signed?.revision);
+  const newer = (v.revision ?? 0) > form.revision || signed?.revision !== releaseSeen;
+  function loadNewer() {
+    edits.delete(v.id);
+    setForm(latest());
+    setSaved(!!v.draft);
+    setReleaseSeen(signed?.revision);
+    setSuggestion(undefined);
+    clear();
+    setCompare(false);
+  }
   function patch(value: Partial<Draft>) {
     const next = { ...form, ...value };
     edits.set(v.id, next);
@@ -136,6 +150,7 @@ export function Editor({ v, done, inRoom = false }: { v: Visit; done: () => void
         className="stack"
         onSubmit={(e) => {
           e.preventDefault();
+          if (newer || busy || saved) return;
           run(async () => {
             const next = await api<Visit>(appointment(v.id, 'draft'), form);
             if (edits.get(v.id) && edits.get(v.id) !== form) {
@@ -150,6 +165,15 @@ export function Editor({ v, done, inRoom = false }: { v: Visit; done: () => void
           });
         }}
       >
+        {newer && (
+          <div className="hint" role="alert">
+            <b>A newer version is available</b>
+            <p>Your text is still here. Compare it with the current version before saving or signing.</p>
+            <button type="button" className="secondary" onClick={() => setCompare(true)}>
+              Compare versions
+            </button>
+          </div>
+        )}
         <div className="split">
           <small>Draft visible only to the assigned doctor.</small>
           {v.status === 'in-progress' && (
@@ -284,19 +308,19 @@ export function Editor({ v, done, inRoom = false }: { v: Visit; done: () => void
           Follow-up date (optional)
           <input
             type="date"
-            min={today()}
+            min={signed?.followUp === form.followUp ? undefined : today()}
             value={form.followUp}
             onChange={(e) => patch({ followUp: e.target.value })}
           />
         </label>
         {!review && <Problem error={error} />}
         <div className="wrap">
-          <button disabled={busy || saved} className="secondary">
+          <button disabled={newer || busy || saved} className="secondary">
             {saved ? 'Draft saved' : 'Save draft'}
           </button>
           <button
             type="button"
-            disabled={!saved || busy || !form.summary || !form.instructions}
+            disabled={newer || !saved || busy || !form.summary || !form.instructions}
             className="primary"
             onClick={() => {
               clear();
@@ -313,32 +337,50 @@ export function Editor({ v, done, inRoom = false }: { v: Visit; done: () => void
           )}
         </div>
       </form>
+      {compare && (
+        <Dialog title="Compare versions" close={() => setCompare(false)}>
+          <div className="stack">
+            <div>
+              <h3>Your copy · Revision {form.revision}</h3>
+              <NotePreview note={form} />
+            </div>
+            <div>
+              <h3>
+                {v.draft ? 'Saved draft' : 'Signed version'} · Revision {latest().revision}
+              </h3>
+              <NotePreview note={latest()} />
+            </div>
+            <p>
+              Loading the newer version replaces your local text. Copy any edits you want to keep first.
+            </p>
+            <div className="wrap">
+              <button className="secondary" onClick={() => setCompare(false)}>
+                Keep editing locally
+              </button>
+              <button className="primary" onClick={loadNewer}>
+                Load newer version
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
       {review && (
         <Dialog title="Review before release" close={() => setReview(false)}>
           <div className="stack">
             <p>
               For <b>{v.patient.name}</b> · {when(v.date)}
             </p>
-            <p className="prose">{form.summary}</p>
-            <p className="prose">{form.instructions}</p>
-            {form.medicines.map((m, i) => (
-              <div key={i}>
-                <b>{m.name}</b>
-                <p>{m.instructions}</p>
-                <small>
-                  {m.times.join(', ')} IST · {m.days} days from {m.start}
-                </small>
-              </div>
-            ))}
-            {form.followUp && <b>Follow-up {form.followUp}</b>}
-            <div className="hint">
-              Signing completes the visit and shares this revision with the patient. It replaces previous
-              pending reminders. Check the name, dates and every instruction.
-            </div>
+            {signed && !newer && <Changes before={signed} after={form} />}
+            <NotePreview note={form} />
+            {newer ? (
+              <Problem error="A newer version is available. Close this preview and compare versions." />
+            ) : (
+              <p>Signing shares this revision with the patient. Check the name, dates and instructions.</p>
+            )}
             <Problem error={error} />
             <button
               className="primary"
-              disabled={busy}
+              disabled={busy || newer}
               onClick={() =>
                 run(async () => {
                   await api(appointment(v.id, 'sign'), { revision: form.revision });

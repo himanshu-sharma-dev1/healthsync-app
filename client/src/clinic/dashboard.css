@@ -1,3 +1,26 @@
+.note-preview {
+  background: var(--surface);
+  border: var(--border);
+  border-radius: 14px;
+  margin-top: 8px;
+  padding: 4px 16px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.note-preview > div {
+  padding: 12px 0;
+}
+.note-preview > div + div,
+.note-item + .note-item {
+  border-top: var(--border);
+}
+.note-preview small {
+  margin-bottom: 4px;
+}
+.note-item + .note-item {
+  margin-top: 8px;
+  padding-top: 8px;
+}
 .greeting {
   display: inline-grid;
   place-items: center;

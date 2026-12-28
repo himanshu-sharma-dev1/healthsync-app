@@ -977,3 +977,40 @@ test('the patient must review a private visit document before sharing it and onl
   await send(patient).expect(409);
   assert.equal((await getVisit(doctor, id)).preparation.body, document.body);
 });
+
+test('correcting a note retains a snooze and the original recheck even after its date passes', async (t) => {
+  const { patient, id, doctor } = await confirm(61);
+  const start = nextDate(clinicDate(), -1);
+  const at = Date.parse(start + 'T23:00:14+05:30');
+  t.mock.timers.enable({ apis: ['Date'], now: at });
+  const med = { name: 'Example R', instructions: 'Sample only', times: ['23:00'], days: 1, start };
+  const contents = { instructions: 'Sample instructions', medicines: [med], followUp: start };
+  async function release(revision, changes = {}, expected = 200) {
+    const draft = { ...contents, summary: 'Note version ' + (revision + 1), revision, ...changes };
+    await act(doctor, id, 'draft', draft).expect(200);
+    return (await act(doctor, id, 'sign', { revision: revision + 1 }).expect(expected)).body;
+  }
+  await act(doctor, id, 'start').expect(200);
+  const initial = await release(0);
+  const entry = initial.doses[0];
+  await act(patient, id, 'dose', { id: entry.id, status: 'snooze' }).expect(200);
+  const corrected = await release(1);
+  assert.equal(corrected.doses.length, 1);
+  assert.equal(corrected.doses[0].id, entry.id);
+  assert.equal(corrected.doses[0].remindAt, new Date(at + 10 * 60000).toISOString());
+  assert.equal(corrected.doses[0].revision, 2);
+  t.mock.timers.setTime(at + 2 * 3600000);
+  const later = await release(2);
+  assert.equal(later.followUp.date, start);
+  assert.equal(later.doses[0].id, entry.id);
+  assert.equal(later.doses[0].at, entry.at);
+  assert.equal(later.records.length, 3);
+  await release(3, { followUp: nextDate(start, -1) }, 400);
+  await release(4, { medicines: [{ ...med, name: 'A different expired item' }] }, 400);
+  const unchanged = await getVisit(patient, id);
+  assert.equal(unchanged.records.length, 3);
+  assert.equal(unchanged.doses[0].id, entry.id);
+  const fresh = await release(5, { medicines: [{ ...med, start: nextDate(start, 3) }] });
+  assert.equal(fresh.doses.length, 1);
+  assert.notEqual(fresh.doses[0].id, entry.id);
+});

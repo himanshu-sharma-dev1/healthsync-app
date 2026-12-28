@@ -46,6 +46,7 @@ The local assistant helps find information, transcribe consented speech and extr
 | Lose camera access or leave the call | Try audio only or continue with visit messages. A participant can rejoin the open visit. | `room.spec.ts`, `clinic.spec.ts` |
 | Select an unreadable PDF or remove a document | The patient can paste corrected text. Only deliberately shared text is visible to the doctor. | `preparation.spec.ts` |
 | Amend a signed prescription with the patient's tab still open | A fresh export rechecks the release. Earlier summaries say **SUPERSEDED** on every page. The current prescription uses the latest revision. | `documents.spec.ts` |
+| Save a newer draft in a second doctor tab | An obsolete preview cannot be signed. Compare the versions and choose the copy to load. An amendment that only corrects the summary preserves pending dose links. | `amendments.spec.ts` |
 | Snooze an alert, then correct a recorded dose | The scheduled time stays fixed. The record shows the correction. | `medicines.spec.ts` |
 | Switch between two conversations | Each visit retains its own unsent text in the current tab. Reading one conversation leaves unrelated alerts alone. | `messages.spec.ts` |
 | Request help with a follow-up | Staff can own the task, send an invitation and book a linked visit without seeing the signed note. | `follow-ups.spec.ts` |

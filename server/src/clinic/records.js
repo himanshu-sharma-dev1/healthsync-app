@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import {
   allow,
@@ -223,7 +224,7 @@ export function careRoutes(api, { sandbox }) {
         'Complete the summary and instructions before signing',
       );
       check(
-        !v.draft.followUp || v.draft.followUp >= clinicDate(),
+        !v.draft.followUp || v.draft.followUp === v.followUp?.date || v.draft.followUp >= clinicDate(),
         400,
         'Choose a current or future recheck date',
       );
@@ -235,10 +236,16 @@ export function careRoutes(api, { sandbox }) {
         );
       }
       const record = { ...v.draft.toObject(), signedAt: new Date(), signedBy: v.doctor.name };
-      const reported = v.doses.filter((d) => d.status !== 'scheduled');
-      const doses = plannedDoses(record, reported, Date.now());
-      v.doses = [...reported, ...doses];
-      scheduleNext(v);
+      const previous = v.records.at(-1)?.toObject();
+      if (previous && isDeepStrictEqual(previous.medicines, record.medicines)) {
+        // Amending a note must not undo a snooze or invalidate a patient's existing reminder link.
+        // Keep reports on their original signed revision.
+        for (const d of v.doses) if (d.status === 'scheduled') d.revision = record.revision;
+      } else {
+        const reported = v.doses.filter((d) => d.status !== 'scheduled');
+        v.doses = [...reported, ...plannedDoses(record, reported, Date.now())];
+        scheduleNext(v);
+      }
       v.records.push(record);
       v.draft = undefined;
       v.consent = false;
