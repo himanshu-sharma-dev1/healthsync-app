@@ -64,7 +64,7 @@ function checkRevision(v, body) {
     'This note has changed. Reload the latest version before editing.',
   );
 }
-function plannedDoses(record, reported, now) {
+export function plannedDoses(record, reported, now) {
   const doses = [];
   const key = (name, at) => name.trim().toLowerCase() + '|' + at.getTime();
   const completed = new Set(reported.map((d) => key(d.name, d.at)));

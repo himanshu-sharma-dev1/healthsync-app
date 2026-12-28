@@ -687,6 +687,13 @@
   }
 }
 
+.record-count {
+  font-size: 13px;
+  padding: 7px 13px;
+  border-radius: 18px;
+  background: var(--wash);
+  color: var(--brand);
+}
 .record-tools,
 .dated-record {
   display: grid;

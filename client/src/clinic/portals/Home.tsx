@@ -698,6 +698,7 @@ export function VisitHeader({ v }: { v: Visit }) {
             <p>
               {me.role !== 'patient' ? 'Dr. ' + v.doctor.name + ' · ' : ''}
               {v.specialty} · {when(v.date)} · {v.time} IST
+              {v.sample && ' · Fictional example'}
             </p>
           </div>
         </div>

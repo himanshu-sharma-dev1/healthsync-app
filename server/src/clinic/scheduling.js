@@ -58,7 +58,7 @@ function schedule(doctor, date) {
   return slots;
 }
 
-async function nextOpening(doctor, date, overlap) {
+export async function nextOpening(doctor, date, overlap) {
   const end = nextDate(clinicDate(), 90);
   if (date >= end) return null;
   const taken = await Visit.find({ ...overlap, date: { $gt: date, $lte: end } })

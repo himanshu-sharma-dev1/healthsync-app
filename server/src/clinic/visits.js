@@ -9,6 +9,7 @@ const event = new Schema({ at: Date, action: String, by: actor, detail: String }
 const schema = new Schema(
   {
     ...careFields,
+    sample: Boolean,
     outbox: [envelope],
     patient: { type: actor, required: true },
     doctor: { type: actor, required: true },
@@ -148,6 +149,7 @@ export function view(visit, user) {
   } = visit;
   const row = {
     id,
+    ...(visit.sample && { sample: true }),
     patient,
     doctor,
     specialty,

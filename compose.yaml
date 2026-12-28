@@ -33,6 +33,7 @@ services:
     environment:
       MONGODB_URI: mongodb://db:27017/healthsync_clinic
       CLINIC_SANDBOX: "true"
+      CLINIC_SAMPLE_VISITS: "${HEALTHSYNC_SAMPLE_VISITS:-true}"
       SANDBOX_SMTP: mail
       CLINIC_ICE_SERVERS: "${HEALTHSYNC_ICE_SERVERS:-[]}"
       ASSISTANT_URL: http://assistant:8000

@@ -17,6 +17,7 @@ const clinic = await createClinic({
   iceServers: readIceServers(process.env.CLINIC_ICE_SERVERS),
   smtpHost: process.env.SANDBOX_SMTP,
   sandbox: process.env.CLINIC_SANDBOX === 'true',
+  sampleVisits: process.env.CLINIC_SAMPLE_VISITS === 'true',
   assistantUrl: process.env.ASSISTANT_URL,
 });
 const port = Number(process.env.PORT || 5001);

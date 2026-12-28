@@ -52,6 +52,7 @@ export function Record({ v, record: r }: { v: Visit; record: Signed }) {
   return (
     <div className="stack record">
       <small>
+        {v.sample && <b>Fictional example · </b>}
         Signed by Dr. {r.signedBy} · {stamp(r.signedAt)} · Revision {r.revision}
       </small>
       {r.source === 'assisted' && <small>Reviewed assisted draft · Signed by Dr. {r.signedBy}</small>}
@@ -106,7 +107,7 @@ function VisitStamp({ v }: { v: Visit }) {
 }
 
 export function Records() {
-  const { me, visits, open } = useClinic();
+  const { me, visits, open, config } = useClinic();
   const doctor = me.role === 'doctor';
   const [params, setParams] = useSearchParams();
   const person = doctor ? params.get('patient') : null;
@@ -138,6 +139,7 @@ export function Records() {
     return haystack.join(' ').toLowerCase().includes(query.trim().toLowerCase());
   });
   const drafts = matches.filter((v) => v.draft);
+  const filtered = Boolean(query || filter || person);
   return (
     <>
       <Heading
@@ -147,7 +149,26 @@ export function Records() {
             ? 'Timeline for ' + patients.get(person)
             : 'Signed consultation summaries, prescriptions and follow-ups'
         }
-      />
+      >
+        <div className="wrap">
+          <b role="status" aria-label="Record count" className="record-count">
+            {query.trim() || filter ? visible.length + ' of ' : ''}
+            {signed.length} signed {signed.length === 1 ? 'visit' : 'visits'}
+          </b>
+          {filtered && (
+            <button
+              className="link"
+              onClick={() => {
+                setFilter('');
+                setQuery('');
+                setParams({});
+              }}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+      </Heading>
       {doctor && drafts.length > 0 && (
         <Panel title="Unsigned drafts" className="history-drafts">
           <VisitList rows={drafts} />
@@ -161,7 +182,8 @@ export function Records() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search names, dates, notes or medicines"
+            placeholder="Search your records"
+            title="Search names, dates, notes or medicines"
           />
         </div>
         {doctor && (
@@ -203,27 +225,25 @@ export function Records() {
         ))}
         {!visible.length && (
           <Panel>
-            <Empty
-              icon={History}
-              title={query || filter || person ? 'No matching records' : 'No signed records yet'}
-            >
-              {query || filter || person ? (
-                <button
-                  className="secondary"
-                  onClick={() => {
-                    setFilter('');
-                    setQuery('');
-                    setParams({});
-                  }}
-                >
-                  Clear filters
-                </button>
+            <Empty icon={History} title={filtered ? 'No matching records' : 'No signed records yet'}>
+              {filtered ? (
+                <small>Try a different name, date, note or medicine, or clear the filters above.</small>
               ) : (
                 <small>
                   {doctor
                     ? 'Records appear when you sign a visit.'
-                    : 'Your care team will share signed visit records here.'}
+                    : 'A visit appears here after your doctor signs the summary.'}
                 </small>
+              )}
+              {!filtered && !doctor && config.sandbox && !me.demo && (
+                <a
+                  className="secondary"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href="/login?portal=patient"
+                >
+                  Open demo patient login <ArrowUpRight />
+                </a>
               )}
             </Empty>
           </Panel>

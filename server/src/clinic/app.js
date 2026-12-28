@@ -16,10 +16,12 @@ import { reportRoutes } from './reports.js';
 import { rooms } from './rooms.js';
 import { assistantRoutes } from './assistant.js';
 import { handleError } from './common.js';
+import { addSampleVisits } from './samples.js';
 
 export async function createClinic(options) {
   await Promise.all([initIdentity(options.sandbox), Visit.init()]);
   await expireReservations();
+  if (options.sandbox && options.sampleVisits) await addSampleVisits();
   const app = express();
   if (process.env.TRUST_CLINIC_EDGE === 'true') app.set('trust proxy', 1);
   const server = createServer(app);

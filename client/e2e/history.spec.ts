@@ -6,13 +6,26 @@ test('return visits show linked signed sources, searchable records and exact pat
   request,
 }) => {
   const { login, make, sign, visit } = await sampleVisit(request, 'Isha', 20);
+  const patient = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await login(patient);
+  await patient.goto('/patient/records');
+  await expect(patient.getByText('No signed records yet')).toBeVisible();
+  const [sandbox] = await Promise.all([
+    patient.waitForEvent('popup'),
+    patient.getByRole('link', { name: 'Open demo patient login' }).click(),
+  ]);
+  await expect(sandbox.getByRole('button', { name: 'Patient portal' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await sandbox.close();
+  await expect(patient).toHaveURL(/patient\/records$/);
   await sign({
     summary: 'A fictional evening journal was discussed.',
     instructions: 'Bring the fictional journal to your next appointment.',
   });
   const next = await make(22, '16:30');
   const doctor = await browser.newPage();
-  const patient = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await loginDemo(doctor, 'Doctor');
   await doctor.goto('/doctor/visit/' + next.id);
   await expect(doctor.getByRole('heading', { name: 'Previous visits' })).toBeVisible();
@@ -35,12 +48,14 @@ test('return visits show linked signed sources, searchable records and exact pat
   await doctor.getByRole('button', { name: 'Patient timeline' }).click();
   await expect(doctor.getByLabel('Patient records')).toHaveValue(visit.patient.id);
   await expect(doctor.getByText('A fictional evening journal was discussed.')).toBeVisible();
-  await login(patient);
   await patient.goto('/patient/records');
+  await expect(patient.getByRole('status', { name: 'Record count' })).toHaveText('1 signed visit');
   await patient.getByLabel('Search signed records').fill('unrelated');
+  await expect(patient.getByRole('status', { name: 'Record count' })).toHaveText('0 of 1 signed visit');
   await expect(patient.getByText('No matching records')).toBeVisible();
   await patient.getByRole('button', { name: 'Clear filters' }).click();
   await patient.getByLabel('Search signed records').fill('journal');
+  await expect(patient.getByRole('button', { name: 'Clear filters' })).toBeVisible();
   await expect(patient.getByText('A fictional evening journal was discussed.')).toBeVisible();
   expect(
     await patient.evaluate(() => document.documentElement.scrollWidth - innerWidth),

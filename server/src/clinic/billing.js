@@ -5,7 +5,7 @@ import { audit, loadVisit, view } from './visits.js';
 
 // The sandbox ledger is independent of the visit. Reconciliation reads the
 // original provider result and never starts another charge.
-const Charge = mongoose.model(
+export const Charge = mongoose.model(
   'SandboxCharge',
   new mongoose.Schema({
     visit: String,
@@ -17,6 +17,18 @@ const Charge = mongoose.model(
   }),
 );
 const pay = z.object({ requestId: z.uuid(), scenario: z.enum(['approved', 'declined', 'delayed']) });
+
+export function sandboxReceipt(visit, result) {
+  return {
+    sandbox: true,
+    number: 'HS-' + result.id.toUpperCase(),
+    transaction: result.id,
+    amount: result.amount,
+    currency: result.currency,
+    paidAt: result.paidAt,
+    serviceDate: visit.date,
+  };
+}
 
 async function settle(visit, user) {
   const attempt = visit.attempts.at(-1);
@@ -36,15 +48,7 @@ async function settle(visit, user) {
     visit.paymentStatus = 'paid';
     visit.status = 'confirmed';
     visit.expiresAt = undefined;
-    visit.receipt = {
-      sandbox: true,
-      number: 'HS-' + result.id.toUpperCase(),
-      transaction: result.id,
-      amount: result.amount,
-      currency: result.currency,
-      paidAt: result.paidAt,
-      serviceDate: visit.date,
-    };
+    visit.receipt = sandboxReceipt(visit, result);
     audit(visit, user, 'Payment verified');
   }
   await visit.save();
