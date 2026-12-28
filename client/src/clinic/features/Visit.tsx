@@ -205,12 +205,7 @@ export function Editor({ v, done, inRoom = false }: { v: Visit; done: () => void
               type="button"
               disabled={busy}
               onClick={() => {
-                if (window.confirm('Discard these unsaved changes?')) {
-                  edits.delete(v.id);
-                  setForm(latest());
-                  setSaved(!!v.draft);
-                  clear();
-                }
+                if (window.confirm('Discard these unsaved changes?')) loadNewer();
               }}
             >
               Discard changes

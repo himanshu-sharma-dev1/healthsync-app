@@ -164,10 +164,10 @@ export function Call({ v }: { v: Visit }) {
                 aria-label="Remote participant"
               />
               {state === 'Connected' && noVideo && (
-                <div className="video-label">
+                <div className="video-label camera-paused" aria-live="polite">
                   <Avatar name={person.name} size={88} />
-                  <strong>{audioOnly ? 'Audio call' : peerName + ' camera off'}</strong>
-                  <span>{person.name}</span>
+                  <strong>{doctor ? person.name : 'Dr. ' + person.name}</strong>
+                  <span>{audioOnly ? 'Audio call' : peerName + ' camera off'}</span>
                 </div>
               )}
               {state === 'Connected' && peer && (!peer.mic || peer.sharing) && (

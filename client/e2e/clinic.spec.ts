@@ -114,6 +114,8 @@ test('patient and doctor share an appointment with an independently scoped admin
   await expect(doctor.getByText('Patient microphone off')).toHaveCount(0);
   await doctor.getByRole('button', { name: 'Stop camera' }).click();
   await expect(patient.getByText('Doctor camera off')).toBeVisible();
+  await expect(patient.locator('.video-label')).toContainText('Dr. Aditi Rao');
+  await expect(patient.getByLabel('Remote participant')).toHaveJSProperty('controls', true);
   await doctor.getByRole('button', { name: 'Start camera' }).click();
   await expect(patient.getByText('Doctor camera off')).toHaveCount(0);
   // Substitute the OS display picker only. Exercise WebRTC track replacement
@@ -189,6 +191,9 @@ test('patient and doctor share an appointment with an independently scoped admin
   await expect(doctor.getByText('Waiting for the other participant')).toBeVisible();
   expect(lateUploads).toBe(0);
   await doctor.getByText('Leave room').click();
+  await expect(doctor.getByLabel('Visit summary')).toHaveValue('Doctor-only working text');
+  await expect(doctor.getByText('Unsaved changes in this tab')).toBeVisible();
+  await doctor.getByRole('button', { name: 'Close editor' }).click();
   await doctor.getByRole('button', { name: 'Write note' }).click();
   await expect(doctor.getByLabel('Visit summary')).toHaveValue('Doctor-only working text');
   await doctor.getByText('Prepare draft').click();

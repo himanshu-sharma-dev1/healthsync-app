@@ -1226,6 +1226,38 @@ summary {
   font-size: 13px;
   max-width: 320px;
 }
+.video-label.camera-paused {
+  inset: 0;
+  width: 100%;
+  transform: none;
+  align-content: center;
+  background:
+    radial-gradient(ellipse at 50% 37%, #21628252, transparent 65%),
+    linear-gradient(#0c1934 0%, #12264a 55%, #0b152c 76%, transparent 94%);
+  pointer-events: none;
+}
+.camera-paused .avatar {
+  margin-bottom: 8px;
+  box-shadow:
+    0 0 0 8px #5bdfff1a,
+    0 0 0 17px #5bdfff0a;
+}
+.camera-paused strong {
+  max-width: 80%;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.video-label.camera-paused > span:not(.avatar) {
+  color: #d2f5ff;
+  border: 1px solid #74dfff42;
+  border-radius: 20px;
+  padding: 4px 12px;
+  background: #06152788;
+}
 .call-screen .call-controls {
   padding: 16px;
   justify-content: center;
