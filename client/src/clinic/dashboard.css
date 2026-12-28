@@ -1198,3 +1198,35 @@ button.document-link {
     letter-spacing: -0.025em;
   }
 }
+
+.audit-filters input[type='date'] {
+  width: auto;
+}
+.audit-filters {
+  margin-bottom: 24px;
+}
+.audit-events .link {
+  font-size: 12px;
+  margin-top: 5px;
+}
+@media (max-width: 680px) {
+  .tabs.account-filters {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .tabs.account-filters button {
+    grid-column: span 2;
+    white-space: normal;
+    min-height: 40px;
+  }
+  .tabs.account-filters button:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .audit-filters .tabs {
+    width: 100%;
+  }
+  .audit-filters .tabs button {
+    flex: 1;
+  }
+}

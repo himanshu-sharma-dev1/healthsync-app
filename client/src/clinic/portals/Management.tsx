@@ -375,7 +375,25 @@ export function People() {
   const { data, error: failure } = useData<AdminData>('/admin');
   const [query, setQuery] = useState('');
   const [dialog, setDialog] = useState<{ mode: string; user?: Account }>();
-  const { busy, run, error } = useAction();
+  const { busy, run, error, clear } = useAction();
+  const [filter, setFilter] = useState('All');
+  const [suspend, setSuspend] = useState<Account>();
+  const groups: Record<string, (u: Account) => boolean> = {
+    All: () => true,
+    Doctors: (u) => u.role === 'doctor',
+    Patients: (u) => u.role === 'patient',
+    'Awaiting approval': (u) => u.role === 'doctor' && !u.isVerified && u.enabled,
+    Suspended: (u) => !u.enabled,
+  };
+  const people = data?.users.filter(
+    (u) =>
+      groups[filter](u) &&
+      [u.name, u.email, u.role, u.specialty].join(' ').toLowerCase().includes(query.toLowerCase().trim()),
+  );
+  const closeSuspend = () => {
+    setSuspend(undefined);
+    clear();
+  };
   const update = (u: Account, updates: object) => run(() => api('/admin/users/' + u.id, updates, 'PATCH'));
   return (
     <>
@@ -390,66 +408,115 @@ export function People() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name, email or role"
+          placeholder="Search by name, email, role or specialty"
           aria-label="Search people"
         />
-        <Problem error={error || failure?.message} />
-        {data?.users
-          .filter((u) =>
-            (u.name + ' ' + u.email + ' ' + u.role).toLowerCase().includes(query.toLowerCase()),
-          )
-          .map((u) => (
-            <div className="item person-row" key={u.id}>
-              <Avatar name={u.name} />
-              <div className="grow">
-                <b>{u.name}</b>
-                <small>
-                  {title(u.role)} · {u.email}
-                </small>
-              </div>
-              <Status
-                value={
-                  !u.enabled ? 'suspended' : u.role === 'doctor' && !u.isVerified ? 'review' : 'active'
-                }
-              />
-              <div className="wrap">
-                {u.role === 'patient' && u.enabled && (
-                  <button className="link" onClick={() => go('reception?patient=' + u.id)}>
-                    Book visit
-                  </button>
-                )}
-                {u.role === 'doctor' && (
-                  <>
-                    <button className="link" onClick={() => setDialog({ mode: 'Practice hours', user: u })}>
-                      Hours
-                    </button>
-                    <button className="link" onClick={() => setDialog({ mode: 'Doctor details', user: u })}>
-                      Details
-                    </button>
-                    {!u.isVerified && (
-                      <button
-                        disabled={busy}
-                        className="secondary"
-                        onClick={() => update(u, { isVerified: true })}
-                      >
-                        Approve
-                      </button>
-                    )}
-                  </>
-                )}
-                {u.role !== 'admin' && (
-                  <button
-                    disabled={busy}
-                    className="secondary"
-                    onClick={() => update(u, { enabled: !u.enabled })}
-                  >
-                    {u.enabled ? 'Suspend' : 'Restore'}
-                  </button>
-                )}
-              </div>
-            </div>
+        <div className="tabs account-filters spaced">
+          {Object.keys(groups).map((name) => (
+            <button key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}>
+              {name}
+            </button>
           ))}
+        </div>
+        {!suspend && <Problem error={error || failure?.message} />}
+        {people?.length === 0 && (
+          <Empty title="No matching accounts">
+            <button
+              className="link"
+              onClick={() => {
+                setFilter('All');
+                setQuery('');
+              }}
+            >
+              Clear filters
+            </button>
+          </Empty>
+        )}
+        {people?.map((u) => (
+          <div className="item person-row" key={u.id}>
+            <Avatar name={u.name} />
+            <div className="grow">
+              <b>{u.name}</b>
+              <small>
+                {title(u.role)}
+                {u.specialty ? ' · ' + u.specialty : ''} · {u.email}
+              </small>
+            </div>
+            <Status
+              value={!u.enabled ? 'suspended' : u.role === 'doctor' && !u.isVerified ? 'review' : 'active'}
+            />
+            <div className="wrap">
+              {u.role === 'patient' && u.enabled && (
+                <button className="link" onClick={() => go('reception?patient=' + u.id)}>
+                  Book visit
+                </button>
+              )}
+              {u.role === 'doctor' && (
+                <>
+                  <button className="link" onClick={() => setDialog({ mode: 'Practice hours', user: u })}>
+                    Hours
+                  </button>
+                  <button className="link" onClick={() => setDialog({ mode: 'Doctor details', user: u })}>
+                    Details
+                  </button>
+                  {!u.isVerified && u.enabled && (
+                    <button
+                      disabled={busy}
+                      className="secondary"
+                      onClick={() => update(u, { isVerified: true })}
+                    >
+                      Approve
+                    </button>
+                  )}
+                </>
+              )}
+              {u.role !== 'admin' && (
+                <button
+                  disabled={busy}
+                  className="secondary"
+                  onClick={() => {
+                    if (u.enabled) {
+                      clear();
+                      setSuspend(u);
+                    } else update(u, { enabled: true });
+                  }}
+                >
+                  {u.enabled ? 'Suspend' : 'Restore'}
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
       </Panel>
+      {suspend && (
+        <Dialog title={'Suspend ' + suspend.name + '?'} close={closeSuspend}>
+          <div className="stack">
+            <p>{suspend.email}</p>
+            <p>
+              This signs the user out and blocks further sign-ins. Appointments and records stay in the
+              clinic. You can restore access from People.
+            </p>
+            <Problem error={error} />
+            <div className="wrap">
+              <button className="secondary" disabled={busy} onClick={closeSuspend}>
+                Keep active
+              </button>
+              <button
+                className="primary destructive"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    await api('/admin/users/' + suspend.id, { enabled: false }, 'PATCH');
+                    setSuspend(undefined);
+                  })
+                }
+              >
+                Confirm suspension
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
       {dialog && (
         <Dialog title={dialog.mode} close={() => setDialog(undefined)}>
           {dialog.mode === 'Practice hours' ? (
@@ -463,39 +530,120 @@ export function People() {
   );
 }
 export function Audit() {
-  const { visits } = useClinic();
-  const { data } = useData<AdminData>('/admin');
+  const { visits, open } = useClinic();
+  const { data, error } = useData<AdminData>('/admin');
+  const [query, setQuery] = useState('');
+  const [where, choose] = useState('All');
+  const [date, setDate] = useState('');
+  const [limit, setLimit] = useState(30);
   const ai = useData<AIStatus>('/ai/status');
   const name = (id: string) => data?.users.find((u) => u.id === id)?.name || 'Clinic';
   const changes = [
     ...visits.flatMap((v) =>
-      v.events.map((e) => ({ actor: e.by.name, at: e.at, action: e.action, subject: v.patient.name })),
+      v.events.map((e) => ({
+        actor: e.by.name,
+        at: e.at,
+        action: e.action,
+        subject: v.patient.name,
+        visit: v,
+      })),
     ),
     ...(data?.changes.map((c) => ({
       actor: name(c.who),
       subject: name(c.subject),
       action: c.action,
       at: c.at,
+      visit: undefined,
     })) || []),
   ].sort((a, b) => b.at.localeCompare(a.at));
+  const visible = changes.filter(
+    (c) =>
+      (where === 'All' || (where === 'Visits' ? !!c.visit : !c.visit)) &&
+      (!date || new Date(Date.parse(c.at) + 19800000).toISOString().slice(0, 10) === date) &&
+      [c.action, c.actor, c.subject, c.visit?.doctor.name, c.visit?.id]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  const clearFilters = () => {
+    setQuery('');
+    setDate('');
+    choose('All');
+    setLimit(30);
+  };
   return (
     <>
       <Heading title="Operations log" sub="Service health and recorded changes" />
       <div className="grid">
-        <Panel title="Audit history">
-          {!changes.length && <Empty title="No changes recorded" />}
-          <div className="timeline">
-            {changes.map((c, i) => (
+        <Panel title="Audit history" action={<small>{visible.length} entries</small>}>
+          <div className="stack audit-filters">
+            <input
+              type="search"
+              aria-label="Search operations"
+              placeholder="Find a person, action or visit number"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setLimit(30);
+              }}
+            />
+            <div className="wrap">
+              <div className="tabs">
+                {['All', 'Visits', 'Accounts'].map((name) => (
+                  <button
+                    key={name}
+                    aria-pressed={where === name}
+                    onClick={() => {
+                      choose(name);
+                      setLimit(30);
+                    }}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="date"
+                aria-label="Action date in IST"
+                value={date}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  setLimit(30);
+                }}
+              />
+              {(date || query || where !== 'All') && (
+                <button className="link" onClick={clearFilters}>
+                  Clear filters
+                </button>
+              )}
+            </div>
+          </div>
+          <Problem error={error?.message} />
+          {!visible.length && (
+            <Empty title={changes.length ? 'No matching changes' : 'No changes recorded'} />
+          )}
+          <div className="timeline audit-events">
+            {visible.slice(0, limit).map((c, i) => (
               <div key={i}>
                 <b>
                   {c.action} · {c.subject}
                 </b>
                 <small>
-                  {c.actor} · {stamp(c.at)}
+                  {c.actor} · {stamp(c.at)} IST {c.visit ? ' · #' + c.visit.id.slice(-8).toUpperCase() : ''}
                 </small>
+                {c.visit && (
+                  <button className="link" onClick={() => open(c.visit!)}>
+                    Open visit
+                  </button>
+                )}
               </div>
             ))}
           </div>
+          {visible.length > limit && (
+            <button className="secondary spaced" onClick={() => setLimit(limit + 30)}>
+              Show more changes
+            </button>
+          )}
         </Panel>
         <Panel title="Services">
           <div className="item">

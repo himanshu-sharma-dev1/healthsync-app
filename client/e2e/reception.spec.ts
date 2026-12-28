@@ -61,6 +61,19 @@ test('reception can book a visit and the patient can privately complete intake a
   await staff.reload();
   await expect(staff.getByText('Checked in', { exact: true })).toBeVisible();
   await expect(staff.getByText('Fictional private intake')).toHaveCount(0);
+  const visitUrl = staff.url();
+  await staff.goto('/admin/audit');
+  await staff.getByRole('searchbox', { name: 'Search operations' }).fill('Nia Jain');
+  await staff.getByRole('button', { name: 'Accounts', exact: true }).click();
+  await expect(staff.getByText(/Slot reserved at reception/)).toHaveCount(0);
+  await staff.getByRole('button', { name: 'Visits', exact: true }).click();
+  await expect(staff.getByText('Fictional private intake')).toHaveCount(0);
+  await staff
+    .locator('.timeline>div')
+    .filter({ hasText: 'Slot reserved at reception' })
+    .getByRole('button', { name: 'Open visit' })
+    .click();
+  await expect(staff).toHaveURL(visitUrl);
   await staff.goto('/admin/reception');
   await staff.getByRole('button', { name: /Next visit/ }).click();
   await expect(staff.getByRole('button', { name: /Nia Jain/ }).first()).toBeVisible();

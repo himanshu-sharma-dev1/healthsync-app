@@ -38,7 +38,10 @@ function Upload({ v, close }: { v: Visit; close: () => void }) {
             });
           }}
         >
-          <p>Check the source text and correct the suggested details. Numeric dates use day/month/year.</p>
+          <p>
+            Review the highlighted lines. For dates with slashes, we read the day first. Correct any
+            mistakes before sharing.
+          </p>
           <div className="document-preview prose">
             {fields.lines.map((line, i) => (
               <div key={i}>{fields.source.has(i) ? <mark>{line}</mark> : line || ' '}</div>

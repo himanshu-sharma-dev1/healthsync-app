@@ -40,9 +40,21 @@ test('approve a clinician, set their hours and resolve an uncertain patient chec
   }
   await dialog.getByRole('button', { name: 'Add for review' }).click();
   const account = admin.locator('.person-row').filter({ hasText: doctorEmail });
+  await admin.getByRole('button', { name: 'Awaiting approval' }).click();
   await expect(account.getByText('Review', { exact: true })).toBeVisible();
   await account.getByRole('button', { name: 'Approve' }).click();
+  await expect(account).toHaveCount(0);
+  await admin.getByRole('button', { name: 'Doctors', exact: true }).click();
   await expect(account.getByText('Active', { exact: true })).toBeVisible();
+  await account.getByRole('button', { name: 'Suspend' }).click();
+  await admin.getByRole('button', { name: 'Keep active' }).click();
+  await expect(account.getByText('Active', { exact: true })).toBeVisible();
+  await account.getByRole('button', { name: 'Suspend' }).click();
+  await admin.getByRole('dialog').getByRole('button', { name: 'Confirm suspension' }).click();
+  await admin.getByRole('button', { name: 'Suspended', exact: true }).click();
+  await expect(account.getByText('Suspended', { exact: true })).toBeVisible();
+  await account.getByRole('button', { name: 'Restore' }).click();
+  await expect(account).toHaveCount(0);
   await signIn(doctor, doctorEmail, password);
   await doctor.getByRole('button', { name: 'Edit availability' }).click();
   await doctor.getByLabel('Start time').fill('11:00');
