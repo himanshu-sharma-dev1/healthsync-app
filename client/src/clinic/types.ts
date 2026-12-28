@@ -1,0 +1,95 @@
+export type Role = 'patient' | 'doctor' | 'admin';
+export type Person = { id: string; name: string; role: Role };
+export type Hours = { opens: string; closes: string; days: number[]; leave: string[] };
+export type Background = { allergies: string[]; conditions: string[]; medicalHistory: string };
+export type User = Person &
+  Partial<Background> & {
+    email: string;
+    demo: boolean;
+    phone?: string;
+    emergencyContact?: string;
+    reminderOptIn?: boolean;
+    specialty?: string;
+    experience?: number;
+    language?: string;
+    consultationFee?: number;
+    hours?: Hours;
+  };
+export type Listing = Person & { specialty: string; experience: number; language: string; fee: number };
+export type Doctor = Listing & { hours: Hours };
+export type Account = User & { enabled: boolean; isVerified: boolean };
+export type Config = { sandbox: boolean; requiresAccess: boolean; zone: string };
+export type Medicine = { name: string; instructions: string; start: string; days: number; times: string[] };
+export type Draft = {
+  summary: string;
+  instructions: string;
+  followUp: string;
+  medicines: Medicine[];
+  revision: number;
+  source: 'manual' | 'assisted';
+};
+export type Signed = Draft & { signedBy: string; signedAt: string };
+export type Dose = {
+  id: string;
+  at: string;
+  name: string;
+  instructions: string;
+  status: string;
+  reportedAt?: string;
+  notifiedAt?: string;
+  remindAt?: string;
+  revision: number;
+};
+export type Receipt = {
+  number: string;
+  amount: number;
+  paidAt: string;
+  serviceDate: string;
+  refundedAt?: string;
+  transaction: string;
+  sandbox: boolean;
+};
+export type Visit = {
+  id: string;
+  version: number;
+  doctor: Person;
+  patient: Person;
+  specialty: string;
+  date: string;
+  time: string;
+  start: string;
+  expiresAt?: string;
+  createdAt: string;
+  checkedInAt?: string;
+  amount: number;
+  paymentStatus: 'paid' | 'pending' | 'failed' | 'review' | 'refunded';
+  receipt?: Receipt;
+  status: 'reserved' | 'confirmed' | 'in-progress' | 'completed' | 'cancelled' | 'missed' | 'expired';
+  events: { action: string; by: Person; at: string; detail?: string }[];
+  symptoms?: string;
+  draft?: Draft;
+  revision?: number;
+  records?: Signed[];
+  doses?: Dose[];
+  messages?: { sender: string; name: string; body: string; at: string }[];
+  followUp?: { date: string; status: string; visitId?: string };
+  followUpOf?: string;
+  consent?: boolean;
+  transcript?: { speaker: string; text: string; at: string }[];
+};
+export type Alert = {
+  id: string;
+  kind: string;
+  at: string;
+  title: string;
+  body: string;
+  visitId: string;
+  read: boolean;
+};
+export type AdminData = {
+  users: Account[];
+  changes: { who: string; subject: string; action: string; at: string }[];
+  database: boolean;
+  sandbox: boolean;
+};
+export type AIStatus = { available: boolean; requests?: number; failures?: number; lastMs?: number };

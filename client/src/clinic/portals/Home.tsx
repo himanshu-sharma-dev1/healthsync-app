@@ -1,0 +1,587 @@
+import { useState } from 'react';
+import {
+  AlarmClock,
+  ArrowRight,
+  CalendarCheck2,
+  CalendarDays,
+  CalendarPlus,
+  CheckCircle2,
+  ChevronRight,
+  Clock3,
+  FileText,
+  History,
+  IndianRupee,
+  Layers3,
+  MessagesSquare,
+  NotebookPen,
+  Pill,
+  ReceiptText,
+  RefreshCcw,
+  ShieldCheck,
+  Sparkles,
+  Stethoscope,
+  Sun,
+  Moon,
+  Users,
+  Video,
+  type LucideIcon,
+} from 'lucide-react';
+import { useClinic, money, today, upcoming, when, time, useData, stamp } from '../api';
+import {
+  Avatar,
+  Empty,
+  Heading,
+  More,
+  Panel,
+  Shortcut,
+  Status,
+  VisitStatus,
+  VisitList,
+  VisitLine,
+} from '../ui';
+import type { Visit, AdminData, Doctor } from '../types';
+import { useLanguage } from '../Preferences';
+import { Schedule } from './Management';
+import { Medicines } from '../features/Medicines';
+import calendar from '../../assets/images/appointment_calendar_1768411210779.png';
+
+function Stats({ items }: { items: [string, string | number, LucideIcon, () => void][] }) {
+  return (
+    <div className="stats">
+      {items.map(([label, value, Icon, click]) => (
+        <button onClick={click} key={label} className="metric">
+          <span className="tile">
+            <Icon />
+          </span>
+          <span>
+            <strong>{value}</strong>
+            <small>{label}</small>
+          </span>
+          <ChevronRight />
+        </button>
+      ))}
+    </div>
+  );
+}
+function Tabs({
+  items,
+  tab,
+  set,
+}: {
+  items: [string, LucideIcon][];
+  tab: number;
+  set: (i: number) => void;
+}) {
+  return (
+    <div className="tabs home-tabs">
+      {items.map(([name, Icon], i) => (
+        <button aria-pressed={tab === i} key={name} onClick={() => set(i)}>
+          <Icon />
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+function Queue({ rows }: { rows: Visit[] }) {
+  const { me, open, go } = useClinic();
+  const [order, setOrder] = useState('first');
+  const patient = me.role === 'patient';
+  const t = useLanguage();
+  return (
+    <>
+      <div className="toolbar queue-head">
+        <h2>
+          {patient ? t('Your appointments', 'आपके अपॉइंटमेंट') : t('Patient queue', 'मरीज़ों की कतार')}
+        </h2>
+        {rows.length > 1 && (
+          <select aria-label="Date order" value={order} onChange={(e) => setOrder(e.target.value)}>
+            <option value="first">Earliest first</option>
+            <option value="last">Latest first</option>
+          </select>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <div className="calendar-empty">
+          <img src={calendar} alt="" />
+          <div>
+            <h3>
+              {patient
+                ? t('Ready to book a visit?', 'अपॉइंटमेंट बुक करें')
+                : t('Your queue is clear', 'कतार खाली है')}
+            </h3>
+            <p>
+              {patient
+                ? t('Choose a doctor and a time that works for you.', 'अपनी सुविधा का डॉक्टर और समय चुनें।')
+                : t('New bookings will appear here.', 'नए अपॉइंटमेंट यहाँ दिखेंगे।')}
+            </p>
+            <button className="link" onClick={() => go(patient ? 'book' : 'schedule')}>
+              {patient ? t('Find doctors', 'डॉक्टर खोजें') : t('Review availability', 'उपलब्धता देखें')}
+              <ArrowRight />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="queue">
+          {(order === 'last' ? [...rows].reverse() : rows).map((v) => {
+            const who = patient ? v.doctor : v.patient;
+            const canJoin = v.status === 'confirmed' || v.status === 'in-progress';
+            return (
+              <div className="queue-row" key={v.id}>
+                <button className="queue-info" onClick={() => open(v)}>
+                  <Avatar name={who.name} size={46} />
+                  <span className="grow">
+                    <b>
+                      {patient ? 'Dr. ' : ''}
+                      {who.name}
+                    </b>
+                    <small>{v.specialty}</small>
+                  </span>
+                  <span className="date-cell">
+                    <b>
+                      {v.date === today()
+                        ? t('Today', 'आज')
+                        : when(v.date, { day: 'numeric', month: 'short' })}
+                    </b>
+                    <small>{v.time} IST</small>
+                  </span>
+                  <VisitStatus v={v} />
+                  <ChevronRight />
+                </button>
+                {canJoin && (
+                  <button className="primary small-action" onClick={() => go('call/' + v.id)}>
+                    <Video />
+                    {t('Join call', 'कॉल करें')}
+                  </button>
+                )}
+                {!canJoin && patient && (
+                  <button className="secondary small-action" onClick={() => open(v)}>
+                    {t('Checkout', 'भुगतान')}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}
+
+function PatientSide() {
+  const { visits, go } = useClinic();
+  const { data } = useData<Doctor[]>('/doctors', 30000);
+  const doses = visits
+    .flatMap((v) => v.doses || [])
+    .filter((d) => when(d.at) === when(today()))
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const pending = visits.filter((v) => v.followUp?.status === 'due');
+  const t = useLanguage();
+  return (
+    <div className="stack">
+      {pending.length > 0 && (
+        <Panel title={t('Follow-ups', 'फ़ॉलो-अप')}>
+          <div className="list">
+            {pending.map((v) => (
+              <VisitLine key={v.id} v={v} detail={'Recheck due ' + when(v.followUp!.date)} />
+            ))}
+          </div>
+        </Panel>
+      )}
+      {doses.length > 0 && (
+        <Panel title={t('Today’s medicines', 'आज की दवाएँ')} action={<More to="medicines" />}>
+          <progress
+            aria-label="Doses taken"
+            value={doses.filter((d) => d.status === 'taken').length}
+            max={doses.length}
+          />
+          {doses.slice(0, 4).map((d) => (
+            <div className="item" key={d.id}>
+              <Pill />
+              <div className="grow">
+                <b>{d.name}</b>
+                <small>{time(d.at)} IST</small>
+              </div>
+              <Status value={d.status} />
+            </div>
+          ))}
+        </Panel>
+      )}
+      {data?.length ? (
+        <Panel title={t('Clinic doctors', 'डॉक्टर')} action={<More to="book" />}>
+          {data.slice(0, 3).map((d) => (
+            <button className="item" key={d.id} onClick={() => go('book?doctor=' + d.id)}>
+              <Avatar name={d.name} size={43} />
+              <span className="grow">
+                <b>Dr. {d.name}</b>
+                <small>{d.specialty}</small>
+              </span>
+              <ChevronRight />
+            </button>
+          ))}
+        </Panel>
+      ) : null}
+    </div>
+  );
+}
+
+export function PatientHome() {
+  const { me, visits, go } = useClinic();
+  const [tab, setTab] = useState(0);
+  const next = upcoming(visits);
+  const completed = visits.filter((v) => v.status === 'completed');
+  const prescriptions = completed.filter((v) => v.records?.at(-1)?.medicines.length);
+  const doses = prescriptions.flatMap((v) => v.doses || []).filter((d) => d.status === 'scheduled');
+  const hour = Number(time(new Date().toISOString()).slice(0, 2));
+  const t = useLanguage();
+  const greeting =
+    hour < 12
+      ? t('Good morning', 'सुप्रभात')
+      : hour < 17
+        ? t('Good afternoon', 'नमस्ते')
+        : t('Good evening', 'शुभ संध्या');
+  return (
+    <>
+      <Heading
+        title={
+          <>
+            <span className="greeting">{hour < 6 || hour >= 18 ? <Moon /> : <Sun />}</span>
+            {greeting}, {me.name.split(' ')[0]}!
+          </>
+        }
+        sub={
+          t('Your health overview', 'आज का स्वास्थ्य अवलोकन') +
+          ' · ' +
+          when(today(), { day: 'numeric', month: 'long', year: 'numeric' })
+        }
+      >
+        <button className="primary" onClick={() => go('book')}>
+          <CalendarPlus />
+          {t('Book appointment', 'अपॉइंटमेंट बुक करें')}
+        </button>
+      </Heading>
+      <Stats
+        items={[
+          [t('Upcoming visits', 'आने वाली मुलाकातें'), next.length, CalendarDays, () => setTab(0)],
+          [t('Completed visits', 'पूरी हुई मुलाकातें'), completed.length, CheckCircle2, () => setTab(1)],
+          [
+            t('Active prescriptions', 'सक्रिय नुस्खे'),
+            prescriptions.filter((v) => v.doses?.some((d) => d.status === 'scheduled')).length,
+            Pill,
+            () => setTab(2),
+          ],
+          [
+            t('Doses left today', 'आज शेष खुराक'),
+            doses.filter((d) => when(d.at) === when(today())).length,
+            AlarmClock,
+            () => setTab(3),
+          ],
+        ]}
+      />
+      <div className="grid patient-grid">
+        <div className="stack">
+          <Panel className="overview-body">
+            <Tabs
+              tab={tab}
+              set={setTab}
+              items={[
+                [t('Upcoming', 'आगामी'), CalendarDays],
+                [t('Past consultations', 'पिछले परामर्श'), History],
+                [t('Prescriptions', 'नुस्खे'), Pill],
+                [t('Medication tracker', 'दवाओं का हिसाब'), AlarmClock],
+              ]}
+            />
+            {tab === 0 ? (
+              <Queue rows={next} />
+            ) : tab === 1 ? (
+              <VisitList rows={completed} empty="No completed consultations" />
+            ) : tab === 2 ? (
+              <VisitList rows={prescriptions} empty="No signed prescriptions yet" />
+            ) : (
+              <Medicines embedded />
+            )}
+          </Panel>
+          <div className="quick-row">
+            <Shortcut
+              icon={FileText}
+              label={t('My records', 'रिकॉर्ड')}
+              detail={t('Notes and PDFs', 'नोट्स और PDF')}
+              to="records"
+            />
+            <Shortcut
+              icon={ReceiptText}
+              label={t('Payments', 'भुगतान')}
+              detail={t('Receipts and refunds', 'रसीद और रिफंड')}
+              to="billing"
+            />
+            <Shortcut
+              icon={MessagesSquare}
+              label={t('Messages', 'संदेश')}
+              detail={t('Visit conversations', 'बातचीत')}
+              to="messages"
+            />
+          </div>
+        </div>
+        <PatientSide />
+      </div>
+    </>
+  );
+}
+
+export function DoctorHome() {
+  const { me, visits, go } = useClinic();
+  const [tab, setTab] = useState(0);
+  const [date, setDate] = useState(today());
+  const t = useLanguage();
+  const queue = upcoming(visits);
+  const todayRows = queue.filter((v) => v.date === today());
+  const follow = visits.filter((v) => v.followUp?.status === 'due');
+  const drafts = visits.filter((v) => v.draft);
+  const paid = visits.filter(
+    (v) =>
+      v.paymentStatus === 'paid' &&
+      v.receipt &&
+      when(v.receipt.paidAt, { year: 'numeric', month: 'numeric' }) ===
+        when(today(), { year: 'numeric', month: 'numeric' }),
+  );
+  const list = visits.filter((v) => v.date === date).sort((a, b) => a.start.localeCompare(b.start));
+  return (
+    <>
+      <Heading
+        title={
+          <>
+            <span className="greeting">
+              <Stethoscope />
+            </span>
+            {t('Doctor dashboard', 'डॉक्टर डैशबोर्ड')}
+          </>
+        }
+        sub={
+          'Dr. ' +
+          me.name +
+          ' · ' +
+          me.specialty +
+          ' · ' +
+          when(today(), { weekday: 'long', day: 'numeric', month: 'long' })
+        }
+      >
+        <button className="primary" onClick={() => go('schedule')}>
+          <Clock3 />
+          {t('Edit availability', 'उपलब्धता बदलें')}
+        </button>
+      </Heading>
+      <Stats
+        items={[
+          [
+            t('Remaining today', 'आज शेष'),
+            todayRows.length,
+            CalendarDays,
+            () => {
+              setDate(today());
+              setTab(1);
+            },
+          ],
+          [
+            t('Completed today', 'आज पूर्ण'),
+            visits.filter((v) => v.records?.some((r) => when(r.signedAt) === when(today()))).length,
+            CalendarCheck2,
+            () => go('records'),
+          ],
+          [t('Unsigned drafts', 'मसौदे'), drafts.length, NotebookPen, () => setTab(2)],
+          [
+            t('Paid this month', 'इस महीने भुगतान'),
+            money(paid.reduce((sum, v) => sum + v.amount, 0)),
+            IndianRupee,
+            () => go('billing'),
+          ],
+        ]}
+      />
+      <div className="grid">
+        <Panel className="overview-body">
+          <Tabs
+            tab={tab}
+            set={setTab}
+            items={[
+              [t('Patient queue', 'कतार'), Users],
+              [t('Schedule', 'समय-सारणी'), CalendarDays],
+              [t('Drafts', 'ड्राफ़्ट'), FileText],
+              [t('Availability', 'उपलब्धता'), Clock3],
+            ]}
+          />
+          {tab === 0 ? (
+            <Queue rows={queue} />
+          ) : tab === 1 ? (
+            <>
+              <div className="toolbar">
+                <h2>{t('Appointments', 'अपॉइंटमेंट')}</h2>
+                <input
+                  type="date"
+                  aria-label="Schedule date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </div>
+              <VisitList rows={list} empty="No visits for this date" />
+            </>
+          ) : tab === 2 ? (
+            <VisitList rows={drafts} empty="No unsigned drafts" />
+          ) : (
+            <Schedule doctor={me} />
+          )}
+        </Panel>
+        <div className="stack">
+          <Panel title={t('Practice overview', 'क्लिनिक अवलोकन')}>
+            <Shortcut
+              label={t('Follow-ups', 'फ़ॉलो-अप')}
+              icon={RefreshCcw}
+              detail={follow.length + ' awaiting a booking'}
+              to="follow-ups"
+            />
+            <Shortcut
+              label={t('Messages', 'संदेश')}
+              icon={MessagesSquare}
+              detail="Patient conversations"
+              to="messages"
+            />
+            <Shortcut
+              label={t('Clinical assistant', 'सहायक')}
+              icon={Sparkles}
+              detail="Find visits and open work"
+              to="assistant"
+            />
+          </Panel>
+          <Panel title={t('Practice hours', 'उपलब्धता')} action={<More to="schedule">Edit</More>}>
+            <div className="summary-line">
+              <Clock3 />
+              {me.hours?.opens} – {me.hours?.closes} IST
+            </div>
+            <p>{money((me.consultationFee || 0) * 100)} per video consultation</p>
+          </Panel>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function AdminHome() {
+  const { visits, go } = useClinic();
+  const t = useLanguage();
+  const { data } = useData<AdminData>('/admin');
+  const review = visits.filter((v) => v.paymentStatus === 'review');
+  const appointments = upcoming(visits);
+  const total = visits.filter((v) => v.paymentStatus === 'paid').reduce((sum, v) => sum + v.amount, 0);
+  return (
+    <>
+      <Heading
+        title={
+          <>
+            <span className="greeting">
+              <ShieldCheck />
+            </span>
+            {t('Clinic operations', 'क्लिनिक प्रबंधन')}
+          </>
+        }
+        sub="Scheduling, payment exceptions and practice activity."
+      >
+        <button className="primary" onClick={() => go('users')}>
+          <Users />
+          Manage people
+        </button>
+      </Heading>
+      <Stats
+        items={[
+          ['Open visits', appointments.length, CalendarDays, () => go('appointments')],
+          [
+            'Active doctors',
+            data?.users.filter((u) => u.role === 'doctor' && u.enabled && u.isVerified).length ?? '—',
+            Stethoscope,
+            () => go('users'),
+          ],
+          ['Payment review', review.length, ReceiptText, () => go('billing?view=review')],
+          ['Sandbox receipts', money(total), Layers3, () => go('billing?view=receipts')],
+        ]}
+      />
+      <div className="grid">
+        <div className="stack">
+          {review.length > 0 && (
+            <Panel title="Payment review">
+              <VisitList rows={review} />
+            </Panel>
+          )}
+          <Panel title="Upcoming visits" action={<More to="appointments" />}>
+            <VisitList
+              rows={appointments.filter((v) => v.paymentStatus !== 'review').slice(0, 8)}
+              empty="No other open visits"
+            />
+          </Panel>
+          <Panel title="Activity by doctor">
+            {data?.users
+              .filter((u) => u.role === 'doctor')
+              .map((d) => {
+                const n = visits.filter((v) => v.doctor.id === d.id).length;
+                return (
+                  <div className="item" key={d.id}>
+                    <Avatar name={d.name} />
+                    <div className="grow">
+                      <b>Dr. {d.name}</b>
+                      <progress
+                        aria-label={d.name + ' appointments'}
+                        value={n}
+                        max={Math.max(1, visits.length)}
+                      />
+                    </div>
+                    <small>
+                      {n} {n === 1 ? 'visit' : 'visits'}
+                    </small>
+                  </div>
+                );
+              })}
+          </Panel>
+        </div>
+        <Panel title="Latest activity" action={<More to="audit" />}>
+          <div className="timeline">
+            {visits
+              .flatMap((v) => v.events.map((e) => ({ ...e, visit: v })))
+              .sort((a, b) => b.at.localeCompare(a.at))
+              .slice(0, 8)
+              .map((e, i) => (
+                <div key={i}>
+                  <b>{e.action}</b>
+                  <small>
+                    {e.by.name} · {stamp(e.at)}
+                  </small>
+                </div>
+              ))}
+            {!visits.length && <Empty title="No visits recorded yet" />}
+          </div>
+        </Panel>
+      </div>
+    </>
+  );
+}
+export function VisitHeader({ v }: { v: Visit }) {
+  const { me, go } = useClinic();
+  const who = me.role === 'patient' ? v.doctor : v.patient;
+  return (
+    <div className="page-heading">
+      <div>
+        <button className="link" onClick={() => go('appointments')}>
+          ← Appointments
+        </button>
+        <div className="person">
+          <Avatar name={who.name} size={52} />
+          <div>
+            <h1>
+              {me.role === 'patient' ? 'Dr. ' : ''}
+              {who.name}
+            </h1>
+            <p>
+              {me.role !== 'patient' ? 'Dr. ' + v.doctor.name + ' · ' : ''}
+              {v.specialty} · {when(v.date)} · {v.time} IST
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
