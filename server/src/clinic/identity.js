@@ -3,7 +3,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import User from '../models/User.js';
-import { route, check, displayUser, short, text, validId } from './common.js';
+import { route, check, displayUser, short, text, validId, hhmm } from './common.js';
+import { Visit } from './visits.js';
 
 const Session = mongoose.model(
   'ClinicSession',
@@ -31,14 +32,26 @@ const registration = credentials.extend({
   lastName: short,
   role: z.literal('patient').optional(),
 });
-const profile = z.object({
-  phone: z.string().trim().max(30),
-  emergencyContact: z.string().trim().max(150),
-  allergies: z.array(short).max(20),
-  conditions: z.array(short).max(20),
-  medicalHistory: text,
-  reminderOptIn: z.boolean(),
-});
+const profile = z
+  .object({
+    phone: z.string().trim().max(30),
+    emergencyContact: z.string().trim().max(150),
+    allergies: z.array(short).max(20),
+    conditions: z.array(short).max(20),
+    medicalHistory: text,
+    reminderOptIn: z.boolean(),
+    reminderChannel: z.enum(['in-app', 'mail', 'both']).optional(),
+    reminderLanguage: z.enum(['en', 'hi']).optional(),
+    quietStart: z.union([hhmm, z.literal('')]).optional(),
+    quietEnd: z.union([hhmm, z.literal('')]).optional(),
+  })
+  .refine(
+    ({ quietStart, quietEnd }) =>
+      (quietStart === undefined && quietEnd === undefined) ||
+      (quietStart === '' && quietEnd === '') ||
+      (!!quietStart && !!quietEnd && quietStart !== quietEnd),
+    { path: ['quietHours'] },
+  );
 
 const examples = [
   ['patient', 'Maya', 'Shah'],
@@ -74,7 +87,18 @@ export async function initIdentity(sandbox) {
 export function myProfile(user) {
   const fields =
     user.role === 'patient'
-      ? ['phone', 'emergencyContact', 'allergies', 'conditions', 'medicalHistory', 'reminderOptIn']
+      ? [
+          'phone',
+          'emergencyContact',
+          'allergies',
+          'conditions',
+          'medicalHistory',
+          'reminderOptIn',
+          'reminderChannel',
+          'reminderLanguage',
+          'quietStart',
+          'quietEnd',
+        ]
       : user.role === 'doctor'
         ? ['hours', 'specialty', 'consultationFee', 'language', 'experience']
         : [];
@@ -269,7 +293,25 @@ export function identityRoutes(api, { sandbox, accessCode, send }) {
     route(async (req, res) => {
       check(req.user.role === 'patient', 403, 'Only patients may update this profile');
       Object.assign(req.user, profile.parse(req.body));
+      const changed = ['reminderOptIn', 'reminderChannel', 'quietStart', 'quietEnd'].some((key) =>
+        req.user.isModified(key),
+      );
       await req.user.save();
+      if (changed) {
+        const now = new Date();
+        await Visit.updateMany(
+          {
+            'patient.id': req.user.id,
+            doses: { $elemMatch: { status: 'scheduled', remindAt: { $lte: now } } },
+          },
+          { $set: { nextReminder: now } },
+        );
+        await Visit.updateMany(
+          { 'patient.id': req.user.id, 'outbox.deferred': true },
+          { $set: { 'outbox.$[job].due': now } },
+          { arrayFilters: [{ 'job.status': 'queued', 'job.deferred': true }] },
+        );
+      }
       res.json(myProfile(req.user));
     }),
   );

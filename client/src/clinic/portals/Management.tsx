@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, Plus, UserRound, Stethoscope } from 'lucide-react';
+import { Activity, AlarmClock, Plus, UserRound, Stethoscope } from 'lucide-react';
 import { api, stamp, title, today, useAction, useClinic, useData } from '../api';
 import type { Account, AdminData, AIStatus, User } from '../types';
 import { Avatar, Dialog, Empty, Heading, Panel, Problem, Status } from '../ui';
@@ -103,6 +103,12 @@ export function Profile() {
                 .map((s) => s.trim())
                 .filter(Boolean);
             run(async () => {
+              const start = f.get('quietStart'),
+                end = f.get('quietEnd');
+              if (!!start !== !!end || (start && start === end))
+                throw new Error(
+                  'Choose distinct start and end times, or clear both to disable quiet hours.',
+                );
               await api(
                 '/auth/profile',
                 {
@@ -142,10 +148,50 @@ export function Profile() {
             Background
             <textarea rows={4} name="medicalHistory" defaultValue={me.medicalHistory || ''} />
           </label>
+          <div className="rule" />
+          <h2 className="wrap">
+            <AlarmClock />
+            Reminders
+          </h2>
           <label className="checkbox">
             <input type="checkbox" name="reminderOptIn" defaultChecked={me.reminderOptIn} />
-            Enable in-app appointment and medication reminders
+            Appointment, medicine and follow-up reminders
           </label>
+          <div className="form-row">
+            <label>
+              Reminder channel
+              <select name="reminderChannel" defaultValue={me.reminderChannel || 'both'}>
+                <option value="in-app">HealthSync inbox only</option>
+                <option value="both">Inbox and sandbox email</option>
+                <option value="mail">Sandbox email only</option>
+              </select>
+            </label>
+            <label>
+              Reminder language
+              <select name="reminderLanguage" defaultValue={me.reminderLanguage || 'en'}>
+                <option value="en">English</option>
+                <option value="hi">हिन्दी · Hindi</option>
+              </select>
+            </label>
+          </div>
+          <div className="form-row">
+            <label>
+              Quiet hours start
+              <input type="time" name="quietStart" defaultValue={me.quietStart || ''} />
+            </label>
+            <label>
+              Quiet hours end
+              <input type="time" name="quietEnd" defaultValue={me.quietEnd || ''} />
+            </label>
+          </div>
+          <small>
+            Use IST. Leave both times blank to receive alerts at any hour. Quiet hours delay reminders only.
+            Visit and medicine times stay the same.
+          </small>
+          <small>
+            Booking updates, receipts and team messages remain available. Sandbox emails stay in the private
+            test mailbox.
+          </small>
           <Problem error={error} />
           <div className="wrap">
             <button className="primary" disabled={busy}>

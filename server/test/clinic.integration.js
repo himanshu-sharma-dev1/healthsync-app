@@ -570,6 +570,11 @@ test('a second signature preserves reports already made in the current minute', 
   const updated = (await act(doctor, id, 'sign', { revision: 2 }).expect(200)).body;
   assert.equal(updated.doses.filter((d) => d.at === signed.doses[0].at).length, 1);
   assert.equal(updated.doses.find((d) => d.id === signed.doses[0].id).status, 'taken');
+  await act(patient, id, 'dose-correction', {
+    id: signed.doses[0].id,
+    previous: 'taken',
+    status: 'scheduled',
+  }).expect(409);
   assert.equal(updated.doses.filter((d) => d.status === 'scheduled').length, 1);
 });
 

@@ -1,10 +1,51 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, CalendarDays, Download, History, Pill, Search, Sparkles } from 'lucide-react';
-import { api, appointment, stamp, useAction, useClinic, when } from '../api';
+import { api, appointment, stamp, title, useAction, useClinic, when } from '../api';
 import { Dialog, Empty, Heading, Panel, Problem, VisitList } from '../ui';
 import type { Visit, Signed } from '../types';
 import { download } from './Documents';
+
+function MedicineReports({ v }: { v: Visit }) {
+  const { me } = useClinic();
+  const [all, expand] = useState(false);
+  if (!v.doses?.length || me.role !== 'doctor') return null;
+  const past = v.doses
+    .filter((d) => Date.parse(d.at) <= Date.now())
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const taken = past.filter((d) => d.status === 'taken').length;
+  const skipped = past.filter((d) => d.status === 'skipped').length;
+  return (
+    <details className="brief-details">
+      <summary>Patient-reported medicine log</summary>
+      <p>
+        {taken} taken · {skipped} skipped · {past.length - taken - skipped} unreported past entries
+      </p>
+      <small>Across signed revisions. A missing report leaves the outcome unknown.</small>
+      {past.slice(0, all ? past.length : 7).map((d) => (
+        <div className="item" key={d.id}>
+          <div className="grow">
+            <b>{d.name}</b>
+            <small>
+              {stamp(d.at)} IST · Revision {d.revision}
+            </small>
+            {d.changes?.map((c, i) => (
+              <small key={i}>
+                {title(c.from)} → {c.to === 'scheduled' ? 'Unreported' : title(c.to)} · {stamp(c.at)}
+              </small>
+            ))}
+          </div>
+          <strong>{d.status === 'scheduled' ? 'Unreported' : title(d.status)}</strong>
+        </div>
+      ))}
+      {past.length > 7 && (
+        <button type="button" className="link" onClick={() => expand(!all)}>
+          {all ? 'Show recent only' : 'Show full log'}
+        </button>
+      )}
+    </details>
+  );
+}
 
 export function Record({ v, record: r }: { v: Visit; record: Signed }) {
   const { run, error, busy } = useAction();
@@ -37,6 +78,7 @@ export function Record({ v, record: r }: { v: Visit; record: Signed }) {
         </div>
       )}
       {r.followUp && <p>Follow-up requested for {when(r.followUp)}</p>}
+      {v.records?.at(-1)?.revision === r.revision && <MedicineReports v={v} />}
       <button className="secondary" disabled={busy} onClick={() => run(() => download(v, r))}>
         <Download />
         Download PDF

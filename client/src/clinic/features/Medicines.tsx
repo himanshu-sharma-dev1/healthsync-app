@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlarmClock, Check, ChevronLeft, ChevronRight, Pill } from 'lucide-react';
 import { api, appointment, stamp, time, title, today, useAction, useClinic, when } from '../api';
-import { Empty, Heading, Panel, Problem, Status } from '../ui';
+import { Dialog, Empty, Heading, Panel, Problem, Status } from '../ui';
 import type { Dose } from '../types';
 
 const dateInClinic = (at: string) => new Date(Date.parse(at) + 19800000).toISOString().slice(0, 10);
@@ -60,38 +60,93 @@ function Week({ all, day, select }: { all: Dose[]; day: string; select: (value: 
 
 export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
   const { visits, me, go } = useClinic();
-  const { busy, error, run } = useAction();
-  const [filter, setFilter] = useState('Scheduled');
+  const { busy, error, run, clear } = useAction();
+  const [filter, setFilter] = useState('Today');
+  const [limit, setLimit] = useState(14);
+  const [editing, setEditing] = useState('');
+  const [now, update] = useState(Date.now);
+  useEffect(() => {
+    const clock = window.setInterval(() => update(Date.now()), 5000);
+    return () => clearInterval(clock);
+  }, []);
   const [day, select] = useState(today);
   const all = visits
-    .flatMap((v) => v.doses?.map((d) => ({ ...d, visit: v.id })) || [])
+    .flatMap(
+      (v) =>
+        v.doses?.map((d) => ({ ...d, visit: v.id, current: v.records?.at(-1)?.revision === d.revision })) ||
+        [],
+    )
     .sort((a, b) => a.at.localeCompare(b.at));
+  const todays = all.filter((d) => dateInClinic(d.at) === today());
+  const reported = todays.filter((d) => d.status !== 'scheduled').length;
+  const taken = todays.filter((d) => d.status === 'taken').length;
+  const previous = all.filter((d) => dateInClinic(d.at) < today() && d.status === 'scheduled').length;
+  const correction = all.find((d) => d.id === editing);
+  const show = (next: string) => {
+    setFilter(next);
+    setLimit(14);
+    clear();
+  };
+  const correct = (status: string) =>
+    run(async () => {
+      if (!correction) return;
+      await api(appointment(correction.visit, 'dose-correction'), {
+        id: correction.id,
+        previous: correction.status,
+        status,
+      });
+      setEditing('');
+      if (status === 'scheduled') show('Scheduled');
+    });
   const list =
-    filter === 'Week'
-      ? all.filter((d) => dateInClinic(d.at) === day)
-      : filter === 'History'
-        ? all.filter((d) => d.status !== 'scheduled').reverse()
-        : all.filter((d) => d.status === 'scheduled');
+    filter === 'Today'
+      ? todays
+      : filter === 'Week'
+        ? all.filter((d) => dateInClinic(d.at) === day)
+        : filter === 'History'
+          ? all.filter((d) => d.status !== 'scheduled').reverse()
+          : all.filter((d) => d.status === 'scheduled');
   const schedule = (
     <div>
-      <div className="tabs">
-        {['Scheduled', 'Week', 'History'].map((t) => (
-          <button key={t} aria-pressed={filter === t} onClick={() => setFilter(t)}>
+      {todays.length > 0 && (
+        <div className="day-progress">
+          <div className="wrap">
+            <h3>Today · {when(today(), { day: 'numeric', month: 'short' })}</h3>
+            <strong>
+              {reported} of {todays.length} reported
+            </strong>
+          </div>
+          <progress max={todays.length} value={reported} aria-label="Reports today" />
+          <small>
+            {taken} taken · {reported - taken} skipped · {todays.length - reported} unreported
+          </small>
+        </div>
+      )}
+      <div className="tabs dose-tabs">
+        {['Today', 'Scheduled', 'Week', 'History'].map((t) => (
+          <button key={t} aria-pressed={filter === t} onClick={() => show(t)}>
             {t}
           </button>
         ))}
       </div>
       {filter === 'Week' && <Week all={all} day={day} select={select} />}
-      <Problem error={error} />
+      {filter === 'Today' && previous > 0 && (
+        <button className="link spaced" onClick={() => show('Scheduled')}>
+          Earlier unreported entries · {previous}
+        </button>
+      )}
+      {!correction && <Problem error={error} />}
       {list.length === 0 && (
         <Empty
           icon={Pill}
           title={
-            filter === 'Week'
-              ? 'No doses on this day'
-              : filter === 'Scheduled'
-                ? 'No scheduled medicines'
-                : 'No doses recorded yet'
+            filter === 'Today'
+              ? 'No medicines scheduled today'
+              : filter === 'Week'
+                ? 'No doses on this day'
+                : filter === 'Scheduled'
+                  ? 'No scheduled medicines'
+                  : 'No doses recorded yet'
           }
         >
           <small>
@@ -101,7 +156,7 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
           </small>
         </Empty>
       )}
-      {list.map((d) => (
+      {list.slice(0, limit).map((d) => (
         <div className="item dose" key={d.id}>
           <span className="tile">{d.status === 'taken' ? <Check /> : <Pill />}</span>
           <div className="grow">
@@ -111,14 +166,33 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
               {filter === 'Week' ? time(d.at) : stamp(d.at)} IST
               {d.remindAt && d.remindAt !== d.at ? ' · Reminder ' + stamp(d.remindAt) : ''}
               {d.reportedAt ? ' · Reported ' + stamp(d.reportedAt) : ''}
+              {d.status === 'scheduled' && dateInClinic(d.at) < today()
+                ? ' · Earlier unreported entry'
+                : ''}
             </small>
+            {!!d.changes?.length && (
+              <details className="log-changes">
+                <summary>
+                  {d.changes.length} {d.changes.length === 1 ? 'correction' : 'corrections'}
+                </summary>
+                {d.changes.map((c, i) => (
+                  <small key={i}>
+                    {title(c.from)} → {c.to === 'scheduled' ? 'Unreported' : title(c.to)} · {stamp(c.at)}
+                  </small>
+                ))}
+              </details>
+            )}
             <button className="link" onClick={() => go('visit/' + d.visit)}>
               View prescription
             </button>
           </div>
-          {d.status === 'scheduled' && Date.parse(d.at) <= Date.now() ? (
+          {d.status === 'scheduled' && Date.parse(d.at) <= now ? (
             <div className="wrap">
-              {['taken', 'skipped', 'snooze'].map((s) => (
+              {[
+                'taken',
+                'skipped',
+                ...(dateInClinic(d.at) === today() && me.reminderOptIn ? ['snooze'] : []),
+              ].map((s) => (
                 <button
                   disabled={busy}
                   className={s === 'taken' ? 'primary' : 'secondary'}
@@ -130,10 +204,65 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
               ))}
             </div>
           ) : (
-            <Status value={d.status} />
+            <div className="wrap">
+              <Status value={d.status} />
+              {d.status !== 'scheduled' && (
+                <button
+                  className="link"
+                  onClick={() => {
+                    clear();
+                    setEditing(d.id);
+                  }}
+                >
+                  Correct log
+                </button>
+              )}
+            </div>
           )}
         </div>
       ))}
+      {list.length > limit && (
+        <button className="secondary wide spaced" onClick={() => setLimit(limit + 14)}>
+          Show more · {list.length - limit} remaining
+        </button>
+      )}
+      {correction && (
+        <Dialog
+          title="Correct medicine log"
+          close={() => {
+            clear();
+            setEditing('');
+          }}
+        >
+          <div className="stack">
+            <div>
+              <b>{correction.name}</b>
+              <p>
+                {stamp(correction.at)} IST · Logged as {correction.status}
+              </p>
+            </div>
+            <p>
+              This only changes your report. The original prescription stays the same. Your doctor can see
+              corrections.
+            </p>
+            <Problem error={error} />
+            <div className="wrap">
+              <button
+                disabled={busy}
+                className="primary"
+                onClick={() => correct(correction.status === 'taken' ? 'skipped' : 'taken')}
+              >
+                {correction.status === 'taken' ? 'Mark skipped' : 'Mark taken'}
+              </button>
+              {correction.current && (
+                <button disabled={busy} className="secondary" onClick={() => correct('scheduled')}>
+                  Clear report
+                </button>
+              )}
+            </div>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
   if (embedded) return schedule;

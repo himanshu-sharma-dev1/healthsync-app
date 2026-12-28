@@ -62,6 +62,14 @@ export function Appointments() {
 }
 export function Alerts() {
   const { alerts, go } = useClinic();
+  const [filter, select] = useState('All');
+  const visible = alerts.filter(
+    (a) =>
+      filter === 'All' ||
+      (filter === 'Unread' && !a.read) ||
+      (filter === 'Messages' && a.kind === 'message') ||
+      (filter === 'Reminders' && ['medicine', 'follow-up', 'appointment-reminder'].includes(a.kind)),
+  );
   const { run, error, busy } = useAction();
   const mark = (ids: string[]) => api('/notifications/read', { ids });
   return (
@@ -77,9 +85,28 @@ export function Alerts() {
         </button>
       </Heading>
       <Panel>
+        <div className="tabs inbox-tabs">
+          {['All', 'Unread', 'Messages', 'Reminders'].map((name) => (
+            <button key={name} aria-pressed={filter === name} onClick={() => select(name)}>
+              {name}
+              {name === 'Unread' ? ' · ' + alerts.filter((a) => !a.read).length : ''}
+            </button>
+          ))}
+        </div>
         <Problem error={error} />
-        {alerts.length === 0 && <Empty icon={Bell} title="You're all caught up" />}
-        {alerts.map((a) => (
+        {visible.length === 0 && (
+          <Empty
+            icon={Bell}
+            title={
+              filter === 'All'
+                ? "You're all caught up"
+                : filter === 'Unread'
+                  ? 'No unread notifications'
+                  : 'No ' + filter.toLowerCase() + ' here yet'
+            }
+          />
+        )}
+        {visible.map((a) => (
           <button
             key={a.id}
             className="item"

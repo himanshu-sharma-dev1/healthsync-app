@@ -9,6 +9,10 @@ export type User = Person &
     phone?: string;
     emergencyContact?: string;
     reminderOptIn?: boolean;
+    reminderChannel?: 'in-app' | 'mail' | 'both';
+    reminderLanguage?: 'en' | 'hi';
+    quietStart?: string;
+    quietEnd?: string;
     specialty?: string;
     experience?: number;
     language?: string;
@@ -37,6 +41,7 @@ export type Dose = {
   instructions: string;
   status: string;
   reportedAt?: string;
+  changes?: { from: string; to: string; at: string }[];
   notifiedAt?: string;
   remindAt?: string;
   revision: number;

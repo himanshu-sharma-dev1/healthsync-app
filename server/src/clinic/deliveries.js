@@ -2,11 +2,12 @@ import { allow, check, route, validId } from './common.js';
 import { Visit, linkRechecks } from './visits.js';
 import User from '../models/User.js';
 import { followUpFor } from './follow-ups.js';
+import { allowsReminder, alertTime, reminderFields } from './reminders.js';
 
 async function validReminder(visit, job, patient) {
   if (!patient?.enabled) return false;
   if (!job.kind.includes('reminder')) return true;
-  if (!patient.reminderOptIn) return false;
+  if (!allowsReminder(patient, 'mail')) return false;
   if (job.slot)
     return (
       visit.status === 'confirmed' &&
@@ -32,17 +33,27 @@ async function attempt(v, job, send) {
   );
   if (!current) return;
   const item = current.outbox.find((d) => d.id === job.id);
-  const result = {};
+  const result = { deferred: false };
   try {
-    const patient = await User.findById(current.patient.id).select('email enabled reminderOptIn');
+    const patient = await User.findById(current.patient.id).select('email ' + reminderFields);
+    const now = new Date();
+    const available = alertTime(patient, now);
     if (!(await validReminder(current, item, patient))) result.status = 'cancelled';
-    else if (!send) result.status = 'unavailable';
+    else if (item.kind.includes('reminder') && available > now) {
+      result.status = item.slot && available >= item.slot ? 'cancelled' : 'queued';
+      result.deferred = result.status === 'queued';
+      result.due = available;
+      result.tries = item.tries - 1;
+    } else if (!send) result.status = 'unavailable';
     else {
       // Do not put patient details, medication names or report text in notifications.
+      const hindi = patient.reminderLanguage === 'hi' && item.kind.includes('reminder');
       await send(
         patient.email,
-        'HealthSync · Clinic notification',
-        'There is an update in your private HealthSync sandbox. Sign in to review your notifications.',
+        hindi ? 'HealthSync · क्लिनिक की सूचना' : 'HealthSync · Clinic notification',
+        hindi
+          ? 'आपके HealthSync सैंडबॉक्स में नई सूचना है। देखने के लिए साइन इन करें।'
+          : 'There is an update in your private HealthSync sandbox. Sign in to review your notifications.',
         item.id,
       );
       result.status = 'accepted';

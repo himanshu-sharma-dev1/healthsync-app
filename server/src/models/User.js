@@ -37,6 +37,10 @@ const userSchema = new mongoose.Schema({
     enabled: { type: Boolean, default: true },
     clinicDemo: { type: Boolean, default: false },
     reminderOptIn: { type: Boolean, default: true },
+    reminderChannel: { type: String, enum: ['in-app', 'mail', 'both'], default: 'both' },
+    reminderLanguage: { type: String, enum: ['en', 'hi'], default: 'en' },
+    quietStart: { type: String, default: '' },
+    quietEnd: { type: String, default: '' },
     language: { type: String, default: 'English' },
     hours: {
         opens: { type: String, default: '09:00' },

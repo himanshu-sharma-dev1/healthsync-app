@@ -26,6 +26,7 @@ const dose = new Schema(
     instructions: String,
     status: String,
     reportedAt: Date,
+    changes: [new Schema({ from: String, to: String, at: Date }, { _id: false })],
     remindAt: Date,
     notifiedAt: Date,
     revision: Number,

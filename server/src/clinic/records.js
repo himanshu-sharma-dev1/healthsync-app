@@ -236,6 +236,40 @@ export function careRoutes(api, { sandbox }) {
     }),
   );
   api.post(
+    '/appointments/:id/dose-correction',
+    allow('patient'),
+    route(async (req, res) => {
+      const v = await loadVisit(req.user, req.params.id);
+      const { id, previous, status } = z
+        .object({
+          id: z.uuid(),
+          previous: z.enum(['taken', 'skipped']),
+          status: z.enum(['taken', 'skipped', 'scheduled']),
+        })
+        .parse(req.body);
+      const dose = v.doses.find((d) => d.id === id);
+      check(dose, 404, 'This report is unavailable');
+      check(
+        previous === dose.status && status !== previous,
+        409,
+        'The medicine log changed. Refresh and check your report.',
+      );
+      if (status === 'scheduled')
+        check(
+          v.records.at(-1)?.revision === dose.revision,
+          409,
+          'A revised prescription replaced this schedule. You can still correct your report.',
+        );
+      const at = new Date();
+      dose.changes.push({ from: previous, to: status, at });
+      dose.reportedAt = status === 'scheduled' ? undefined : at;
+      dose.notifiedAt = undefined;
+      dose.status = status;
+      await v.save();
+      res.json(view(v, req.user));
+    }),
+  );
+  api.post(
     '/appointments/:id/messages',
     allow('patient', 'doctor'),
     route(async (req, res) => {

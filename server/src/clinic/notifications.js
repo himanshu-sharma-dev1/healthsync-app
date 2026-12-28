@@ -1,7 +1,8 @@
 import { enqueue } from './mail.js';
 import { z } from 'zod';
 import { Schema, model } from 'mongoose';
-import { route, clinicDate } from './common.js';
+import { route, clinicDate, atClinic } from './common.js';
+import { allowsReminder, alertTime, reminderFields } from './reminders.js';
 import { Visit, scope, linkRechecks } from './visits.js';
 import { scheduleNext } from './records.js';
 import User from '../models/User.js';
@@ -17,16 +18,19 @@ export async function deliverDue() {
     .sort({ nextReminder: 1 })
     .limit(60);
   for (const visit of rows) {
-    const patient = await User.findById(visit.patient.id).select('enabled reminderOptIn');
+    const patient = await User.findById(visit.patient.id).select(reminderFields);
+    const next = alertTime(patient, now);
     for (const dose of visit.doses) {
       if (dose.status !== 'scheduled' || !dose.remindAt || dose.remindAt > now) continue;
       if (patient?.enabled && patient.reminderOptIn) {
+        if (next > now) continue;
         dose.notifiedAt = now;
-        enqueue(visit, 'Medication reminder', { doseId: dose.id });
+        if (allowsReminder(patient, 'mail')) enqueue(visit, 'Medication reminder', { doseId: dose.id });
       }
       dose.remindAt = undefined;
     }
     scheduleNext(visit);
+    if (visit.nextReminder && visit.nextReminder <= now) visit.nextReminder = next;
     try {
       await visit.save();
     } catch (e) {
@@ -66,44 +70,48 @@ function entries(visit, user) {
   visit.messages.forEach((msg, i) => {
     if (msg.sender !== user.role) add('message', 'msg' + i, msg.at, 'New message', other);
   });
-  if (user.role === 'patient' && user.reminderOptIn) {
+  const hindi = user.reminderLanguage === 'hi';
+  const inApp = user.role === 'patient' && allowsReminder(user, 'in-app');
+  if (inApp) {
     for (const dose of visit.doses) {
       if (dose.status === 'scheduled' && dose.notifiedAt)
         add(
           'medicine',
           dose.id + dose.notifiedAt.getTime(),
           dose.notifiedAt,
-          'Medication reminder',
-          dose.name + ' · View your schedule',
+          hindi ? 'दवा की याद' : 'Medication reminder',
+          dose.name + (hindi ? ' · अपनी समय-सारणी देखें' : ' · View your schedule'),
         );
     }
+    const appointmentAlert = alertTime(user, new Date(visit.start - 3600000));
     if (
       visit.status === 'confirmed' &&
       !visit.checkedInAt &&
       visit.start > Date.now() &&
-      visit.start - Date.now() <= 3600000
+      appointmentAlert <= new Date()
     )
       add(
-        'visit',
+        'appointment-reminder',
         'soon' + visit.start.getTime(),
-        new Date(visit.start - 3600000),
-        'Appointment within one hour',
+        appointmentAlert,
+        hindi ? 'एक घंटे में अपॉइंटमेंट' : 'Appointment within one hour',
         label,
       );
   }
-  if (
-    (user.role === 'doctor' || user.reminderOptIn) &&
-    visit.followUp &&
-    follow?.status === 'due' &&
-    visit.followUp.date <= clinicDate()
-  )
-    add(
-      'follow-up',
-      'due' + visit.followUp.date,
-      visit.records.at(-1).signedAt,
-      'Follow-up due',
-      other + ' · ' + visit.followUp.date,
+  if ((user.role === 'doctor' || inApp) && visit.followUp && follow?.status === 'due') {
+    const due = alertTime(
+      user,
+      new Date(Math.max(+atClinic(visit.followUp.date, '09:00'), +visit.records.at(-1).signedAt)),
     );
+    if (due <= new Date())
+      add(
+        'follow-up',
+        'due' + visit.followUp.date,
+        due,
+        hindi ? 'फ़ॉलो-अप का समय' : 'Follow-up due',
+        other + ' · ' + visit.followUp.date,
+      );
+  }
   return items;
 }
 

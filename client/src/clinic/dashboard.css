@@ -741,3 +741,47 @@
     padding: 16px 0 0;
   }
 }
+
+.day-progress {
+  padding: 17px;
+  background: linear-gradient(105deg, var(--tint), var(--wash));
+  border-radius: 16px;
+  border: var(--border);
+  margin-bottom: 18px;
+}
+.day-progress .wrap {
+  justify-content: space-between;
+}
+.day-progress strong {
+  color: var(--brand);
+}
+.day-progress progress {
+  display: block;
+  margin: 13px 0 10px;
+  width: 100%;
+}
+.inbox-tabs,
+.dose-tabs {
+  margin-bottom: 10px;
+}
+.log-changes summary {
+  color: var(--muted);
+  font-size: 12px;
+}
+.log-changes small {
+  display: block;
+  margin: 4px 0;
+}
+@media (max-width: 490px) {
+  .tabs.dose-tabs,
+  .tabs.inbox-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 4px;
+  }
+  .tabs.dose-tabs button,
+  .tabs.inbox-tabs button {
+    padding: 9px 5px;
+  }
+}

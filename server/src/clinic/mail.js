@@ -12,6 +12,7 @@ export const envelope = new Schema(
     status: String,
     acceptedAt: Date,
     attemptedAt: Date,
+    deferred: Boolean,
     doseId: String,
     slot: Date,
     revision: Number,
