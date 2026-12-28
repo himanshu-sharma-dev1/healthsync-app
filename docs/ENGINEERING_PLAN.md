@@ -2,6 +2,8 @@
 
 [Product plan](PRODUCT_PLAN.md) · Target design against 9bf8001
 
+> This baseline describes the original prototype. The [implementation map](CLINIC_STRUCTURE.md) identifies the active source files and [demo walkthrough](MVP_WALKTHROUGH.md) covers the current MVP. Laboratory and pharmacy workflows remain outside this release.
+
 ## Repair the transaction path first
 
 | Current implementation | Risk | First change |

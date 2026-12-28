@@ -1,6 +1,6 @@
 # Clinic structure and verification
 
-Read [the clinic guide](CLINIC.md) first for setup, access and the three-role demonstration. This document maps the running code. The older [engineering plan](ENGINEERING_PLAN.md) covers the longer roadmap.
+Read [the clinic guide](CLINIC.md) for access and [the walkthrough](MVP_WALKTHROUGH.md) to try the three roles. This document maps the running code. The older [engineering plan](ENGINEERING_PLAN.md) covers the longer roadmap.
 
 ## First delivery priorities
 
@@ -35,15 +35,20 @@ The production build serves one React application from Express. The domain profi
 | --- | --- |
 | `client/index.html` and `client/src/clinic/main.tsx` | Active entry, session, route selection, responsive header, sign-out and application state |
 | `client/src/clinic/FrontDesk.tsx`, `Welcome.tsx`, `Preferences.tsx` and `ui.tsx` | Original illustrations, landing page, directory, login, theme, navigation language and shared components |
-| `client/src/clinic/portals/` | Patient dashboard, doctor queue, administrative operations, profile, staff and delivery controls |
-| `client/src/clinic/features/` | Booking, checkout, billing, encounter editor, medicines, records, PDF export, messages, assistant and video |
+| `client/src/clinic/portals/` | Home and arrival queue, reception, practice reports, accounts, profile and delivery controls |
+| `client/src/clinic/features/Booking.tsx`, `Checkout.tsx`, `Billing.tsx` and `Visit.tsx` | Reservations, sandbox settlement, refunds, appointment progress and doctor editor |
+| `client/src/clinic/features/VisitPreparation.tsx`, `VisitDocument.tsx` and `intakeDocument.ts` | Intake changes, calendar export, browser-only PDF and text extraction, review and sharing |
+| `client/src/clinic/features/Call.tsx`, `MediaRoom.ts` and `Messages.tsx` | Device preview, media lifecycle, transcript controls, visit messages and inbox |
+| `client/src/clinic/features/History.tsx`, `Documents.ts`, `Medicines.tsx` and `FollowUps.tsx` | Searchable history, revision-aware PDF exports, dose reporting and recheck coordination |
+| `client/src/clinic/features/SandboxGuide.tsx` | Role-specific demo steps and separate sign-in links |
 | `server/src/index.js` and `server/src/clinic/app.js` | Process startup, MongoDB, Express and WebSocket lifecycle, static front end and five-second worker |
 | `server/src/clinic/identity.js`, `administration.js` and `server/src/models/User.js` | Accounts, demo identities, profile, sessions, access changes and practice details |
 | `server/src/clinic/visits.js` and `care-schema.js` | Visit document, active-slot constraints, projection for each role, event history and follow-up links |
 | `server/src/clinic/scheduling.js` and `billing.js` | Availability, booking, holds, arrival, missed visits, payment attempts, receipts, refunds and cancellations |
 | `server/src/clinic/rooms.js`, `records.js` and `assistant.js` | Room admission, participant messaging, draft revision checks, releases, dose reports and constrained assistant tools |
-| `server/src/clinic/notifications.js`, `mail.js` and `deliveries.js` | In-app inbox, read markers, delivery outbox, due reminders, SMTP and operator retries |
-| `ai-service/` | FastAPI endpoints for question matching, draft excerpts and local speech recognition |
+| `server/src/clinic/follow-ups.js` and `reports.js` | Derivation of open work, linked appointments, outreach transitions and scoped daily totals |
+| `server/src/clinic/notifications.js`, `reminders.js`, `mail.js` and `deliveries.js` | In-app alerts, read markers, language and quiet hours, delivery outbox, SMTP and operator retries |
+| `ai-service/` | FastAPI endpoints for question matching, exact passages from signed records, draft excerpts and local speech recognition |
 | `compose.yaml`, `compose.domain.yaml` and `infrastructure/domain.conf` | Local services, optional HTTPS gateway and persistent storage |
 
 The original React pages and the previous server entry at `server/src/prototype.js` remain available for comparison. The clinic entry does not mount the prototype's payment, demo-success or consultation routes. Use a dedicated clinic database. There is no automatic import of prototype data.
@@ -57,6 +62,9 @@ The original React pages and the previous server entry at `server/src/prototype.
 - **Notes and reminders** • Draft changes use a revision check. Signing releases a new version, closes the room and computes the schedule. Amendments preserve previous signatures and self-reports. At most 1,200 upcoming dose times can be created per signing. Scheduled doses can be reported only once due. Taking or skipping a dose records the patient's own report. A linked recheck is reserved separately. Cancelling it makes the original follow-up available to book again.
 - **Communication** • The delivery outbox lives with the visit. Before sending, the worker rechecks the current appointment, dose or follow-up and the patient's preference. A stale queued reminder can be cancelled. A definite connection refusal has bounded retries. Ambiguous or stalled delivery goes to review. An administrator can request a retry. SMTP acceptance, reading an in-app alert and reporting a dose are separate events.
 - **Role boundaries** • Each request resolves the current user. Patient views include their signed records. The assigned doctor may also see a working draft, the permitted patient background and transcript. Admins receive a limited operational view including identity, dates, price, payment state, receipt and event history. The admin API excludes the clinical record, conversation and transcription contents.
+- **Reception and intake** • Reception uses an admin account and the ordinary reservation flow. Patients add the reason and optionally share one reviewed document before the consultation starts. Only the reviewed text and fields are persisted. Removal checks the filing timestamp. That attachment stays out of assistant inputs, receipts and calendar events.
+- **Follow-up queue** • A signed recheck or a missed visit can have a booking request, staff owner, invitation or closure reason. The linked appointment takes precedence while active. A cancelled, missed or expired linked reservation returns the original item to the queue. Staff coordinate using scheduling data only.
+- **Export and reporting** • The client fetches the visit again before exporting its receipt, summary or prescription. A replaced revision is available only as a marked historical summary. Reports group appointments by service date, receipts and refunds by transaction date, and open follow-ups by the requested date. Waiting time uses arrivals with a recorded start. The missed-visit rate divides missed visits by completed plus missed visits. Empty denominators stay unavailable.
 
 ## Selected HTTP operations
 
@@ -64,17 +72,20 @@ All paths are relative to `/api`. Most writes require an authenticated session. 
 
 | Area | Operations |
 | --- | --- |
-| Service and identity | `GET /health`, `GET /config`, `GET /directory`, `POST /auth/demo`, `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PUT /auth/profile`, `POST /auth/logout` |
+| Service and identity | `GET /health`, `GET /config`, `GET /directory`, `POST /auth/demo`, `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PUT /auth/profile`, `PUT /auth/password`, `POST /auth/logout` |
 | Availability and booking | `GET /doctors`, `GET /doctors/:id/availability?date=YYYY-MM-DD`, `GET /appointments`, `POST /appointments`, `GET /appointments/:id` |
 | Visit changes | Under `/appointments/:id` use PATCH for `/reschedule` or `/cancel` and POST for `/pay`, `/reconcile`, `/check-in`, `/missed` or `/start` |
-| Encounter and communication | Under `/appointments/:id` use GET for `/background` and POST for `/draft`, `/sign`, `/dose`, `/messages`, `/consent`, `/speech` or `/prepare` |
-| Rooms and lookup | `POST /video/create-room`, `GET /video/room/:id`, `GET /ai/status`, `POST /ai/chat` |
-| Practice | `GET /admin`, `POST /admin/doctors`, `PATCH /admin/users/:id`, `PUT /admin/doctors/:id`, `PUT /doctors/:id/hours` |
+| Patient preparation and outreach | Under `/appointments/:id` use PATCH for `/intake`, POST or DELETE for `/preparation` and POST for `/outreach` |
+| Encounter and communication | Under `/appointments/:id` use GET for `/background` and POST for `/history-search`, `/draft`, `/sign`, `/dose`, `/dose-correction`, `/messages`, `/consent`, `/speech` or `/prepare` |
+| Rooms and lookup | `POST /video/create-room`, `GET /video/room/:id`, `GET /video/presence`, `GET /ai/status`, `POST /ai/chat` |
+| Practice | `GET /admin`, `POST /admin/patients`, `POST /admin/doctors`, `PATCH /admin/users/:id`, `PUT /admin/doctors/:id`, `PUT /doctors/:id/hours`, `GET /reports?from=YYYY-MM-DD&to=YYYY-MM-DD` with optional `doctorId` |
 | Delivery | `GET /notifications`, `POST /notifications/read`, `GET /admin/deliveries`, `POST /admin/deliveries/:id/retry` |
 
 ## Assistant boundary
 
 The Python service chooses a supported topic by comparing English terms with example questions. Node checks the topic against the user's permitted tools and queries scoped visit data. Answers include links to matching visits. Draft preparation extracts text from intake and transcript for review. There is no general-purpose language model or external inference account.
+
+For a return visit, history search ranks passages from up to 20 prior signed visits shared by that patient and doctor. The API checks each returned passage against its source before displaying it. A private draft and another doctor's notes are outside this search. Message questions use sender and time to find threads awaiting a response. The text of the conversation is excluded from the assistant. Manual record lookup and editing stay available if the Python service is down.
 
 The assistant image downloads the [small English Vosk model](https://alphacephei.com/vosk/models) at build time. `ai-service/model.py` checks the archive against a pinned checksum. The browser worklet sends 16 kHz mono PCM in eight-second chunks. The server checks patient consent and consultation state before processing and again before saving text. Transcripts are fallible. The doctor reviews them before choosing any excerpt to include.
 

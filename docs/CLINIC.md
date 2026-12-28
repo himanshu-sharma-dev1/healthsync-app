@@ -18,7 +18,7 @@ The operator can read the current code from `.clinic/code` in the project direct
 | Doctor | Dr. Aditi Rao by default | Patient queue |
 | Admin | Vikram Das | Clinic operations |
 
-Select the same clinician at booking and doctor login. Two other examples, Dr. Ishaan Mehta and Dr. Leela Nair, have independent schedules. Open fresh tabs by typing the login URL in each, or use independent browser profiles. Duplicating a signed-in tab can copy its session. Each tab has one active identity.
+Select the same clinician at booking and doctor login. Two other examples, Dr. Ishaan Mehta and Dr. Leela Nair, have independent schedules. Use **Demo guide** on a sandbox dashboard to open another role's login in a fresh tab. Each role signs in separately. Duplicating a signed-in tab can copy its session. The [MVP walkthrough](MVP_WALKTHROUGH.md) includes the expected handoffs.
 
 The server uses a temporary self-signed certificate unless the operator supplies a trusted one. Browsers can display a trust warning or block camera and microphone access. Have the operator install a trusted certificate for regular remote use. The [local setup](#on-a-new-local-machine) is also available for testing.
 
@@ -65,6 +65,17 @@ The gateway publishes TLS on port 9019 and forwards HTTP and WebSocket traffic t
 8. **Admin** • Review the same appointment, receipt, notification delivery and operations log. The admin view excludes the reason for the visit, notes, medication details, transcript and message bodies. Under **People**, add a fictional doctor and approve the account before testing its sign-in and practice hours.
 
 Use **More** for additional pages on desktop. On phones use the menu at the top right. Light and dark themes persist across reloads. English and Hindi are available on the landing page, login and navigation. Parts of the signed-in workflow remain in English.
+
+## Features to try during a visit
+
+- **At reception**, look up an active patient or register a fictional one. Choose the doctor and time, collect the sandbox payment and check the patient in. The patient can sign in with their own account, change the initial password and add private visit details. The payment countdown applies to unpaid holds. A payment under review stays on its original attempt.
+- **Before the consultation**, the patient can edit the reason, download a private calendar event and choose **Add document**. Paste a fictional previous note or select a text, Markdown or selectable-text PDF file. The browser reads up to 3 MB and six PDF pages. Review up to 8,000 characters, correct the title, date and reference, then confirm. Only the reviewed text and fields are sent. The original file stays on the device. Patients can remove the document before the doctor starts the visit. Scans need manual transcription.
+- **In the queue**, the doctor can distinguish arrival from video-room presence. Choose **In room** to find patients who have actually joined. A camera preview has no remote participant. During a call each participant can mute, stop their camera, share a screen when supported, leave and rejoin. A dropped call leaves the underlying visit open.
+- **In Messages**, search names, dates and text. **Unread** counts conversations with unseen alerts in the inbox. **Needs reply** shows conversations where the other participant wrote last and replies are still allowed. Drafts stay in memory for that tab and visit. Use Shift+Enter for a new line on a physical keyboard. Closed conversations with messages remain readable.
+- **After signing**, the patient can save the full summary or just the current prescription. A receipt contains the transaction and net amount. Superseded summaries remain available and carry a warning on each page. The export reloads the visit first. For scripts outside the built-in PDF font, the browser draws the affected text using local fonts. Those lines may be unavailable for text selection.
+- **In Medicines**, use Today, Scheduled, Week or History. A reminder opens the exact entry. A ten-minute snooze changes the next alert only. Correct your own reports on the current revision from History. The doctor can inspect the changes. In **My profile**, choose English or Hindi reminders, the inbox, the private mail sink or both, and an optional quiet period in IST.
+- **In Follow-ups**, patients can ask reception for help, choose a slot, decline or reopen an item. Staff can claim work, preview a reminder, send it to the patient's inbox and check for a response. If a linked appointment is cancelled, expires or is missed, the original task becomes available again. Staff can close work with a reason.
+- **In Practice reports**, select the date range, inspect daily counts and download daily totals as CSV. Doctors see their own practice. Admins can narrow the report to one doctor. Clicking a day opens the appointment list for that service date. Use **Operations log** to find changes by action date, name or visit number.
 
 ## Try failures deliberately
 

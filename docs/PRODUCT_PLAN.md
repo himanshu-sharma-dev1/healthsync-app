@@ -2,6 +2,8 @@
 
 **Proposal • Baseline 9bf8001 • [Engineering plan](ENGINEERING_PLAN.md)**
 
+> For the running application, see the [MVP walkthrough](MVP_WALKTHROUGH.md). This proposal includes longer-term plans. The current scope ends at outpatient visits, prescriptions, patient reminders, follow-ups, administration and reporting. Laboratory and pharmacy modules are deferred.
+
 A patient leaves a consultation with a lab order, a prescription and a follow-up due next week. Who will notice if the result never arrives, the clinician has not reviewed it or the patient cannot attend? Start with a shared worklist that answers those questions.
 
 The first release is a synthetic outpatient demonstration. Real clinical use requires separate clinical, privacy, security, operational and regulatory review. Existing hackathon screens illustrate intent and do not establish readiness.

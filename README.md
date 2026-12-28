@@ -4,9 +4,18 @@ HealthSync connects a patient, an assigned doctor and a clinic administrator aro
 
 **This is a synthetic sandbox.** Use fictional records only. Checkout runs against a local payment ledger, messages stay in the clinic and outgoing mail goes to a private test mailbox.
 
-- [Clinic guide](docs/CLINIC.md) covers sign-in, the full consultation walkthrough, sandbox payment scenarios and remote access.
+- [Demo walkthrough](docs/MVP_WALKTHROUGH.md) shows one visit across all three workspaces, with the result to check at each step.
+- [Clinic guide](docs/CLINIC.md) covers sign-in, document sharing, reminders, sandbox payment scenarios and remote access.
 - [Structure and verification](docs/CLINIC_STRUCTURE.md) maps the React, Express, MongoDB and Python code, including the browser and restart tests.
 - [Product proposal](docs/PRODUCT_PLAN.md) and [engineering proposal](docs/ENGINEERING_PLAN.md) describe the broader roadmap, including deferred laboratory and pharmacy work.
+
+| Workspace | What you can do in the clinic |
+| --- | --- |
+| Patient | Reserve and pay for a slot, share a reviewed document, meet the doctor, message, download records and receipts, log medicines and arrange a recheck |
+| Doctor | See who has arrived or entered video, check signed history, prepare a draft from consented input, sign or amend a visit and coordinate outstanding follow-ups |
+| Admin and reception | Register a patient, book on their behalf, manage doctors and availability, resolve uncertain payments, review delivery status and export daily reports |
+
+Use **Demo guide** on a sandbox dashboard to open the next role in a separate login tab. The guide uses the clinic's actual appointments. It never creates a visit or signs a note for you.
 
 ## Start a new local sandbox
 
