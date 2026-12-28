@@ -5,6 +5,7 @@ import {
   CalendarCheck2,
   CalendarDays,
   CalendarPlus,
+  ChartNoAxesColumn,
   CheckCircle2,
   ChevronRight,
   Clock3,
@@ -439,6 +440,12 @@ export function DoctorHome() {
         <div className="stack">
           <Panel title={t('Practice overview', 'क्लिनिक अवलोकन')}>
             <Shortcut
+              icon={ChartNoAxesColumn}
+              label={t('Practice reports', 'रिपोर्ट')}
+              detail="Attendance, waits and payments"
+              to="reports"
+            />
+            <Shortcut
               label={t('Follow-ups', 'फ़ॉलो-अप')}
               icon={RefreshCcw}
               detail={follow.length + ' awaiting a booking'}
@@ -528,6 +535,12 @@ export function AdminHome() {
                 ' requests for help'
               }
               to="follow-ups"
+            />
+            <Shortcut
+              label="Clinic reports"
+              icon={ChartNoAxesColumn}
+              detail="Visits, check-in waits and cash flow"
+              to="reports"
             />
           </Panel>
           {review.length > 0 && (

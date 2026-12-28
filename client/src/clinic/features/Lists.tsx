@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   ArrowUpRight,
   Bell,
@@ -13,15 +14,26 @@ import { Empty, Heading, Panel, Problem, VisitList } from '../ui';
 import type { Visit } from '../types';
 
 export function Appointments() {
+  const [params, setParams] = useSearchParams();
   const { me, visits, go } = useClinic();
   const [filter, setFilter] = useState('All');
   const [q, setQ] = useState('');
+  const date = params.get('date') || '';
+  const doctor = params.get('doctor') || '';
+  const scope = visits.filter((v) => (!date || v.date === date) && (!doctor || v.doctor.id === doctor));
+  const doctors = new Map(visits.map((v) => [v.doctor.id, v.doctor.name]));
+  const choose = (field: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(field, value);
+    else next.delete(field);
+    setParams(next);
+  };
   const rows =
     filter === 'Upcoming'
-      ? upcoming(visits)
+      ? upcoming(scope)
       : filter === 'All'
-        ? visits
-        : visits.filter((v) => title(v.status) === filter);
+        ? scope
+        : scope.filter((v) => title(v.status) === filter);
   return (
     <>
       <Heading title="Appointments" sub="All times in India Standard Time.">
@@ -47,6 +59,40 @@ export function Appointments() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
+        </div>
+        <div className="wrap report-filters">
+          <input
+            type="date"
+            aria-label="Appointment date"
+            value={date}
+            onChange={(e) => choose('date', e.target.value)}
+          />
+          {me.role === 'admin' && (
+            <select
+              aria-label="Appointment doctor"
+              value={doctor}
+              onChange={(e) => choose('doctor', e.target.value)}
+            >
+              <option value="">All doctors</option>
+              {[...doctors].map(([id, name]) => (
+                <option key={id} value={id}>
+                  Dr. {name}
+                </option>
+              ))}
+            </select>
+          )}
+          {(date || doctor || q || filter !== 'All') && (
+            <button
+              className="link"
+              onClick={() => {
+                setParams({});
+                setFilter('All');
+                setQ('');
+              }}
+            >
+              Clear filters
+            </button>
+          )}
         </div>
         <VisitList
           rows={rows.filter((v) =>
@@ -198,6 +244,7 @@ export function Messages() {
   );
 }
 const guides = {
+  reports: 'View report',
   book: 'Find a doctor',
   profile: 'Reminder preferences',
   appointments: 'Open appointments',
@@ -205,6 +252,7 @@ const guides = {
 type Reply = {
   text: string;
   quote?: string;
+  date?: string;
   destination?: keyof typeof guides;
   sources: { id: string; label: string }[];
 };
@@ -230,6 +278,7 @@ export function Assistant() {
       'Unsigned drafts',
       'Follow-ups due',
       'Payment activity',
+      'Wait times and no-shows today',
     ],
     admin: [
       'Clinic overview',
@@ -237,6 +286,7 @@ export function Assistant() {
       'Cancelled appointments',
       'Upcoming appointments',
       'Follow-up requests',
+      'Wait times and no-shows today',
     ],
   };
   const ask = (message: string) =>
@@ -289,7 +339,10 @@ export function Assistant() {
           <p role="status">{answer.text}</p>
           {answer.quote && <blockquote className="follow-info prose">{answer.quote}</blockquote>}
           {answer.destination && (
-            <button className="secondary spaced" onClick={() => go(answer.destination!)}>
+            <button
+              className="secondary spaced"
+              onClick={() => go(answer.destination! + (answer.date ? '?date=' + answer.date : ''))}
+            >
               {guides[answer.destination]}
               <ArrowUpRight />
             </button>

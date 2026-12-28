@@ -4,6 +4,7 @@ import { BrowserRouter, Link, Navigate, useLocation, useNavigate } from 'react-r
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   Activity,
+  ChartNoAxesColumn,
   Bell,
   Bot,
   ChevronDown,
@@ -32,6 +33,7 @@ import { DisplayControls, LanguageControl, Preferences, useLanguage } from './Pr
 import { AdminHome, DoctorHome, PatientHome } from './portals/Home';
 import { Booking } from './features/Booking';
 import { Reception } from './portals/Reception';
+import { Reports } from './portals/Reports';
 import { FollowUps } from './features/FollowUps';
 import { Alerts, Appointments, Assistant, Messages } from './features/Lists';
 import { Records } from './features/History';
@@ -65,6 +67,7 @@ const links: Record<Role, [string, string, LucideIcon][]> = {
     ['follow-ups', 'Follow-ups', CalendarPlus],
     ['messages', 'Messages', MessagesSquare],
     ['billing', 'Earnings', ReceiptText],
+    ['reports', 'Practice reports', ChartNoAxesColumn],
     ['assistant', 'Clinical assistant', Sparkles],
   ],
   admin: [
@@ -75,6 +78,7 @@ const links: Record<Role, [string, string, LucideIcon][]> = {
     ['reception', 'Reception', CalendarPlus],
     ['follow-ups', 'Follow-ups', ClipboardList],
     ['deliveries', 'Notification center', Bell],
+    ['reports', 'Clinic reports', ChartNoAxesColumn],
     ['audit', 'Operations log', Activity],
     ['assistant', 'Clinic assistant', Sparkles],
   ],
@@ -95,6 +99,7 @@ const translations: Record<string, string> = {
   reception: 'स्वागत कक्ष',
   deliveries: 'सूचनाएँ',
   audit: 'ऑडिट लॉग',
+  reports: 'रिपोर्ट',
 };
 function Content({ section, id }: { section: string; id?: string }) {
   const { me, visits } = useClinic();
@@ -133,6 +138,8 @@ function Content({ section, id }: { section: string; id?: string }) {
       return <Booking />;
     case 'reception':
       return <Reception />;
+    case 'reports':
+      return <Reports />;
     case 'appointments':
       return <Appointments />;
     case 'billing':

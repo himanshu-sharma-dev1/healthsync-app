@@ -12,6 +12,7 @@ import { billingRoutes } from './billing.js';
 import { careRoutes } from './records.js';
 import { notificationRoutes, deliverDue } from './notifications.js';
 import { administrationRoutes } from './administration.js';
+import { reportRoutes } from './reports.js';
 import { rooms } from './rooms.js';
 import { assistantRoutes } from './assistant.js';
 import { handleError } from './common.js';
@@ -54,6 +55,7 @@ export async function createClinic(options) {
   deliveryRoutes(api);
   schedulingRoutes(api, options);
   administrationRoutes(api, options);
+  reportRoutes(api);
   billingRoutes(api, options);
   careRoutes(api, options);
   const video = rooms(server, api, options);

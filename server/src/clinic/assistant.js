@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { allow, check, route, clinicDate, nextDate } from './common.js';
 import { Visit, scope, loadVisit, audit, view, linkRechecks } from './visits.js';
 import { followUpFor } from './follow-ups.js';
+import { practiceReport } from './reports.js';
 
 const tools = {
   upcoming: ['Upcoming appointments', (v) => ['reserved', 'confirmed', 'in-progress'].includes(v.status)],
@@ -30,8 +31,8 @@ const allowed = {
     'join',
     'preferences',
   ],
-  doctor: ['upcoming', 'billing', 'records', 'followup', 'drafts', 'activity'],
-  admin: ['billing', 'cancellations', 'activity', 'upcoming', 'followup'],
+  doctor: ['upcoming', 'billing', 'records', 'followup', 'drafts', 'activity', 'reports'],
+  admin: ['billing', 'cancellations', 'activity', 'upcoming', 'followup', 'reports'],
 };
 const guides = {
   booking: {
@@ -234,6 +235,38 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
       if (!allowed[req.user.role].includes(topic))
         return res.json(answer([], req.user.role, 'unknown', message));
       if (guides[topic]) return res.json({ topic, sources: [], ...guides[topic] });
+      if (topic === 'reports') {
+        const day = requestedDay(message);
+        const report = await practiceReport(req.user, {
+          from: day || nextDate(clinicDate(), -6),
+          to: day || clinicDate(),
+        });
+        const t = report.totals;
+        const wait = t.waitSamples
+          ? 'Average wait was ' +
+            t.meanWait +
+            ' min from ' +
+            t.waitSamples +
+            ' paired check-in and start times.'
+          : 'No visits with both a check-in and a start time.';
+        const attendance =
+          t.noShowPercent === null
+            ? 'No completed or missed visits yet.'
+            : t.missed +
+              ' of ' +
+              (t.completed + t.missed) +
+              ' completed or missed visits were missed (' +
+              t.noShowPercent +
+              '%).';
+        res.json({
+          topic,
+          sources: [],
+          destination: 'reports',
+          date: day,
+          text: (day || report.from + ' to ' + report.to) + ' IST · ' + wait + ' ' + attendance,
+        });
+        return;
+      }
       const fields = {
         billing: 'receipt.number receipt.amount receipt.paidAt receipt.refundedAt',
         medicines: 'doses.status doses.at',

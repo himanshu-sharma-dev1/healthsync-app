@@ -99,6 +99,15 @@ EXAMPLES = {
         "how many visits",
         "clinic status",
     ],
+    "reports": [
+        "wait times and no-shows today",
+        "average wait time",
+        "how long did patients wait",
+        "missed appointment rate",
+        "no show rates",
+        "clinic report",
+        "practice report",
+    ],
 }
 ALLOWED = {
     "patient": {
@@ -112,8 +121,23 @@ ALLOWED = {
         "join",
         "preferences",
     },
-    "doctor": {"upcoming", "billing", "records", "followup", "drafts", "activity"},
-    "admin": {"billing", "cancellations", "activity", "upcoming", "followup"},
+    "doctor": {
+        "upcoming",
+        "billing",
+        "records",
+        "followup",
+        "drafts",
+        "activity",
+        "reports",
+    },
+    "admin": {
+        "billing",
+        "cancellations",
+        "activity",
+        "upcoming",
+        "followup",
+        "reports",
+    },
 }
 STOP = {
     "a",
