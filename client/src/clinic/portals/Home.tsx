@@ -45,6 +45,7 @@ import type { Visit, AdminData, Doctor } from '../types';
 import { useLanguage } from '../Preferences';
 import { Schedule } from './Management';
 import { Medicines, PatientReminder } from '../features/Medicines';
+import { SandboxGuide } from '../features/SandboxGuide';
 import calendar from '../../assets/images/appointment_calendar_1768411210779.png';
 
 function Stats({ items }: { items: [string, string | number, LucideIcon, () => void][] }) {
@@ -310,10 +311,13 @@ export function PatientHome() {
           when(today(), { day: 'numeric', month: 'long', year: 'numeric' })
         }
       >
-        <button className="primary" onClick={() => go('book')}>
-          <CalendarPlus />
-          {t('Book appointment', 'अपॉइंटमेंट बुक करें')}
-        </button>
+        <div className="wrap">
+          <SandboxGuide />
+          <button className="primary" onClick={() => go('book')}>
+            <CalendarPlus />
+            {t('Book appointment', 'अपॉइंटमेंट बुक करें')}
+          </button>
+        </div>
       </Heading>
       <PatientReminder />
       <Stats
@@ -426,10 +430,13 @@ export function DoctorHome() {
           when(today(), { weekday: 'long', day: 'numeric', month: 'long' })
         }
       >
-        <button className="primary" onClick={() => go('schedule')}>
-          <Clock3 />
-          {t('Edit availability', 'उपलब्धता बदलें')}
-        </button>
+        <div className="wrap">
+          <SandboxGuide />
+          <button className="primary" onClick={() => go('schedule')}>
+            <Clock3 />
+            {t('Edit availability', 'उपलब्धता बदलें')}
+          </button>
+        </div>
       </Heading>
       <Stats
         items={[
@@ -552,6 +559,7 @@ export function AdminHome() {
         sub="Scheduling, payment exceptions and practice activity."
       >
         <div className="wrap">
+          <SandboxGuide />
           <button className="secondary" onClick={() => go('users')}>
             <Users />
             Manage people

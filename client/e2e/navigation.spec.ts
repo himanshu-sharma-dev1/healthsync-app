@@ -68,3 +68,36 @@ test('mobile navigation lets each role reach every area and sign out', async ({ 
     await page.getByRole('button', { name: 'Sign out' }).click();
   }
 });
+
+test('sandbox guide opens another role in its own signed-out tab and leaves the patient session intact', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 770 });
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Open sandbox' }).click();
+  await page.getByRole('button', { name: 'Demo guide' }).click();
+  const guide = page.getByRole('dialog');
+  await expect(guide).toContainText('Book a visit');
+  await fits(page);
+  const [other] = await Promise.all([
+    page.waitForEvent('popup'),
+    guide.getByRole('link', { name: 'Open doctor login' }).click(),
+  ]);
+  await expect(other).toHaveURL('/login?portal=doctor');
+  await expect(other.getByRole('button', { name: 'Doctor portal' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(
+    await other.evaluate(() => window.opener === null && !sessionStorage.getItem('hs-clinic-session')),
+  ).toBe(true);
+  await other.getByRole('button', { name: 'Open sandbox' }).click();
+  await expect(other).toHaveURL('/doctor/home');
+  await other.getByRole('button', { name: 'Demo guide' }).click();
+  await expect(other.getByRole('dialog')).toContainText('Review and sign');
+  await other.close();
+  await guide.getByRole('button', { name: 'Find a doctor' }).click();
+  await expect(page).toHaveURL('/patient/book');
+  await page.reload();
+  await expect(page.getByRole('searchbox', { name: 'Search doctors' })).toBeVisible();
+});

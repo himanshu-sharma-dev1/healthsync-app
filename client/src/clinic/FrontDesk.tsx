@@ -31,6 +31,7 @@ export function FrontDesk({ config, onLogin }: { config: Config; onLogin: (user:
   const directory = pathname === '/doctors' && config.sandbox;
   const home = pathname === '/';
   const target = new URLSearchParams(search).get('doctor');
+  const portal = new URLSearchParams(search).get('portal');
   const selected = doctors?.find((d) => d.id === target);
   const find = config.sandbox ? '/doctors' : '/login';
   useEffect(() => {
@@ -77,6 +78,7 @@ export function FrontDesk({ config, onLogin }: { config: Config; onLogin: (user:
         <Welcome
           key={pathname + search}
           register={pathname === '/register'}
+          initialRole={!target && (portal === 'admin' || portal === 'doctor') ? portal : 'patient'}
           config={config}
           selected={selected}
           onLogin={onLogin}

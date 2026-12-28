@@ -32,18 +32,20 @@ function roleChoices(t: (en: string, hi: string) => string) {
 export function Welcome({
   config,
   register,
+  initialRole,
   selected,
   onLogin,
 }: {
   config: Config;
   register: boolean;
+  initialRole: Role;
   selected?: Listing;
   onLogin: (u: User) => void;
 }) {
   const t = useLanguage();
   const roles = roleChoices(t);
   const [recover, setRecover] = useState(false);
-  const [role, setRole] = useState<Role>('patient');
+  const [role, setRole] = useState<Role>(initialRole);
   const [tab, setTab] = useState(register ? 'Register' : config.sandbox ? 'Sandbox' : 'Sign in');
   const { run, busy, error, clear } = useAction();
   function submit(e: FormEvent<HTMLFormElement>) {

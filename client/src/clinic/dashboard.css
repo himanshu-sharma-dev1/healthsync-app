@@ -1271,3 +1271,73 @@ button.document-link {
     padding: 9px 12px;
   }
 }
+
+.demo-steps {
+  font-size: 14px;
+  text-align: left;
+  gap: 16px;
+}
+.demo-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.demo-step > span {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--tint);
+  color: var(--brand);
+  border-radius: 10px;
+  height: 34px;
+  width: 34px;
+  font-weight: 660;
+}
+.page-heading .demo-steps p {
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 3px 0 5px;
+}
+.demo-steps .rule {
+  margin: 0;
+}
+.demo-steps .wrap {
+  margin-top: 12px;
+}
+.demo-steps .secondary {
+  font-size: 12px;
+  padding: 10px 12px;
+}
+.demo-steps .guide-next {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px;
+  background: linear-gradient(108deg, var(--tint), var(--surface));
+  border: var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  text-align: left;
+}
+.guide-next svg {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  color: var(--brand);
+  align-self: center;
+}
+button.demo-help {
+  min-height: 38px;
+  padding: 6px;
+}
+@media (max-width: 600px) {
+  button.demo-help {
+    order: 4;
+    font-size: 12px;
+    padding: 4px 0;
+  }
+  .demo-steps .wrap {
+    gap: 8px;
+  }
+  .demo-steps a.secondary {
+    width: 100%;
+  }
+}
