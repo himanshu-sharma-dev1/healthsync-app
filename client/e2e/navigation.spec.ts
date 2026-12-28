@@ -1,0 +1,70 @@
+import { test, expect, type Page } from '@playwright/test';
+
+async function fits(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(
+    0,
+  );
+}
+test('original landing page, theme, doctor discovery and sign-in lead to the selected doctor', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Healthcare at Your Fingertips' })).toBeVisible();
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('main').getByRole('link', { name: 'Find doctors', exact: true }).click();
+  await page.getByLabel('Search doctors').fill('dermatology');
+  await expect(page.locator('.doctor-card')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Choose Ishaan Mehta' }).click();
+  await page.getByRole('button', { name: 'Open sandbox' }).click();
+  await expect(page.getByRole('heading', { name: 'Dr. Ishaan Mehta' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Available times' })).toBeVisible();
+  await page.getByRole('link', { name: 'HealthSync' }).click();
+  await expect(page.getByRole('heading', { name: /Maya/ })).toBeVisible();
+  for (const tab of ['Upcoming', 'Past consultations', 'Prescriptions', 'Medication tracker']) {
+    await page.getByRole('button', { name: tab, exact: true }).click();
+    await expect(page.getByRole('button', { name: tab, exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  }
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByText('Choose a workspace')).toBeVisible();
+});
+test('mobile navigation lets each role reach every area and sign out', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+  await fits(page);
+  await page.getByRole('link', { name: 'Login', exact: true }).click();
+  for (const role of ['Patient', 'Doctor', 'Admin']) {
+    await page.getByRole('button', { name: role + ' portal' }).click();
+    await page.getByRole('button', { name: 'Open sandbox' }).click();
+    await expect(page.locator('.workspace h1')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 371, 375, 526, 768, 1151, 1155, 1201, 1280, 1281, 1366]) {
+      await page.setViewportSize({ width, height: 812 });
+      await fits(page);
+      const wraps = await page
+        .locator('.workspace .logo span')
+        .evaluate(
+          (wordmark) =>
+            wordmark.clientHeight > Math.ceil(parseFloat(getComputedStyle(wordmark).lineHeight)),
+        );
+      expect(wraps, role + ' wordmark wraps at ' + width + 'px').toBe(false);
+    }
+    await page.setViewportSize({ width: 375, height: 812 });
+    await fits(page);
+    const shortcut = page.locator('.top').getByRole('link', { name: /assistant$/i });
+    await expect(shortcut).toBeVisible({ timeout: 1500 });
+    await expect(page.locator('.workspace > .bot')).toBeHidden();
+    await shortcut.click();
+    await expect(page).toHaveURL(/\/assistant$/);
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await expect(page.getByRole('button', { name: 'Use Hindi navigation' })).toBeVisible();
+    await page.getByRole('link', { name: 'Appointments', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Appointments', exact: true })).toBeVisible();
+    await fits(page);
+    await page.getByRole('button', { name: 'Sign out' }).click();
+  }
+});

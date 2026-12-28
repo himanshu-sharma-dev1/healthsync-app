@@ -1,3 +1,28 @@
+# HealthSync
+
+HealthSync connects a patient, an assigned doctor and a clinic administrator around one outpatient visit. It uses the original illustrated HealthSync interface with three role-specific workspaces.
+
+**This is a synthetic sandbox.** Use fictional records only. Checkout runs against a local payment ledger, messages stay in the clinic and outgoing mail goes to a private test mailbox.
+
+- [Clinic guide](docs/CLINIC.md) covers sign-in, the full consultation walkthrough, sandbox payment scenarios and remote access.
+- [Structure and verification](docs/CLINIC_STRUCTURE.md) maps the React, Express, MongoDB and Python code, including the browser and restart tests.
+- [Product proposal](docs/PRODUCT_PLAN.md) and [engineering proposal](docs/ENGINEERING_PLAN.md) describe the broader roadmap, including deferred laboratory and pharmacy work.
+
+## Start a new local sandbox
+
+~~~sh
+docker compose up -d --build --wait
+~~~
+
+Open [local login](http://127.0.0.1:9019/login) and select **Sandbox**. Book as the patient, open a separate browser session as Dr. Aditi Rao and sign the visit after reviewing the note. Use the admin portal to check appointment activity and receipts. For the existing domain deployment, follow [the domain instructions](docs/CLINIC.md#update-the-domain-deployment) instead.
+
+## Original hackathon project
+
+The following archive preserves the previous demo, assets and setup notes. The active clinic uses the entry points and services in the guides above.
+
+<details>
+<summary>View the original project and demo video</summary>
+
 # 🏥 HealthSync - AI-Powered Telehealth Platform
 
 [![Live Demo](https://img.shields.io/badge/🌐_Live_Demo-healthsync.himanshu--sharma.me-brightgreen?style=for-the-badge)](https://healthsync.himanshu-sharma.me)
@@ -330,3 +355,5 @@ This project is created for **Veersa Hackathon 2026**.
   <b>Built with ❤️ for better healthcare access</b><br>
   <sub>Making quality healthcare accessible from anywhere</sub>
 </p>
+
+</details>

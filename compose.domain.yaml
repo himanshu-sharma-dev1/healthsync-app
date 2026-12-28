@@ -1,0 +1,19 @@
+services:
+  clinic:
+    ports: !reset []
+    environment:
+      CLINIC_ACCESS_FILE: /run/clinic-code
+      TRUST_CLINIC_EDGE: "true"
+    volumes:
+      - ./.clinic/code:/run/clinic-code:ro
+  gateway:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports: ["9019:9019"]
+    networks: [edge]
+    depends_on:
+      clinic:
+        condition: service_healthy
+    volumes:
+      - ./infrastructure/domain.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./.clinic/tls:/run/clinic:ro
