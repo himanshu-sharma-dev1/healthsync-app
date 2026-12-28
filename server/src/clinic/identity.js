@@ -1,0 +1,257 @@
+import mongoose from 'mongoose';
+import { createHash, randomBytes } from 'node:crypto';
+import { rateLimit } from 'express-rate-limit';
+import { z } from 'zod';
+import User from '../models/User.js';
+import { route, check, displayUser, short, text, validId } from './common.js';
+
+const Session = mongoose.model(
+  'ClinicSession',
+  new mongoose.Schema({
+    digest: { type: String, unique: true },
+    user: { type: mongoose.ObjectId, ref: 'User' },
+    expiresAt: { type: Date, expires: 0 },
+  }),
+);
+const Reset = mongoose.model(
+  'ClinicReset',
+  new mongoose.Schema({
+    digest: String,
+    user: { type: mongoose.ObjectId, unique: true },
+    expiresAt: { type: Date, expires: 0 },
+  }),
+);
+const digest = (token) => createHash('sha256').update(token).digest('hex');
+const tokenFrom = (req) => req.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+const email = z.email().max(200).toLowerCase();
+const password = z.string().min(8).max(72);
+const credentials = z.object({ email, password });
+const registration = credentials.extend({
+  firstName: short,
+  lastName: short,
+  role: z.literal('patient').optional(),
+});
+const profile = z.object({
+  phone: z.string().trim().max(30),
+  emergencyContact: z.string().trim().max(150),
+  allergies: z.array(short).max(20),
+  conditions: z.array(short).max(20),
+  medicalHistory: text,
+  reminderOptIn: z.boolean(),
+});
+
+const examples = [
+  ['patient', 'Maya', 'Shah'],
+  ['doctor', 'Aditi', 'Rao', 'General medicine', 650, 12, 'English, Hindi'],
+  ['doctor', 'Ishaan', 'Mehta', 'Dermatology', 800, 9, 'English, Hindi, Marathi'],
+  ['doctor', 'Leela', 'Nair', 'Paediatrics', 700, 11, 'English, Malayalam'],
+  ['admin', 'Vikram', 'Das'],
+].map(([role, firstName, lastName, specialty, consultationFee, experience, language]) => ({
+  role,
+  firstName,
+  lastName,
+  specialty,
+  consultationFee,
+  experience,
+  language,
+  email: firstName.toLowerCase() + '@clinic.example.test',
+}));
+
+export async function initIdentity(sandbox) {
+  await Promise.all([User.init(), Session.init(), Reset.init()]);
+  if (!sandbox) return;
+  for (const example of examples) {
+    if (await User.exists({ email: example.email })) continue;
+    await User.create({
+      ...example,
+      password: randomBytes(32).toString('hex'),
+      isVerified: true,
+      clinicDemo: true,
+    });
+  }
+}
+
+export function myProfile(user) {
+  const fields =
+    user.role === 'patient'
+      ? ['phone', 'emergencyContact', 'allergies', 'conditions', 'medicalHistory', 'reminderOptIn']
+      : user.role === 'doctor'
+        ? ['hours', 'specialty', 'consultationFee', 'language', 'experience']
+        : [];
+  return {
+    ...displayUser(user),
+    email: user.email,
+    demo: user.clinicDemo,
+    ...Object.fromEntries(fields.map((key) => [key, user[key]])),
+  };
+}
+export async function identify(token) {
+  if (!token || typeof token !== 'string') return null;
+  const session = await Session.findOne({ digest: digest(token), expiresAt: { $gt: new Date() } }).lean();
+  return session && User.findOne({ _id: session.user, enabled: true });
+}
+async function issue(res, user, status = 200) {
+  check(
+    user?.enabled && (user.role !== 'doctor' || user.isVerified),
+    403,
+    'Account unavailable. Contact the clinic.',
+  );
+  const token = randomBytes(32).toString('hex');
+  await Session.create({
+    digest: digest(token),
+    user: user._id,
+    expiresAt: new Date(Date.now() + 12 * 3600000),
+  });
+  res.status(status).json({ token, user: myProfile(user) });
+}
+
+export function identityRoutes(api, { sandbox, accessCode, send }) {
+  const limit = rateLimit({
+    windowMs: 60000,
+    limit: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: 'Too many requests. Try again in a minute.' },
+  });
+  api.get('/config', (req, res) =>
+    res.json({ sandbox, zone: 'Asia/Kolkata', requiresAccess: !!accessCode }),
+  );
+  api.use(['/auth/demo', '/auth/register'], limit, (req, res, next) => {
+    check(
+      !accessCode || req.get('X-Clinic-Access') === accessCode,
+      403,
+      'Enter the private clinic access code',
+    );
+    next();
+  });
+  api.post(
+    '/auth/demo',
+    route(async (req, res) => {
+      check(sandbox, 404, 'Sandbox is disabled');
+      const { role, index } = z
+        .object({ role: z.enum(['patient', 'doctor', 'admin']), index: z.number().int().min(0).default(0) })
+        .parse(req.body);
+      const example = examples.filter((e) => e.role === role)[index];
+      check(example, 404, 'Example unavailable');
+      await issue(res, await User.findOne({ email: example.email, role, clinicDemo: true }));
+    }),
+  );
+  api.post(
+    '/auth/register',
+    route(async (req, res) => {
+      const fields = registration.parse(req.body);
+      check(!(await User.exists({ email: fields.email })), 400, 'Email already registered');
+      await issue(res, await User.create({ ...fields, role: 'patient' }), 201);
+    }),
+  );
+  api.post(
+    '/auth/login',
+    limit,
+    route(async (req, res) => {
+      const fields = credentials.parse(req.body);
+      const user = await User.findOne({ email: fields.email }).select('+password');
+      check(user && (await user.comparePassword(fields.password)), 401, 'Incorrect email or password');
+      await issue(res, user);
+    }),
+  );
+  api.post(
+    ['/password-reset/request', '/auth/forgot-password'],
+    limit,
+    route(async (req, res) => {
+      const address = email.parse(req.body.email);
+      const user = await User.findOne({ email: address, enabled: true, clinicDemo: false });
+      if (user && send) {
+        const code = randomBytes(16).toString('hex');
+        await Reset.findOneAndUpdate(
+          { user: user._id },
+          { digest: digest(code), expiresAt: new Date(Date.now() + 15 * 60000) },
+          { upsert: true },
+        );
+        try {
+          await send(
+            address,
+            'HealthSync · Sandbox sign-in recovery',
+            'One-time code (valid for 15 minutes): ' + code,
+          );
+        } catch {
+          await Reset.deleteOne({ user: user._id, digest: digest(code) });
+        }
+      }
+      res.json({
+        message: 'Eligible accounts use the private sandbox mailbox. No external email is sent.',
+      });
+    }),
+  );
+  api.post(
+    ['/password-reset/reset', '/auth/reset-password'],
+    limit,
+    route(async (req, res) => {
+      const fields = z
+        .object({ token: z.string().regex(/^[a-f0-9]{32}$/), newPassword: password })
+        .parse(req.body);
+      const record = await Reset.findOneAndDelete({
+        digest: digest(fields.token),
+        expiresAt: { $gt: new Date() },
+      });
+      check(record, 400, 'Invalid or expired code');
+      const user = await User.findOne({ _id: record.user, enabled: true, clinicDemo: false });
+      check(user, 400, 'Invalid or expired code');
+      user.password = fields.newPassword;
+      await user.save();
+      await revokeSessions(user.id);
+      res.json({ message: 'Password updated. Sign in again.' });
+    }),
+  );
+  api.get(
+    '/directory',
+    route(async (req, res) => {
+      // Only fictional clinicians are visible before sign-in.
+      if (!sandbox) return res.json([]);
+      const demo = await User.find({ role: 'doctor', clinicDemo: true, isVerified: true, enabled: true })
+        .select('firstName lastName role specialty experience language consultationFee')
+        .sort({ firstName: 1 });
+      res.json(
+        demo.map((d) => ({
+          ...displayUser(d),
+          specialty: d.specialty,
+          experience: d.experience,
+          language: d.language,
+          fee: d.consultationFee * 100,
+        })),
+      );
+    }),
+  );
+  api.get('/doctors/:id', (req, res, next) => {
+    validId(req.params.id);
+    next();
+  });
+  api.use((req, res, next) => {
+    identify(tokenFrom(req))
+      .then((user) => {
+        if (!user) return res.status(401).json({ message: 'Sign in to continue' });
+        req.user = user;
+        next();
+      })
+      .catch(next);
+  });
+  api.get('/auth/me', (req, res) => res.json(myProfile(req.user)));
+  api.post(
+    '/auth/logout',
+    route(async (req, res) => {
+      await Session.deleteOne({ digest: digest(tokenFrom(req)) });
+      res.sendStatus(204);
+    }),
+  );
+  api.put(
+    '/auth/profile',
+    route(async (req, res) => {
+      check(req.user.role === 'patient', 403, 'Only patients may update this profile');
+      Object.assign(req.user, profile.parse(req.body));
+      await req.user.save();
+      res.json(myProfile(req.user));
+    }),
+  );
+}
+export async function revokeSessions(user) {
+  await Session.deleteMany({ user });
+}

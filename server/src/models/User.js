@@ -27,12 +27,22 @@ const userSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ['patient', 'doctor'],
+        enum: ['patient', 'doctor', 'admin'],
         default: 'patient'
     },
     phone: {
         type: String,
         trim: true
+    },
+    enabled: { type: Boolean, default: true },
+    clinicDemo: { type: Boolean, default: false },
+    reminderOptIn: { type: Boolean, default: true },
+    language: { type: String, default: 'English' },
+    hours: {
+        opens: { type: String, default: '09:00' },
+        closes: { type: String, default: '18:00' },
+        days: { type: [Number], default: () => [0, 1, 2, 3, 4, 5, 6] },
+        leave: [String]
     },
     // Doctor specific fields
     specialty: {

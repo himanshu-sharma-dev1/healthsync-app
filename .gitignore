@@ -35,3 +35,8 @@ Thumbs.db
 
 # Misc
 *.log
+
+# Clinic runtime secrets, certificates and local test tools
+.clinic/
+__pycache__/
+*.pyc

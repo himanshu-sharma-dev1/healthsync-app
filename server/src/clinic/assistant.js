@@ -1,0 +1,262 @@
+import express from 'express';
+import { z } from 'zod';
+import { allow, check, route, clinicDate, nextDate } from './common.js';
+import { Visit, scope, loadVisit, audit, view, linkRechecks } from './visits.js';
+
+const tools = {
+  upcoming: ['Upcoming appointments', (v) => ['reserved', 'confirmed', 'in-progress'].includes(v.status)],
+  billing: ['Payment activity', (v) => v.paymentStatus !== 'pending'],
+  medicines: [
+    'Medication reminders',
+    (v) => v.doses.some((d) => d.status === 'scheduled' && clinicDate(d.at.getTime()) === clinicDate()),
+  ],
+  records: ['Signed visit records', (v) => v.records.length > 0],
+  followup: ['Follow-ups still due', (v) => v.followUp && !v.$locals.recheck],
+  drafts: ['Notes awaiting signature', (v) => !!v.draft],
+  cancellations: ['Cancelled appointments', (v) => v.status === 'cancelled'],
+  activity: ['Appointment activity', () => true],
+};
+const allowed = {
+  patient: ['upcoming', 'billing', 'medicines', 'records', 'followup'],
+  doctor: ['upcoming', 'billing', 'records', 'followup', 'drafts', 'activity'],
+  admin: ['billing', 'cancellations', 'activity', 'upcoming'],
+};
+
+function requestedDay(question) {
+  const relative = question.toLowerCase().match(/\b(today|tomorrow|yesterday)\b/)?.[0];
+  return relative && nextDate(clinicDate(), { yesterday: -1, today: 0, tomorrow: 1 }[relative]);
+}
+
+const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+
+// A transaction and its refund can land on different days from the appointment.
+function receiptSummary(rows, day, refundsOnly) {
+  let paid = 0,
+    refunded = 0;
+  const onDay = (at) => at && (!day || clinicDate(at.getTime()) === day);
+  const matches = rows.filter((v) => {
+    const receipt = v.receipt;
+    if (!receipt) return false;
+    const payment = !refundsOnly && onDay(receipt.paidAt);
+    const refund = onDay(receipt.refundedAt);
+    if (payment) paid += receipt.amount;
+    if (refund) refunded += receipt.amount;
+    return payment || refund;
+  });
+  const summary = refundsOnly
+    ? 'Refunded ' + rupees.format(refunded / 100) + '.'
+    : 'Paid ' +
+      rupees.format(paid / 100) +
+      '. Refunded ' +
+      rupees.format(refunded / 100) +
+      '. Net ' +
+      rupees.format((paid - refunded) / 100) +
+      '.';
+  return { matches, summary };
+}
+
+function answer(rows, role, topic, question) {
+  if (!allowed[role].includes(topic))
+    return {
+      text: 'I can look up clinic records for your role. Please ask your care team about clinical decisions.',
+      sources: [],
+      topic: 'unknown',
+    };
+  let [title, filter] = tools[topic];
+  const day = requestedDay(question);
+  let totals = '';
+  let matches;
+  // Apply explicit qualifiers inside the permitted lookup. A matched topic alone
+  // is too broad for questions about one prescription or unresolved payments.
+  if (topic === 'billing' && /\b(unresolved|pending|issues?|unconfirmed)\b/i.test(question)) {
+    title = 'Unresolved payments';
+    filter = (v) => v.status === 'reserved' && ['failed', 'review', 'pending'].includes(v.paymentStatus);
+  } else if (
+    topic === 'billing' &&
+    /\b(receipts?|pay|paid|refunds?|refunded|how much|fees?)\b/i.test(question)
+  ) {
+    const refundsOnly = /\b(refunds?|refunded)\b/i.test(question) && !/\b(pay|paid)\b/i.test(question);
+    title = (refundsOnly ? 'Sandbox refunds' : 'Sandbox receipts') + (day ? ' on ' + day + ' IST' : '');
+    const result = receiptSummary(rows, day, refundsOnly);
+    matches = result.matches;
+    totals = result.summary;
+  }
+  if (topic === 'records' && /\bprescriptions?\b/i.test(question)) {
+    title = 'Signed prescriptions';
+    filter = (v) => v.records.at(-1)?.medicines?.length > 0;
+  }
+  let found = matches ?? rows.filter(filter);
+  if (day && ['upcoming', 'activity', 'cancellations'].includes(topic)) {
+    found = found.filter((v) => v.date === day);
+    title += ' for ' + day + ' IST';
+  }
+  if (topic === 'records') {
+    found.sort((a, b) => b.records.at(-1).signedAt - a.records.at(-1).signedAt);
+    if (/\b(last|latest)\b/i.test(question)) found = found.slice(0, 1);
+  }
+  if (topic === 'upcoming' && /\bnext\b/i.test(question)) found = found.slice(0, 1);
+  if (['billing', 'activity', 'cancellations'].includes(topic)) found.reverse();
+  const counts = {};
+  for (const v of found) {
+    const key = topic === 'billing' ? v.paymentStatus : v.status;
+    counts[key] = (counts[key] || 0) + 1;
+  }
+  const breakdown = Object.entries(counts)
+    .map(([key, n]) => n + ' ' + key)
+    .join(', ');
+  let text = title + ' · ' + found.length + ' matching visit' + (found.length === 1 ? '' : 's') + '.';
+  if (totals) text += ' ' + totals;
+  else if (found.length && ['billing', 'activity'].includes(topic)) text += ' ' + breakdown + '.';
+  if (found.length && topic === 'cancellations')
+    text +=
+      ' The event history identifies who cancelled each visit. Reasons cannot be inferred from those events.';
+  if (found.length && topic === 'medicines') {
+    const today = found
+      .flatMap((v) => v.doses)
+      .filter((d) => d.status === 'scheduled' && clinicDate(d.at.getTime()) === clinicDate())
+      .sort((a, b) => a.at - b.at);
+    text +=
+      ' ' +
+      today.length +
+      ' scheduled today without a report. Open Medicines for your signed instructions.';
+  }
+  if (found.length && topic === 'upcoming')
+    text += ' Earliest listed time: ' + found[0].date + ' at ' + found[0].time + ' IST.';
+  const sources = found.slice(0, 8).map((v) => ({
+    id: v.id,
+    label: [
+      role === 'patient' ? 'Dr. ' + v.doctor.name : v.patient.name,
+      v.date,
+      v.time,
+      topic === 'billing' ? v.paymentStatus : topic === 'followup' ? 'Due ' + v.followUp.date : v.status,
+    ].join(' · '),
+  }));
+  return { text, topic, sources };
+}
+
+export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
+  const metrics = { requests: 0, failures: 0, lastMs: null };
+  async function send(path, body) {
+    const start = performance.now();
+    metrics.requests++;
+    try {
+      if (!assistantUrl) throw new Error('disabled');
+      const audio = Buffer.isBuffer(body);
+      const response = await fetch(assistantUrl + path, {
+        method: 'POST',
+        signal: AbortSignal.timeout(12000),
+        headers: { 'Content-Type': audio ? 'application/octet-stream' : 'application/json' },
+        body: audio ? body : JSON.stringify(body),
+      });
+      if (!response.ok) throw new Error('unavailable');
+      return await response.json();
+    } catch {
+      metrics.failures++;
+      check(false, 503, 'Assistant unavailable. You can continue the visit manually.');
+    } finally {
+      metrics.lastMs = Math.round(performance.now() - start);
+    }
+  }
+  api.get(
+    '/ai/status',
+    route(async (req, res) => {
+      let available = false;
+      if (assistantUrl) {
+        try {
+          available = (await fetch(assistantUrl + '/health', { signal: AbortSignal.timeout(1600) })).ok;
+        } catch {
+          /* isolated dependency */
+        }
+      }
+      res.json({ available, ...(req.user.role === 'admin' ? metrics : {}) });
+    }),
+  );
+  api.post(
+    '/ai/chat',
+    route(async (req, res) => {
+      const { message } = z.object({ message: z.string().trim().min(1).max(500) }).parse(req.body);
+      const { topic } = await send('/choose', { question: message, role: req.user.role });
+      if (!allowed[req.user.role].includes(topic))
+        return res.json(answer([], req.user.role, 'unknown', message));
+      const fields = {
+        billing: 'receipt.number receipt.amount receipt.paidAt receipt.refundedAt',
+        medicines: 'doses.status doses.at',
+        records: 'records.signedAt records.medicines.name',
+        drafts: 'draft.revision',
+        followup: 'followUp',
+      };
+      const rows = await Visit.find(scope(req.user))
+        .sort({ start: 1 })
+        .select('status paymentStatus date time patient doctor ' + (fields[topic] || ''));
+      if (topic === 'followup') await linkRechecks(rows);
+      res.json(answer(rows, req.user.role, topic, message));
+    }),
+  );
+  api.post(
+    '/appointments/:id/prepare',
+    allow('doctor'),
+    route(async (req, res) => {
+      const v = await loadVisit(req.user, req.params.id);
+      check(v.status === 'in-progress', 409, 'Start the consultation first');
+      const result = await send('/draft', {
+        intake: v.symptoms,
+        transcript: v.transcript.map((t) => t.speaker + ': ' + t.text),
+      });
+      res.json({ summary: result.summary, turns: v.transcript.length });
+    }),
+  );
+  api.post(
+    '/appointments/:id/consent',
+    allow('patient'),
+    route(async (req, res) => {
+      const v = await loadVisit(req.user, req.params.id);
+      check(['confirmed', 'in-progress'].includes(v.status), 409, 'Transcription unavailable');
+      v.consent = z.boolean().parse(req.body.enabled);
+      audit(v, req.user, v.consent ? 'Transcription permitted' : 'Transcription stopped');
+      await v.save();
+      notifyConsent(v.id, v.consent);
+      res.json(view(v, req.user));
+    }),
+  );
+  api.post(
+    '/appointments/:id/speech',
+    allow('patient', 'doctor'),
+    express.raw({ limit: '500kb' }),
+    route(async (req, res) => {
+      const v = await loadVisit(req.user, req.params.id);
+      check(v.consent && v.status === 'in-progress', 403, 'Active consultation and consent required');
+      check(
+        Buffer.isBuffer(req.body) && req.body.length && !(req.body.length % 2),
+        400,
+        'Use 16 kHz mono audio',
+      );
+      const { text } = await send('/speech', req.body);
+      const result = await Visit.updateOne(
+        {
+          _id: v._id,
+          ...scope(req.user),
+          consent: true,
+          status: 'in-progress',
+          'transcript.299': { $exists: false },
+        },
+        text
+          ? {
+              $push: { transcript: { speaker: req.user.role, text, at: new Date() } },
+              $inc: { __v: 1 },
+            }
+          : { $set: { consent: true } },
+      );
+      check(result.matchedCount, 409, 'Transcription stopped');
+      res.json({ recorded: !!text });
+    }),
+  );
+  api.post(
+    '/transcription/start',
+    allow('patient', 'doctor'),
+    route(async (req, res) => {
+      const v = await loadVisit(req.user, req.body.appointmentId);
+      check(v.consent && v.status === 'in-progress', 403, 'Consent required');
+      res.json({ enabled: true });
+    }),
+  );
+}

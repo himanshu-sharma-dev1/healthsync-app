@@ -1,0 +1,219 @@
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import {
+  allow,
+  atClinic,
+  check,
+  clinicDate,
+  dateOnly,
+  hhmm,
+  nextDate,
+  route,
+  short,
+  text,
+} from './common.js';
+import { audit, loadVisit, view, Visit } from './visits.js';
+import User from '../models/User.js';
+
+const med = z.object({
+  name: short,
+  instructions: z.string().trim().min(1).max(500),
+  times: z
+    .array(hhmm)
+    .min(1)
+    .max(6)
+    .refine((t) => new Set(t).size === t.length),
+  start: dateOnly,
+  days: z.number().int().min(1).max(90),
+});
+const revision = z.object({ revision: z.number().int().nonnegative() });
+const draft = revision.extend({
+  summary: text,
+  instructions: text,
+  medicines: z.array(med).max(10),
+  followUp: z.union([dateOnly, z.literal('')]),
+  source: z.enum(['manual', 'assisted']).default('manual'),
+});
+
+function checkRevision(v, body) {
+  check(
+    v.revision === body.revision,
+    409,
+    'This note has changed. Reload the latest version before editing.',
+  );
+}
+function plannedDoses(record, reported, now) {
+  const doses = [];
+  const key = (name, at) => name.trim().toLowerCase() + '|' + at.getTime();
+  const completed = new Set(reported.map((d) => key(d.name, d.at)));
+  const scheduled = new Set();
+  for (const m of record.medicines) {
+    const previous = doses.length;
+    let alreadyReported = false;
+    for (let day = 0; day < m.days; day++) {
+      for (const time of m.times) {
+        const at = atClinic(nextDate(m.start, day), time);
+        // A signed amendment replaces only outstanding work. Keep self-reports
+        // even if a revision lands in the very minute the dose was reported.
+        const slot = key(m.name, at);
+        if (completed.has(slot)) {
+          alreadyReported = true;
+          continue;
+        }
+        if (at.getTime() < now - 59999) continue;
+        check(!scheduled.has(slot), 400, 'The same medicine and time are listed twice');
+        scheduled.add(slot);
+        doses.push({
+          id: randomUUID(),
+          name: m.name,
+          instructions: m.instructions,
+          at,
+          status: 'scheduled',
+          remindAt: at,
+          revision: record.revision,
+        });
+      }
+    }
+    check(
+      alreadyReported || doses.length > previous,
+      400,
+      'Choose at least one upcoming time for each medicine',
+    );
+  }
+  check(doses.length <= 1200, 400, 'Schedule exceeds the clinic limit of 1,200 dose times');
+  return doses.sort((a, b) => a.at - b.at);
+}
+export function scheduleNext(v) {
+  v.nextReminder = v.doses
+    .filter((d) => d.status === 'scheduled' && d.remindAt)
+    .map((d) => d.remindAt)
+    .sort((a, b) => a - b)[0];
+}
+
+export function careRoutes(api, { sandbox }) {
+  api.post(
+    '/appointments/:id/start',
+    allow('doctor'),
+    route(async (req, res) => {
+      const v = await loadVisit(req.user, req.params.id);
+      check(v.status === 'confirmed', 409, 'A confirmed visit is required');
+      check(
+        sandbox || Math.abs(v.start - Date.now()) < 3600000,
+        409,
+        'Visit outside the consultation window',
+      );
+      v.status = 'in-progress';
+      audit(v, req.user, 'Consultation started');
+      await v.save();
+      res.json(view(v, req.user));
+    }),
+  );
+  api.get(
+    '/appointments/:id/background',
+    allow('doctor'),
+    route(async (req, res) => {
+      const v = await loadVisit(req.user, req.params.id);
+      check(['confirmed', 'in-progress', 'completed'].includes(v.status), 409, 'Visit unavailable');
+      const patient = await User.findById(v.patient.id)
+        .select('allergies conditions medicalHistory -_id')
+        .lean();
+      res.json(patient);
+    }),
+  );
+  api.post(
+    '/appointments/:id/draft',
+    allow('doctor'),
+    route(async (req, res) => {
+      const v = await loadVisit(req.user, req.params.id);
+      check(['in-progress', 'completed'].includes(v.status), 409, 'Start the consultation before drafting');
+      const fields = draft.parse(req.body);
+      checkRevision(v, fields);
+      v.revision++;
+      v.draft = { ...fields, revision: v.revision };
+      audit(v, req.user, 'Draft saved');
+      await v.save();
+      res.json(view(v, req.user));
+    }),
+  );
+  api.post(
+    '/appointments/:id/sign',
+    allow('doctor'),
+    route(async (req, res) => {
+      const v = await loadVisit(req.user, req.params.id);
+      checkRevision(v, revision.parse(req.body));
+      check(v.draft && ['in-progress', 'completed'].includes(v.status), 409, 'Save a draft first');
+      check(
+        v.draft.summary && v.draft.instructions,
+        400,
+        'Complete the summary and instructions before signing',
+      );
+      check(
+        !v.draft.followUp || v.draft.followUp >= clinicDate(),
+        400,
+        'Choose a current or future recheck date',
+      );
+      if (v.followUp && v.followUp.date !== v.draft.followUp) {
+        check(
+          !(await Visit.exists({ followUpOf: v.id, activeSlot: true })),
+          409,
+          'Review the existing recheck appointment first',
+        );
+      }
+      const record = { ...v.draft.toObject(), signedAt: new Date(), signedBy: v.doctor.name };
+      const reported = v.doses.filter((d) => d.status !== 'scheduled');
+      const doses = plannedDoses(record, reported, Date.now());
+      v.doses = [...reported, ...doses];
+      scheduleNext(v);
+      v.records.push(record);
+      v.draft = undefined;
+      v.consent = false;
+      v.status = 'completed';
+      if (v.followUp?.date !== record.followUp)
+        v.followUp = record.followUp ? { date: record.followUp, status: 'due' } : undefined;
+      audit(v, req.user, v.records.length === 1 ? 'Visit summary signed' : 'Visit summary amended');
+      await v.save();
+      res.json(view(v, req.user));
+    }),
+  );
+  api.post(
+    '/appointments/:id/dose',
+    allow('patient'),
+    route(async (req, res) => {
+      const v = await loadVisit(req.user, req.params.id);
+      const { id, status } = z
+        .object({ id: z.uuid(), status: z.enum(['taken', 'skipped', 'snooze']) })
+        .parse(req.body);
+      const dose = v.doses.find((d) => d.id === id);
+      check(dose, 404, 'This reminder is no longer active');
+      check(dose.status === 'scheduled' && dose.at <= new Date(), 409, 'Only due doses can be recorded');
+      if (status === 'snooze') {
+        dose.remindAt = new Date(Date.now() + 10 * 60000);
+        dose.notifiedAt = undefined;
+      } else {
+        dose.status = status;
+        dose.reportedAt = new Date();
+        dose.remindAt = undefined;
+      }
+      scheduleNext(v);
+      await v.save();
+      res.json(view(v, req.user));
+    }),
+  );
+  api.post(
+    '/appointments/:id/messages',
+    allow('patient', 'doctor'),
+    route(async (req, res) => {
+      const v = await loadVisit(req.user, req.params.id);
+      check(
+        ['confirmed', 'in-progress', 'completed'].includes(v.status),
+        409,
+        'Messaging is unavailable for this visit',
+      );
+      const { body } = z.object({ body: z.string().trim().min(1).max(1500) }).parse(req.body);
+      check(v.messages.length < 500, 409, 'Message limit reached');
+      v.messages.push({ sender: req.user.role, name: v[req.user.role].name, body, at: new Date() });
+      await v.save();
+      res.json(view(v, req.user));
+    }),
+  );
+}
