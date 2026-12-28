@@ -79,10 +79,17 @@ export function Record({ v, record: r }: { v: Visit; record: Signed }) {
       )}
       {r.followUp && <p>Follow-up requested for {when(r.followUp)}</p>}
       {v.records?.at(-1)?.revision === r.revision && <MedicineReports v={v} />}
-      <button className="secondary" disabled={busy} onClick={() => run(() => download(v, r))}>
-        <Download />
-        Download PDF
-      </button>
+      <div className="wrap">
+        <button className="secondary" disabled={busy} onClick={() => run(() => download(v, r))}>
+          <Download />
+          Download PDF
+        </button>
+        {r.medicines.length > 0 && v.records?.at(-1)?.revision === r.revision && (
+          <button className="secondary" disabled={busy} onClick={() => run(() => download(v, r, true))}>
+            <Pill /> Download prescription
+          </button>
+        )}
+      </div>
       <Problem error={error} />
     </div>
   );

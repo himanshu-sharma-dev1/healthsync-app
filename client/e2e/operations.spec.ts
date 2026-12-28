@@ -122,6 +122,8 @@ test('approve a clinician, set their hours and resolve an uncertain patient chec
   const receiptText = (await readFile(await receipt.path())).toString('latin1');
   expect(receiptText).toContain('Refunded in full');
   expect(receiptText).toContain('INR 525.00');
+  expect(receiptText).toContain('Net paid');
+  expect(receiptText).toContain('INR 0.00');
   await patient.getByRole('button', { name: 'Review', exact: true }).click();
   await expect(patient.getByText('No payments in this view')).toBeVisible();
   expect(
