@@ -102,6 +102,8 @@ export type Visit = {
   transcript?: { speaker: string; text: string; at: string }[];
 };
 export type Alert = {
+  doseId?: string;
+  scheduledAt?: string;
   id: string;
   kind: string;
   at: string;

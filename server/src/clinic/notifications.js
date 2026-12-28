@@ -41,8 +41,8 @@ export async function deliverDue() {
 
 function entries(visit, user) {
   const items = [];
-  const add = (kind, key, at, title, body) =>
-    items.push({ id: visit.id + '-' + key, visitId: visit.id, kind, at, title, body });
+  const add = (kind, key, at, title, body, extra) =>
+    items.push({ id: visit.id + '-' + key, visitId: visit.id, kind, at, title, body, ...extra });
   const other = user.role === 'patient' ? 'Dr. ' + visit.doctor.name : visit.patient.name;
   const label = other + ' · ' + visit.date + ' at ' + visit.time + ' IST';
   visit.events.forEach((event, i) => {
@@ -81,6 +81,7 @@ function entries(visit, user) {
           dose.notifiedAt,
           hindi ? 'दवा की याद' : 'Medication reminder',
           dose.name + (hindi ? ' · अपनी समय-सारणी देखें' : ' · View your schedule'),
+          { doseId: dose.id, scheduledAt: dose.at },
         );
     }
     const appointmentAlert = alertTime(user, new Date(visit.start - 3600000));

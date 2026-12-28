@@ -64,3 +64,45 @@ test('patient controls alert preferences and can correct a self-report without c
   await expect(doctor.getByText(/Taken → Skipped/)).toBeVisible();
   await doctor.close();
 });
+
+test('a reminder opens the exact dose, snoozing preserves its time, and a replaced reminder cannot be recorded', async ({
+  page,
+  request,
+}) => {
+  const { login, sign, update, visit } = await sampleVisit(request, 'Aruna', 27);
+  const time = new Date(Date.now() + 19800000 + 3500).toISOString();
+  const med = {
+    name: 'Example K',
+    instructions: 'Example schedule only',
+    times: [time.slice(11, 16)],
+    start: time.slice(0, 10),
+    days: 2,
+  };
+  const result = await sign({ medicines: [med] });
+  const dose = result.doses![0];
+  await page.setViewportSize({ width: 360, height: 760 });
+  await login(page);
+  await page.getByRole('button', { name: 'Review reminder' }).click({ timeout: 19000 });
+  await expect(page).toHaveURL('/patient/medicines?entry=' + dose.id);
+  await expect(page.locator('.dose')).toHaveCount(1);
+  await expect(page.locator('.dose')).toContainText(med.name);
+  await page.getByRole('button', { name: 'Snooze 10 min' }).click();
+  await expect(page.locator('.dose')).toContainText('Reminder');
+  await expect(page.locator('.dose')).toContainText(time.slice(11, 16) + ' IST');
+  const draft = await update(visit.id, 'draft', {
+    revision: result.revision,
+    summary: 'New fictional note',
+    instructions: 'Example only',
+    followUp: '',
+    medicines: [],
+  });
+  await update(visit.id, 'sign', { revision: draft.revision });
+  await page.reload();
+  await expect(page.getByText('This reminder is no longer active')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Taken', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show full schedule' }).click();
+  await expect(page).toHaveURL('/patient/medicines');
+  await expect(page.getByText('No medicines scheduled today')).toBeVisible();
+  await page.goto('/patient/home');
+  await expect(page.getByRole('button', { name: 'Review reminder' })).toHaveCount(0);
+});

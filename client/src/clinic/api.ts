@@ -96,3 +96,7 @@ export const upcoming = (rows: Visit[]) =>
 export const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll('-', ' ');
 export const appointment = (id: string, action = '') =>
   '/appointments/' + id + (action ? '/' + action : '');
+export function notificationTarget(a: Alert) {
+  if (a.kind === 'medicine') return a.doseId ? 'medicines?entry=' + a.doseId : 'medicines';
+  return (a.kind === 'message' ? 'messages?visit=' : 'visit/') + a.visitId;
+}

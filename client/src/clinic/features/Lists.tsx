@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, Bell, Check, ChevronRight, SendHorizontal, Sparkles } from 'lucide-react';
-import { api, stamp, title, upcoming, useAction, useClinic } from '../api';
+import { api, notificationTarget, stamp, title, upcoming, useAction, useClinic } from '../api';
 import { Empty, Heading, Panel, Problem, VisitList } from '../ui';
 
 export function Appointments() {
@@ -150,18 +150,17 @@ export function Alerts() {
             onClick={() =>
               run(async () => {
                 await mark([a.id]);
-                go(
-                  a.kind === 'medicine'
-                    ? 'medicines'
-                    : (a.kind === 'message' ? 'messages?visit=' : 'visit/') + a.visitId,
-                );
+                go(notificationTarget(a));
               })
             }
           >
             {!a.read && <i className="dot" />}
             <div className="grow">
               <b>{a.title}</b>
-              <small>{a.body}</small>
+              <small>
+                {a.body}
+                {a.scheduledAt ? ' · ' + stamp(a.scheduledAt) + ' IST' : ''}
+              </small>
             </div>
             <small>{stamp(a.at)}</small>
             <ChevronRight />

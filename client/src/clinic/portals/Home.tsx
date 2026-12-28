@@ -44,7 +44,7 @@ import {
 import type { Visit, AdminData, Doctor } from '../types';
 import { useLanguage } from '../Preferences';
 import { Schedule } from './Management';
-import { Medicines } from '../features/Medicines';
+import { Medicines, PatientReminder } from '../features/Medicines';
 import calendar from '../../assets/images/appointment_calendar_1768411210779.png';
 
 function Stats({ items }: { items: [string, string | number, LucideIcon, () => void][] }) {
@@ -315,6 +315,7 @@ export function PatientHome() {
           {t('Book appointment', 'अपॉइंटमेंट बुक करें')}
         </button>
       </Heading>
+      <PatientReminder />
       <Stats
         items={[
           [t('Upcoming visits', 'आने वाली मुलाकातें'), next.length, CalendarDays, () => setTab(0)],

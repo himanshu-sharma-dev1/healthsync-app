@@ -97,6 +97,9 @@ test('quiet hours delay reminders across midnight while signed times stay fixed 
   at(tomorrow, '06:00');
   await deliverDue();
   assert.equal((await alerts())[0].title, 'दवा की याद');
+  assert.equal((await alerts())[0].doseId, v.doses[0].id);
+  assert.equal((await alerts())[0].scheduledAt, v.doses[0].at.toISOString());
+  assert.ok(!(await api.get('/api/notifications').set(doctor).expect(200)).body.some((a) => a.doseId));
   assert.ok(!(await Visit.findById(id)).outbox.some((job) => job.doseId));
   const dose = v.doses[0].id;
   await act(patient, 'dose', { id: dose, status: 'taken' }).expect(200);

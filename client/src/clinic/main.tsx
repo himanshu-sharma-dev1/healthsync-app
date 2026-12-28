@@ -196,7 +196,14 @@ function Workspace({ me, config, leave }: { me: User; config: Config; leave: () 
   const go = (path: string) => navigate('/' + me.role + '/' + path);
   const inConversation = ['call', 'messages', 'visit'].includes(section);
   const visits = useData<Visit[]>('/appointments', inConversation ? 2500 : 6500);
-  const alerts = useData<Alert[]>('/notifications', inConversation ? 3500 : 15000);
+  const alerts = useData<Alert[]>(
+    '/notifications',
+    inConversation
+      ? 3500
+      : (me.role === 'patient' && section === 'home') || section === 'notifications'
+        ? 6500
+        : 15000,
+  );
   const unread = alerts.data?.filter((a) => !a.read).length;
   const t = useLanguage();
   const navigation = links[me.role];

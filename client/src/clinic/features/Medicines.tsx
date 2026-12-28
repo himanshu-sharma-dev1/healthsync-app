@@ -1,6 +1,18 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AlarmClock, Check, ChevronLeft, ChevronRight, Pill } from 'lucide-react';
-import { api, appointment, stamp, time, title, today, useAction, useClinic, when } from '../api';
+import {
+  api,
+  appointment,
+  notificationTarget,
+  stamp,
+  time,
+  title,
+  today,
+  useAction,
+  useClinic,
+  when,
+} from '../api';
 import { Dialog, Empty, Heading, Panel, Problem, Status } from '../ui';
 import type { Dose } from '../types';
 
@@ -58,8 +70,49 @@ function Week({ all, day, select }: { all: Dose[]; day: string; select: (value: 
   );
 }
 
+export function PatientReminder() {
+  const { alerts, go } = useClinic();
+  const { busy, error, run } = useAction();
+  const pending = alerts.filter(
+    (a) => !a.read && ['medicine', 'appointment-reminder', 'follow-up'].includes(a.kind),
+  );
+  const reminder = pending[0];
+  if (!reminder) return null;
+  const mark = (view: boolean) =>
+    run(async () => {
+      await api('/notifications/read', { ids: [reminder.id] });
+      if (view) go(notificationTarget(reminder));
+    });
+  return (
+    <section className="reminder-prompt" aria-label="Pending reminders">
+      <span className="tile">
+        <AlarmClock />
+      </span>
+      <div className="grow" aria-live="polite">
+        <b>
+          {reminder.title}
+          {reminder.scheduledAt ? ' · ' + stamp(reminder.scheduledAt) + ' IST' : ''}
+        </b>
+        <p>{reminder.body}</p>
+        {pending.length > 1 && <small>{pending.length - 1} more in Notifications</small>}
+        <Problem error={error} />
+      </div>
+      <div className="wrap">
+        <button className="link" onClick={() => mark(false)} disabled={busy}>
+          Mark read
+        </button>
+        <button className="secondary" onClick={() => mark(true)} disabled={busy}>
+          Review reminder
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
   const { visits, me, go } = useClinic();
+  const [params, setParams] = useSearchParams();
+  const entry = embedded ? null : params.get('entry');
   const { busy, error, run, clear } = useAction();
   const [filter, setFilter] = useState('Today');
   const [limit, setLimit] = useState(14);
@@ -83,6 +136,7 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
   const previous = all.filter((d) => dateInClinic(d.at) < today() && d.status === 'scheduled').length;
   const correction = all.find((d) => d.id === editing);
   const show = (next: string) => {
+    if (entry) setParams({}, { replace: true });
     setFilter(next);
     setLimit(14);
     clear();
@@ -98,8 +152,9 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
       setEditing('');
       if (status === 'scheduled') show('Scheduled');
     });
-  const list =
-    filter === 'Today'
+  const list = entry
+    ? all.filter((d) => d.id === entry)
+    : filter === 'Today'
       ? todays
       : filter === 'Week'
         ? all.filter((d) => dateInClinic(d.at) === day)
@@ -108,7 +163,15 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
           : all.filter((d) => d.status === 'scheduled');
   const schedule = (
     <div>
-      {todays.length > 0 && (
+      {entry && (
+        <div className="toolbar reminder-focus">
+          <h2>From your reminder</h2>
+          <button className="link" onClick={() => show('Today')}>
+            Show full schedule
+          </button>
+        </div>
+      )}
+      {!entry && todays.length > 0 && (
         <div className="day-progress">
           <div className="wrap">
             <h3>Today · {when(today(), { day: 'numeric', month: 'short' })}</h3>
@@ -122,15 +185,17 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
           </small>
         </div>
       )}
-      <div className="tabs dose-tabs">
-        {['Today', 'Scheduled', 'Week', 'History'].map((t) => (
-          <button key={t} aria-pressed={filter === t} onClick={() => show(t)}>
-            {t}
-          </button>
-        ))}
-      </div>
-      {filter === 'Week' && <Week all={all} day={day} select={select} />}
-      {filter === 'Today' && previous > 0 && (
+      {!entry && (
+        <div className="tabs dose-tabs">
+          {['Today', 'Scheduled', 'Week', 'History'].map((t) => (
+            <button key={t} aria-pressed={filter === t} onClick={() => show(t)}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+      {!entry && filter === 'Week' && <Week all={all} day={day} select={select} />}
+      {!entry && filter === 'Today' && previous > 0 && (
         <button className="link spaced" onClick={() => show('Scheduled')}>
           Earlier unreported entries · {previous}
         </button>
@@ -140,13 +205,15 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
         <Empty
           icon={Pill}
           title={
-            filter === 'Today'
-              ? 'No medicines scheduled today'
-              : filter === 'Week'
-                ? 'No doses on this day'
-                : filter === 'Scheduled'
-                  ? 'No scheduled medicines'
-                  : 'No doses recorded yet'
+            entry
+              ? 'This reminder is no longer active'
+              : filter === 'Today'
+                ? 'No medicines scheduled today'
+                : filter === 'Week'
+                  ? 'No doses on this day'
+                  : filter === 'Scheduled'
+                    ? 'No scheduled medicines'
+                    : 'No doses recorded yet'
           }
         >
           <small>
@@ -163,7 +230,7 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
             <b>{d.name}</b>
             <p>{d.instructions}</p>
             <small>
-              {filter === 'Week' ? time(d.at) : stamp(d.at)} IST
+              {!entry && filter === 'Week' ? time(d.at) : stamp(d.at)} IST
               {d.remindAt && d.remindAt !== d.at ? ' · Reminder ' + stamp(d.remindAt) : ''}
               {d.reportedAt ? ' · Reported ' + stamp(d.reportedAt) : ''}
               {d.status === 'scheduled' && dateInClinic(d.at) < today()
