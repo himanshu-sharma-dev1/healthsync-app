@@ -35,7 +35,8 @@ import { Booking } from './features/Booking';
 import { Reception } from './portals/Reception';
 import { Reports } from './portals/Reports';
 import { FollowUps } from './features/FollowUps';
-import { Alerts, Appointments, Assistant, Messages } from './features/Lists';
+import { Alerts, Appointments, Assistant } from './features/Lists';
+import { Messages } from './features/Messages';
 import { Records } from './features/History';
 import { Billing } from './features/Billing';
 import { Medicines } from './features/Medicines';
@@ -180,6 +181,7 @@ function Workspace({ me, config, leave }: { me: User; config: Config; leave: () 
   const [menu, setMenu] = useState(false);
   // Tab memory only. Switching between the room and the visit must not erase work.
   const [edits] = useState(() => new Map<string, Draft>());
+  const [messageDrafts] = useState(() => new Map<string, string>());
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (edits.size) {
@@ -192,8 +194,9 @@ function Workspace({ me, config, leave }: { me: User; config: Config; leave: () 
   }, [edits]);
   const navigate = useNavigate();
   const go = (path: string) => navigate('/' + me.role + '/' + path);
-  const visits = useData<Visit[]>('/appointments', section === 'call' ? 2500 : 6500);
-  const alerts = useData<Alert[]>('/notifications', 15000);
+  const inConversation = ['call', 'messages', 'visit'].includes(section);
+  const visits = useData<Visit[]>('/appointments', inConversation ? 2500 : 6500);
+  const alerts = useData<Alert[]>('/notifications', inConversation ? 3500 : 15000);
   const unread = alerts.data?.filter((a) => !a.read).length;
   const t = useLanguage();
   const navigation = links[me.role];
@@ -250,6 +253,7 @@ function Workspace({ me, config, leave }: { me: User; config: Config; leave: () 
       value={{
         me,
         edits,
+        messageDrafts,
         visits: visits.data || [],
         config,
         alerts: alerts.data || [],

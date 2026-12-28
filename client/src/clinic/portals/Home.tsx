@@ -1,3 +1,4 @@
+import { needsReply } from '../features/Messages';
 import { useState } from 'react';
 import {
   AlarmClock,
@@ -235,6 +236,7 @@ function PatientSide() {
 
 export function PatientHome() {
   const { me, visits, go } = useClinic();
+  const pending = visits.filter((v) => needsReply(v, me.role)).length;
   const [tab, setTab] = useState(0);
   const next = upcoming(visits);
   const completed = visits.filter((v) => v.status === 'completed');
@@ -325,7 +327,11 @@ export function PatientHome() {
             <Shortcut
               icon={MessagesSquare}
               label={t('Messages', 'संदेश')}
-              detail={t('Visit conversations', 'बातचीत')}
+              detail={
+                pending
+                  ? pending + t(' awaiting your reply', ' उत्तर बाकी हैं')
+                  : t('Visit conversations', 'बातचीत')
+              }
               to="messages"
             />
           </div>
@@ -338,6 +344,7 @@ export function PatientHome() {
 
 export function DoctorHome() {
   const { me, visits, go } = useClinic();
+  const pending = visits.filter((v) => needsReply(v, me.role)).length;
   const [tab, setTab] = useState(0);
   const [date, setDate] = useState(today());
   const t = useLanguage();
@@ -454,7 +461,7 @@ export function DoctorHome() {
             <Shortcut
               label={t('Messages', 'संदेश')}
               icon={MessagesSquare}
-              detail="Patient conversations"
+              detail={pending ? pending + ' awaiting your reply' : 'Patient conversations'}
               to="messages"
             />
             <Shortcut

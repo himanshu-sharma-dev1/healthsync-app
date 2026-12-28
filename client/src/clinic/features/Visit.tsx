@@ -5,7 +5,7 @@ import type { Visit, Background, Medicine, Draft } from '../types';
 import { Dialog, Panel, Problem, Timeline, VisitStatus } from '../ui';
 import { FollowUpCard } from './FollowUps';
 import { VisitHeader } from '../portals/Home';
-import { Thread } from './Lists';
+import { Thread } from './Messages';
 import { Record, VisitHistory } from './History';
 import { Checkout } from './Checkout';
 import { VisitPreparation, Presence } from './VisitPreparation';

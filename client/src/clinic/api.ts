@@ -66,6 +66,7 @@ export const Clinic = createContext<{
   visits: Visit[];
   config: Config;
   edits: Map<string, Draft>;
+  messageDrafts: Map<string, string>;
   alerts: Alert[];
   go: (path: string) => void;
   open: (v: Visit) => void;

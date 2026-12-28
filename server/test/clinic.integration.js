@@ -884,3 +884,42 @@ test(
     assert.equal((await chat(patient, 'Change reminder settings')).destination, 'profile');
   },
 );
+
+test(
+  'message follow-up is scoped, changes on reply and never includes the message body in assistant results',
+  { skip: !process.env.TEST_ASSISTANT },
+  async () => {
+    const { patient, doctor, id } = await confirm(47);
+    const ask = async (actor) =>
+      (
+        await api
+          .post('/api/ai/chat')
+          .set(actor)
+          .send({ message: 'Which conversations need a reply?' })
+          .expect(200)
+      ).body;
+    const listed = async (actor) => (await ask(actor)).sources.some((s) => s.id === id);
+    const admin = await signIn('admin');
+    const other = await signIn('doctor', 1);
+    const body = 'My private conversation.';
+    await act(patient, id, 'messages', { body }).expect(200);
+    const result = await ask(doctor);
+    assert.equal(result.topic, 'replies');
+    assert.ok(result.sources.some((s) => s.id === id));
+    assert.equal(JSON.stringify(result).includes(body), false);
+    assert.equal(await listed(other), false);
+    assert.equal(await listed(patient), false);
+    assert.equal((await ask(admin)).topic, 'unknown');
+    assert.equal((await getVisit(admin, id)).messages, undefined);
+    await act(admin, id, 'messages', { body }).expect(403);
+    await act(doctor, id, 'messages', { body: 'Thanks!' }).expect(200);
+    assert.equal(await listed(doctor), false);
+    assert.equal(await listed(patient), true);
+    await api
+      .patch('/api/appointments/' + id + '/cancel')
+      .set(patient)
+      .expect(200);
+    assert.equal(await listed(patient), false);
+    await act(patient, id, 'messages', { body }).expect(409);
+  },
+);

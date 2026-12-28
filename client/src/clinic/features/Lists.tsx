@@ -1,17 +1,8 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  ArrowUpRight,
-  Bell,
-  Check,
-  ChevronRight,
-  MessagesSquare,
-  SendHorizontal,
-  Sparkles,
-} from 'lucide-react';
-import { api, appointment, stamp, title, upcoming, useAction, useClinic, when } from '../api';
+import { ArrowUpRight, Bell, Check, ChevronRight, SendHorizontal, Sparkles } from 'lucide-react';
+import { api, stamp, title, upcoming, useAction, useClinic } from '../api';
 import { Empty, Heading, Panel, Problem, VisitList } from '../ui';
-import type { Visit } from '../types';
 
 export function Appointments() {
   const [params, setParams] = useSearchParams();
@@ -159,7 +150,11 @@ export function Alerts() {
             onClick={() =>
               run(async () => {
                 await mark([a.id]);
-                go(a.kind === 'medicine' ? 'medicines' : 'visit/' + a.visitId);
+                go(
+                  a.kind === 'medicine'
+                    ? 'medicines'
+                    : (a.kind === 'message' ? 'messages?visit=' : 'visit/') + a.visitId,
+                );
               })
             }
           >
@@ -176,73 +171,6 @@ export function Alerts() {
     </>
   );
 }
-export function Thread({ v }: { v: Visit }) {
-  const { me } = useClinic();
-  const [body, setBody] = useState('');
-  const { busy, error, run } = useAction();
-  return (
-    <Panel title="Visit messages">
-      <div className="thread">
-        {!v.messages?.length && <small>Share a message with the other participant in this visit.</small>}
-        {v.messages?.map((m, i) => (
-          <div key={i} className={me.role === m.sender ? 'own' : ''}>
-            <small>
-              {m.name} · {stamp(m.at)}
-            </small>
-            <p className="prose">{m.body}</p>
-          </div>
-        ))}
-      </div>
-      <form
-        className="composer"
-        onSubmit={(e) => {
-          e.preventDefault();
-          run(async () => {
-            await api(appointment(v.id, 'messages'), { body });
-            setBody('');
-          });
-        }}
-      >
-        <input
-          required
-          maxLength={1500}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          aria-label="Visit message"
-          placeholder="Write a message"
-        />
-        <button className="primary" aria-label="Send message" disabled={!body.trim() || busy}>
-          <SendHorizontal />
-        </button>
-      </form>
-      <Problem error={error} />
-    </Panel>
-  );
-}
-export function Messages() {
-  const { visits, open } = useClinic();
-  const rows = visits.filter((v) => ['confirmed', 'in-progress', 'completed'].includes(v.status));
-  return (
-    <>
-      <Heading title="Messages" sub="Conversations are linked to individual appointments." />
-      <Panel>
-        {!rows.length && <Empty title="No confirmed visits" icon={MessagesSquare} />}
-        {rows.map((v) => (
-          <button key={v.id} className="item" onClick={() => open(v)}>
-            <div className="grow">
-              <b>
-                {v.patient.name} · Dr. {v.doctor.name}
-              </b>
-              <small>{v.messages?.at(-1)?.body || 'Start a conversation'}</small>
-            </div>
-            <small>{when(v.date)}</small>
-            <ChevronRight />
-          </button>
-        ))}
-      </Panel>
-    </>
-  );
-}
 const guides = {
   reports: 'View report',
   book: 'Find a doctor',
@@ -250,6 +178,7 @@ const guides = {
   appointments: 'Open appointments',
 };
 type Reply = {
+  topic: string;
   text: string;
   quote?: string;
   date?: string;
@@ -269,11 +198,13 @@ export function Assistant() {
       'My latest instructions',
       'How do I book an appointment?',
       'How do I join a video call?',
+      'Which conversations need a reply?',
       'My receipts',
       'How much did I pay?',
     ],
     doctor: [
       'My patient queue',
+      'Which conversations need a reply?',
       'Appointments tomorrow',
       'Unsigned drafts',
       'Follow-ups due',
@@ -348,7 +279,11 @@ export function Assistant() {
             </button>
           )}
           {answer.sources.map((s) => (
-            <button className="item" key={s.id} onClick={() => go('visit/' + s.id)}>
+            <button
+              className="item"
+              key={s.id}
+              onClick={() => go((answer.topic === 'replies' ? 'messages?visit=' : 'visit/') + s.id)}
+            >
               {s.label}
               <ArrowUpRight />
             </button>

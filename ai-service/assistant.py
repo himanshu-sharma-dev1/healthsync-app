@@ -99,6 +99,13 @@ EXAMPLES = {
         "how many visits",
         "clinic status",
     ],
+    "replies": [
+        "which conversations need a reply",
+        "messages awaiting my response",
+        "who is waiting for my reply",
+        "messages I have not answered",
+        "unanswered messages",
+    ],
     "reports": [
         "wait times and no-shows today",
         "average wait time",
@@ -120,6 +127,7 @@ ALLOWED = {
         "booking",
         "join",
         "preferences",
+        "replies",
     },
     "doctor": {
         "upcoming",
@@ -127,6 +135,7 @@ ALLOWED = {
         "records",
         "followup",
         "drafts",
+        "replies",
         "activity",
         "reports",
     },

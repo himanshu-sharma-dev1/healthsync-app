@@ -6,7 +6,7 @@ import { Mic, MicOff, MonitorUp, PhoneOff, Video, VideoOff } from 'lucide-react'
 import { api, appointment, useAction, useClinic, when } from '../api';
 import type { Visit } from '../types';
 import { Avatar, Panel, Problem, Status } from '../ui';
-import { Thread } from './Lists';
+import { Thread } from './Messages';
 import { Editor } from './Visit';
 import { VisitHistory } from './History';
 

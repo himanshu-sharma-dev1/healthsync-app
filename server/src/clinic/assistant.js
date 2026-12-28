@@ -16,6 +16,10 @@ const tools = {
   instructions: ['Latest signed instructions', (v) => !!v.records.at(-1)?.instructions],
   followup: ['Follow-ups still due', (v) => followUpFor(v)?.status === 'due'],
   drafts: ['Notes awaiting signature', (v) => !!v.draft],
+  replies: [
+    'Conversations awaiting your reply',
+    (v) => ['confirmed', 'in-progress', 'completed'].includes(v.status) && v.messages.length > 0,
+  ],
   cancellations: ['Cancelled appointments', (v) => v.status === 'cancelled'],
   activity: ['Appointment activity', () => true],
 };
@@ -30,8 +34,9 @@ const allowed = {
     'booking',
     'join',
     'preferences',
+    'replies',
   ],
-  doctor: ['upcoming', 'billing', 'records', 'followup', 'drafts', 'activity', 'reports'],
+  doctor: ['upcoming', 'billing', 'records', 'followup', 'drafts', 'activity', 'reports', 'replies'],
   admin: ['billing', 'cancellations', 'activity', 'upcoming', 'followup', 'reports'],
 };
 const guides = {
@@ -113,6 +118,14 @@ function answer(rows, role, topic, question) {
     filter = (v) => v.records.at(-1)?.medicines?.length > 0;
   }
   let found = matches ?? rows.filter(filter);
+  if (topic === 'replies') {
+    found = found.filter(
+      (v) =>
+        v.messages.at(-1).sender !== role && (!day || clinicDate(v.messages.at(-1).at.getTime()) === day),
+    );
+    found.sort((a, b) => b.messages.at(-1).at - a.messages.at(-1).at);
+    if (day) title += ' from ' + day + ' IST';
+  }
   if (topic === 'followup') {
     if (/\bhelp\b/i.test(question)) {
       title = 'Requests for booking help';
@@ -273,6 +286,7 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
         records: 'records.signedAt records.medicines.name',
         instructions: 'records.signedAt records.instructions records.revision',
         drafts: 'draft.revision',
+        replies: 'messages.sender messages.at',
         followup: 'followUp followUpOf outreach',
       };
       const rows = await Visit.find(scope(req.user))
