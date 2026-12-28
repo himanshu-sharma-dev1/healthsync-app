@@ -72,7 +72,24 @@ export type Visit = {
   records?: Signed[];
   doses?: Dose[];
   messages?: { sender: string; name: string; body: string; at: string }[];
-  followUp?: { date: string; status: string; visitId?: string };
+  followUp?: {
+    date: string;
+    status: 'due' | 'declined' | 'closed' | 'reserved' | 'scheduled' | 'attended';
+    kind: 'review' | 'missed';
+    invitation: string;
+    visitId?: string;
+    bookedDate?: string;
+    bookedTime?: string;
+    lastIssue?: 'missed' | 'expired' | 'cancelled';
+    outreach: {
+      state: 'open' | 'requested' | 'waiting' | 'declined' | 'closed';
+      owner?: Person;
+      attempts: number;
+      nextCheck?: string;
+      updatedAt?: string;
+      reason?: string;
+    };
+  };
   followUpOf?: string;
   consent?: boolean;
   transcript?: { speaker: string; text: string; at: string }[];

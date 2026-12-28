@@ -51,6 +51,9 @@ EXAMPLES = {
         "follow-up visits",
         "rechecks due",
         "follow up appointments",
+        "follow up requests",
+        "who needs booking help",
+        "missed visits needing rebooking",
     ],
     "drafts": [
         "notes I need to sign",
@@ -76,7 +79,7 @@ EXAMPLES = {
 ALLOWED = {
     "patient": {"upcoming", "billing", "medicines", "records", "followup"},
     "doctor": {"upcoming", "billing", "records", "followup", "drafts", "activity"},
-    "admin": {"billing", "cancellations", "activity", "upcoming"},
+    "admin": {"billing", "cancellations", "activity", "upcoming", "followup"},
 }
 STOP = {
     "a",

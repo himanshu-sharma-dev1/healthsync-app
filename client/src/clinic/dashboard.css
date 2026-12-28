@@ -581,3 +581,81 @@
     flex: 1;
   }
 }
+
+.follow-tools .search {
+  margin: 0;
+  max-width: 100%;
+  min-width: 0;
+}
+.follow-tools .wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+.follow-tools select {
+  width: auto;
+  max-width: 100%;
+}
+.follow-header,
+.follow-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.follow-header .grow {
+  min-width: 140px;
+}
+.follow-info {
+  align-items: flex-start;
+  background: var(--wash);
+  border: var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  margin: 16px 0;
+  flex-wrap: nowrap;
+}
+.follow-info svg {
+  color: var(--brand);
+  margin-top: 2px;
+}
+.follow-info p {
+  margin: 4px 0 0;
+}
+.follow-actions {
+  gap: 12px 16px;
+}
+.s-scheduled {
+  color: var(--green);
+}
+.s-check-response,
+.s-booking-help-requested,
+.s-due-today {
+  color: var(--amber);
+}
+.s-overdue {
+  color: var(--red);
+}
+.s-awaiting-patient {
+  color: var(--plum);
+}
+@media (max-width: 650px) {
+  .follow-tools .search,
+  .follow-tools .wrap,
+  .follow-tools select {
+    width: 100%;
+  }
+  .follow-actions button:not(.link) {
+    flex: 1 1 145px;
+    white-space: normal;
+  }
+  .follow-info {
+    padding: 12px;
+  }
+  .follow-tools .tabs {
+    width: 100%;
+  }
+  .follow-tools .tabs button {
+    flex: 1;
+    padding-inline: 6px;
+  }
+}

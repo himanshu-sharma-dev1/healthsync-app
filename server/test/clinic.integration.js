@@ -700,3 +700,106 @@ test('patients and doctors can replace initial passwords and end other sessions 
   await login(password).expect(401);
   await login(newPassword).expect(200);
 });
+
+async function releaseForReview(days, date = clinicDate()) {
+  const actors = await confirm(days);
+  const { doctor, id } = actors;
+  await act(doctor, id, 'start').expect(200);
+  await act(doctor, id, 'draft', {
+    revision: 0,
+    summary: 'Private signed summary',
+    instructions: 'Private instructions',
+    medicines: [],
+    followUp: date,
+  }).expect(200);
+  await act(doctor, id, 'sign', { revision: 1 }).expect(200);
+  return actors;
+}
+test('follow-up requests reach one worklist, require deliberate staff outreach and reopen on cancellation', async () => {
+  const { doctor, patient, id } = await releaseForReview(32);
+  const admin = await signIn('admin'),
+    other = await signIn('doctor', 1);
+  const update = (actor, action, extra = {}) => act(actor, id, 'outreach', { action, ...extra });
+  const inbox = async (actor) =>
+    (await api.get('/api/notifications').set(actor).expect(200)).body.filter((a) => a.visitId === id);
+  const due = await getVisit(admin, id);
+  assert.equal(due.followUp.status, 'due');
+  assert.equal(due.followUp.kind, 'review');
+  assert.equal(due.records, undefined);
+  assert.ok(!JSON.stringify(due).includes('Private instructions'));
+  await update(other, 'claim').expect(404);
+  await update(patient, 'claim').expect(403);
+  await update(admin, 'request').expect(403);
+  await update(patient, 'request').expect(200);
+  assert.ok((await inbox(admin)).some((a) => a.title === 'Booking help requested'));
+  const needsHelp = async () =>
+    (await api.post('/api/ai/chat').set(admin).send({ message: 'Who needs booking help?' }).expect(200))
+      .body;
+  if (process.env.TEST_ASSISTANT) assert.ok((await needsHelp()).sources.some((s) => s.id === id));
+  const owner = (await update(admin, 'claim').expect(200)).body.followUp.outreach.owner;
+  assert.equal(owner.role, 'admin');
+  await update(doctor, 'claim').expect(409);
+  await update(doctor, 'invite').expect(409);
+  await update(admin, 'invite', { message: 'Anything else' }).expect(400);
+  const sent = (await update(admin, 'invite').expect(200)).body;
+  assert.equal(sent.followUp.outreach.attempts, 1);
+  assert.equal(sent.followUp.outreach.state, 'waiting');
+  if (process.env.TEST_ASSISTANT) assert.ok(!(await needsHelp()).sources.some((s) => s.id === id));
+  assert.equal(sent.followUp.outreach.nextCheck, nextDate(clinicDate(), 1));
+  await update(admin, 'invite').expect(409);
+  const alert = (await inbox(patient)).find((a) => a.title === 'Follow-up invitation');
+  assert.equal(alert.body, due.followUp.invitation);
+  await update(patient, 'decline').expect(200);
+  assert.equal((await getVisit(admin, id)).followUp.status, 'declined');
+  assert.ok(!(await inbox(patient)).some((a) => a.title === 'Follow-up due'));
+  await update(admin, 'reopen').expect(403);
+  const { symptoms, ...slot } = await selection(patient, 33);
+  const params = { ...slot, followUpOf: id, patientId: due.patient.id };
+  await book(admin, params).expect(409);
+  await update(patient, 'reopen').expect(200);
+  const child = (await book(admin, params).expect(201)).body.appointment;
+  await update(admin, 'invite').expect(409);
+  await pay(patient, child.id);
+  assert.equal((await getVisit(patient, id)).followUp.status, 'scheduled');
+  await api
+    .patch('/api/appointments/' + child.id + '/cancel')
+    .set(admin)
+    .send({})
+    .expect(200);
+  const reopened = (await getVisit(doctor, id)).followUp;
+  assert.equal(reopened.status, 'due');
+  assert.equal(reopened.lastIssue, 'cancelled');
+  assert.equal(reopened.outreach.state, 'open');
+  await update(admin, 'release').expect(200);
+  await update(doctor, 'claim').expect(200);
+  await update(doctor, 'close').expect(400);
+  await update(doctor, 'close', { reason: 'arranged-elsewhere' }).expect(200);
+  assert.equal((await getVisit(patient, id)).followUp.status, 'closed');
+  await update(patient, 'request').expect(200);
+  assert.equal((await getVisit(admin, id)).followUp.outreach.state, 'requested');
+});
+test('a missed visit can be rebooked and a missed linked review only reopens its original work item', async (t) => {
+  const { patient, id } = await confirm(34);
+  const markMissed = async (ref) => {
+    const row = await getVisit(patient, ref);
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse(row.start) + 31 * 60000 });
+    try {
+      await act(await signIn('admin'), ref, 'missed').expect(200);
+    } finally {
+      t.mock.timers.reset();
+    }
+  };
+  await markMissed(id);
+  assert.equal((await getVisit(patient, id)).followUp.kind, 'missed');
+  const rebook = async (day) =>
+    (await book(patient, { ...(await selection(patient, day)), followUpOf: id }).expect(201)).body
+      .appointment;
+  const first = await rebook(35);
+  await pay(patient, first.id);
+  await markMissed(first.id);
+  const reopened = await getVisit(patient, id);
+  assert.equal(reopened.followUp.lastIssue, 'missed');
+  assert.equal((await visits(patient)).filter((v) => v.followUp?.status === 'due').length, 1);
+  const next = await rebook(36);
+  assert.equal((await getVisit(patient, id)).followUp.visitId, next.id);
+});

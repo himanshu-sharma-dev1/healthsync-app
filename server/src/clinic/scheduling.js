@@ -13,6 +13,7 @@ import {
   nextDate,
 } from './common.js';
 import { Visit, view, scope, loadVisit, audit, linkRechecks } from './visits.js';
+import { followUpFor, outreachUpdate } from './follow-ups.js';
 
 const slot = z.object({ date: dateOnly, time: slotTime });
 const booking = slot.extend({
@@ -156,7 +157,7 @@ export function schedulingRoutes(api, { sandbox }) {
       if (data.followUpOf) {
         const parent = await loadVisit(req.user, data.followUpOf);
         check(
-          parent.followUp &&
+          followUpFor(parent)?.status === 'due' &&
             parent.patient.id === patient.id &&
             parent.doctor.id === doctor.id &&
             !parent.$locals.recheck,
@@ -203,6 +204,16 @@ export function schedulingRoutes(api, { sandbox }) {
     '/appointments/:id',
     route(async (req, res) => {
       res.json(view(await loadVisit(req.user, req.params.id), req.user));
+    }),
+  );
+  api.post(
+    '/appointments/:id/outreach',
+    route(async (req, res) => {
+      const v = await loadVisit(req.user, req.params.id);
+      const { action, detail } = outreachUpdate(v, req.user, req.body);
+      audit(v, req.user, action, detail);
+      await v.save();
+      res.json(view(v, req.user));
     }),
   );
   api.post(

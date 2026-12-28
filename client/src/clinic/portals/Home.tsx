@@ -180,10 +180,17 @@ function PatientSide() {
   return (
     <div className="stack">
       {pending.length > 0 && (
-        <Panel title={t('Follow-ups', 'फ़ॉलो-अप')}>
+        <Panel title={t('Follow-ups', 'फ़ॉलो-अप')} action={<More to="follow-ups" />}>
           <div className="list">
-            {pending.map((v) => (
-              <VisitLine key={v.id} v={v} detail={'Recheck due ' + when(v.followUp!.date)} />
+            {pending.slice(0, 3).map((v) => (
+              <VisitLine
+                key={v.id}
+                v={v}
+                detail={
+                  (v.status === 'missed' ? 'Rebook missed visit · ' : 'Recheck due ') +
+                  when(v.followUp!.date)
+                }
+              />
             ))}
           </div>
         </Panel>
@@ -468,6 +475,7 @@ export function AdminHome() {
   const t = useLanguage();
   const { data } = useData<AdminData>('/admin');
   const review = visits.filter((v) => v.paymentStatus === 'review');
+  const follow = visits.filter((v) => v.followUp?.status === 'due');
   const appointments = upcoming(visits);
   const total = visits.filter((v) => v.paymentStatus === 'paid').reduce((sum, v) => sum + v.amount, 0);
   return (
@@ -509,6 +517,19 @@ export function AdminHome() {
       />
       <div className="grid">
         <div className="stack">
+          <Panel>
+            <Shortcut
+              label="Follow-up queue"
+              icon={CalendarCheck2}
+              detail={
+                follow.length +
+                ' open · ' +
+                follow.filter((v) => v.followUp?.outreach.state === 'requested').length +
+                ' requests for help'
+              }
+              to="follow-ups"
+            />
+          </Panel>
           {review.length > 0 && (
             <Panel title="Payment review">
               <VisitList rows={review} />

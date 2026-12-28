@@ -38,7 +38,9 @@ export const careFields = {
   doses: [dose],
   consent: { type: Boolean, default: false },
   transcript: [new Schema({ speaker: String, text: String, at: Date }, { _id: false })],
-  followUp: { type: new Schema({ date: String, status: String, visitId: String }, { _id: false }) },
+  followUp: {
+    type: new Schema({ date: String, status: String, visitId: String, requestedAt: Date }, { _id: false }),
+  },
   nextReminder: Date,
   messages: [new Schema({ sender: String, name: String, body: String, at: Date }, { _id: false })],
 };

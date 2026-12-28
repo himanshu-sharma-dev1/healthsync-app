@@ -5,6 +5,7 @@ import { route, clinicDate } from './common.js';
 import { Visit, scope, linkRechecks } from './visits.js';
 import { scheduleNext } from './records.js';
 import User from '../models/User.js';
+import { followUpFor } from './follow-ups.js';
 
 const Inbox = model('Inbox', new Schema({ user: { type: String, unique: true }, read: [String] }));
 
@@ -42,8 +43,25 @@ function entries(visit, user) {
   const label = other + ' · ' + visit.date + ' at ' + visit.time + ' IST';
   visit.events.forEach((event, i) => {
     if (event.action === 'Draft saved' && user.role !== 'doctor') return;
+    if (event.action === 'Follow-up invitation')
+      return add('follow-up', 'log' + i, event.at, event.action, event.detail);
     add('visit', 'log' + i, event.at, event.action, label);
   });
+  const follow = followUpFor(visit);
+  if (
+    follow?.status === 'due' &&
+    user.role !== 'patient' &&
+    follow.outreach.nextCheck <= clinicDate() &&
+    follow.outreach.owner?.id === user.id
+  ) {
+    add(
+      'follow-up',
+      'retry' + follow.outreach.nextCheck,
+      new Date(follow.outreach.nextCheck + 'T00:00:00+05:30'),
+      'Check follow-up response',
+      label,
+    );
+  }
   if (user.role === 'admin') return items;
   visit.messages.forEach((msg, i) => {
     if (msg.sender !== user.role) add('message', 'msg' + i, msg.at, 'New message', other);
@@ -76,7 +94,7 @@ function entries(visit, user) {
   if (
     (user.role === 'doctor' || user.reminderOptIn) &&
     visit.followUp &&
-    !visit.$locals.recheck &&
+    follow?.status === 'due' &&
     visit.followUp.date <= clinicDate()
   )
     add(

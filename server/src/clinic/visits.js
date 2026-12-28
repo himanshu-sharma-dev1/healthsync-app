@@ -2,6 +2,7 @@ import { envelope, scheduleMail } from './mail.js';
 import { careFields } from './care-schema.js';
 import mongoose, { Schema } from 'mongoose';
 import { check, validId } from './common.js';
+import { followDate, followUpFor } from './follow-ups.js';
 
 const actor = new Schema({ id: String, name: String, role: String }, { _id: false });
 const event = new Schema({ at: Date, action: String, by: actor, detail: String }, { _id: false });
@@ -20,6 +21,17 @@ const schema = new Schema(
     currency: { type: String, default: 'INR' },
     symptoms: String,
     followUpOf: String,
+    outreach: new Schema(
+      {
+        state: String,
+        owner: actor,
+        attempts: Number,
+        updatedAt: Date,
+        nextCheck: String,
+        reason: String,
+      },
+      { _id: false },
+    ),
     requestId: String,
     requestSignature: String,
     status: {
@@ -90,17 +102,28 @@ export async function loadVisit(user, id) {
 }
 
 export async function linkRechecks(rows) {
-  const pending = rows.filter((v) => v.followUp);
+  const pending = rows.filter(followDate);
   if (!pending.length) return;
-  const rechecks = await Visit.find({ followUpOf: { $in: pending.map((v) => v.id) }, activeSlot: true })
-    .select('followUpOf status')
+  const rechecks = await Visit.find({ followUpOf: { $in: pending.map((v) => v.id) } })
+    .select('followUpOf status activeSlot date time createdAt events.action events.at')
+    .sort({ activeSlot: -1, createdAt: -1 })
     .lean();
+  const latest = new Map();
+  for (const r of rechecks) if (!latest.has(r.followUpOf)) latest.set(r.followUpOf, r);
   for (const v of pending) {
-    const next = rechecks.find((r) => r.followUpOf === v.id);
-    if (next)
+    const next = latest.get(v.id);
+    // Mail delivery also changes updatedAt. Only a booking event can reopen outreach.
+    if (next && !next.activeSlot && !(v.followUp?.requestedAt > next.createdAt)) {
+      const event = next.events.findLast((e) =>
+        ['Missed appointment recorded', 'Appointment cancelled', 'Reservation expired'].includes(e.action),
+      );
+      v.$locals.interruption = { status: next.status, at: event?.at ?? next.createdAt };
+    }
+    if (next?.activeSlot)
       v.$locals.recheck = {
         visitId: String(next._id),
-        date: v.followUp.date,
+        bookedDate: next.date,
+        bookedTime: next.time,
         status:
           next.status === 'completed' ? 'attended' : next.status === 'reserved' ? 'reserved' : 'scheduled',
       };
@@ -141,6 +164,8 @@ export function view(visit, user) {
     version: visit.__v,
     checkedInAt: visit.checkedInAt,
     receipt: visit.receipt,
+    followUp: followUpFor(visit),
+    followUpOf: visit.followUpOf,
   };
   if (user.role === 'admin') return row;
   const care = {
@@ -149,8 +174,6 @@ export function view(visit, user) {
     records: visit.records,
     doses: visit.doses,
     messages: visit.messages,
-    followUp: visit.$locals.recheck || visit.followUp,
-    followUpOf: visit.followUpOf,
     consent: visit.consent,
   };
   if (user.role === 'doctor')

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { CalendarCheck2, FileSignature, Plus, Sparkles, Trash2, Video } from 'lucide-react';
 import { api, appointment, today, useAction, useClinic, useData, when, stamp } from '../api';
 import type { Visit, Background, Medicine, Draft } from '../types';
-import { Dialog, Panel, Problem, Status, Timeline, VisitStatus } from '../ui';
+import { Dialog, Panel, Problem, Timeline, VisitStatus } from '../ui';
+import { FollowUpCard } from './FollowUps';
 import { VisitHeader } from '../portals/Home';
 import { Record, Thread } from './Lists';
 import { Checkout } from './Checkout';
@@ -483,28 +484,13 @@ export function VisitPage({ v }: { v: Visit }) {
             </Panel>
           )}
           {v.followUpOf && (
-            <Panel title="Previous consultation">
+            <Panel title="Previous appointment">
               <button className="link" onClick={() => go('visit/' + v.followUpOf)}>
-                View the signed visit that requested this recheck
+                View original appointment
               </button>
             </Panel>
           )}
-          {v.followUp && (
-            <Panel title="Follow-up" action={<Status value={v.followUp.status} />}>
-              <p>Requested for {when(v.followUp.date)}</p>
-              {v.followUp.visitId ? (
-                <button className="link spaced" onClick={() => go('visit/' + v.followUp!.visitId)}>
-                  Open linked appointment
-                </button>
-              ) : (
-                me.role === 'patient' && (
-                  <button className="primary spaced" onClick={() => go('follow/' + v.id)}>
-                    Schedule recheck
-                  </button>
-                )
-              )}
-            </Panel>
-          )}
+          {v.followUp && <FollowUpCard v={v} embedded />}
           {(canJoin || signed) && <Thread v={v} />}
         </div>
         <div className="stack">

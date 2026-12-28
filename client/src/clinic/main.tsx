@@ -25,13 +25,14 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { api, Clinic, endSession, title, token, useClinic, useData } from './api';
-import { Avatar, Empty, Heading, Logo, Panel, Problem, VisitList } from './ui';
+import { Avatar, Empty, Heading, Logo, Panel, Problem } from './ui';
 import type { Role, Config, User, Alert, Visit, Draft } from './types';
 import { FrontDesk } from './FrontDesk';
 import { DisplayControls, LanguageControl, Preferences, useLanguage } from './Preferences';
 import { AdminHome, DoctorHome, PatientHome } from './portals/Home';
 import { Booking } from './features/Booking';
 import { Reception } from './portals/Reception';
+import { FollowUps } from './features/FollowUps';
 import { Alerts, Appointments, Assistant, Messages, Records } from './features/Lists';
 import { Billing } from './features/Billing';
 import { Medicines } from './features/Medicines';
@@ -50,6 +51,7 @@ const links: Record<Role, [string, string, LucideIcon][]> = {
     ['medicines', 'Medicines', Pill],
     ['messages', 'Messages', MessagesSquare],
     ['records', 'My records', FileText],
+    ['follow-ups', 'Follow-ups', CalendarPlus],
     ['billing', 'Payments', ReceiptText],
     ['assistant', 'Care assistant', Sparkles],
     ['profile', 'My profile', UserRound],
@@ -70,6 +72,7 @@ const links: Record<Role, [string, string, LucideIcon][]> = {
     ['appointments', 'Appointments', CalendarDays],
     ['billing', 'Payments', ReceiptText],
     ['reception', 'Reception', CalendarPlus],
+    ['follow-ups', 'Follow-ups', ClipboardList],
     ['deliveries', 'Notification center', Bell],
     ['audit', 'Operations log', Activity],
     ['assistant', 'Clinic assistant', Sparkles],
@@ -104,7 +107,8 @@ function Content({ section, id }: { section: string; id?: string }) {
         </Panel>
       );
     if (section === 'move') return <Booking reschedule={v} />;
-    if (section === 'follow' && me.role === 'patient') return <Booking follow={v} />;
+    if (section === 'follow' && me.role !== 'doctor' && v.followUp?.status === 'due')
+      return <Booking follow={v} />;
     if (section === 'call' && me.role !== 'admin' && ['confirmed', 'in-progress'].includes(v.status))
       return (
         <Suspense fallback={<p>Loading room…</p>}>
@@ -153,14 +157,7 @@ function Content({ section, id }: { section: string; id?: string }) {
         </>
       );
     case 'follow-ups':
-      return (
-        <>
-          <Heading title="Follow-ups" sub="Signed visits with rechecks still to book." />
-          <Panel>
-            <VisitList rows={visits.filter((v) => v.followUp?.status === 'due')} />
-          </Panel>
-        </>
-      );
+      return <FollowUps />;
     case 'users':
       return <People />;
     case 'deliveries':

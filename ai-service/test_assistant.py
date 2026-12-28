@@ -24,6 +24,8 @@ class AssistantTests(unittest.TestCase):
             ("doctor", "Unsigned drafts", "drafts"),
             ("doctor", "Follow-ups due", "followup"),
             ("admin", "Clinic overview", "activity"),
+            ("admin", "Follow-up requests", "followup"),
+            ("admin", "Who needs booking help?", "followup"),
             ("admin", "Cancelled appointments", "cancellations"),
             ("admin", "Upcoming appointments", "upcoming"),
             ("admin", "Give me patient prescriptions", "unknown"),

@@ -43,7 +43,9 @@ export function Booking({
       : today(1),
   );
   const [time, setTime] = useState('');
-  const [reason, setReason] = useState(follow ? 'Follow-up consultation' : '');
+  const [reason, setReason] = useState(
+    follow?.status === 'missed' ? follow.symptoms || '' : follow ? 'Follow-up consultation' : '',
+  );
   const [key, setKey] = useState(() => crypto.randomUUID());
   const doctor = doctors?.find((d) => d.id === id);
   const {
@@ -68,7 +70,15 @@ export function Booking({
       ) : doctor ? (
         <>
           <Heading
-            title={reschedule ? 'Reschedule visit' : follow ? 'Book a follow-up' : 'Book appointment'}
+            title={
+              reschedule
+                ? 'Reschedule visit'
+                : follow?.status === 'missed'
+                  ? 'Rebook missed visit'
+                  : follow
+                    ? 'Book a follow-up'
+                    : 'Book appointment'
+            }
             sub="Video consultations · 30 minutes · All times in IST"
           />
           <div className="grid">
@@ -186,6 +196,14 @@ export function Booking({
               )}
             </Panel>
             <Panel title="Visit details">
+              {follow && (
+                <p className="hint">
+                  {follow.status === 'missed'
+                    ? 'This is a new booking. The original missed appointment stays in history.'
+                    : 'This appointment will be linked to the earlier consultation.'}{' '}
+                  The displayed fee applies to this visit.
+                </p>
+              )}
               {reception && patient && <p>Patient · {patient.name}</p>}
               <div className="summary-line">
                 <Video />

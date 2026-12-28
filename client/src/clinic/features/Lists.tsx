@@ -269,7 +269,13 @@ export function Assistant() {
       'Follow-ups due',
       'Payment activity',
     ],
-    admin: ['Clinic overview', 'Unresolved payments', 'Cancelled appointments', 'Upcoming appointments'],
+    admin: [
+      'Clinic overview',
+      'Unresolved payments',
+      'Cancelled appointments',
+      'Upcoming appointments',
+      'Follow-up requests',
+    ],
   };
   const ask = (message: string) =>
     run(async () => {

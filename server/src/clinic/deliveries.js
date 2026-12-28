@@ -1,6 +1,7 @@
 import { allow, check, route, validId } from './common.js';
 import { Visit, linkRechecks } from './visits.js';
 import User from '../models/User.js';
+import { followUpFor } from './follow-ups.js';
 
 async function validReminder(visit, job, patient) {
   if (!patient?.enabled) return false;
@@ -16,7 +17,7 @@ async function validReminder(visit, job, patient) {
   if (job.doseId)
     return visit.doses.some((d) => d.id === job.doseId && d.status === 'scheduled' && d.notifiedAt);
   await linkRechecks([visit]);
-  return !!visit.followUp && !visit.$locals.recheck && visit.records.at(-1)?.revision === job.revision;
+  return followUpFor(visit)?.status === 'due' && visit.records.at(-1)?.revision === job.revision;
 }
 
 async function attempt(v, job, send) {

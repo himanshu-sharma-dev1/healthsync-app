@@ -187,8 +187,13 @@ export function careRoutes(api, { sandbox }) {
       v.draft = undefined;
       v.consent = false;
       v.status = 'completed';
-      if (v.followUp?.date !== record.followUp)
-        v.followUp = record.followUp ? { date: record.followUp, status: 'due' } : undefined;
+      if (v.followUp?.date !== record.followUp) {
+        v.outreach = undefined;
+        delete v.$locals.interruption;
+        v.followUp = record.followUp
+          ? { date: record.followUp, status: 'due', requestedAt: record.signedAt }
+          : undefined;
+      }
       audit(v, req.user, v.records.length === 1 ? 'Visit summary signed' : 'Visit summary amended');
       await v.save();
       res.json(view(v, req.user));

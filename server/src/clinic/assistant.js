@@ -2,6 +2,7 @@ import express from 'express';
 import { z } from 'zod';
 import { allow, check, route, clinicDate, nextDate } from './common.js';
 import { Visit, scope, loadVisit, audit, view, linkRechecks } from './visits.js';
+import { followUpFor } from './follow-ups.js';
 
 const tools = {
   upcoming: ['Upcoming appointments', (v) => ['reserved', 'confirmed', 'in-progress'].includes(v.status)],
@@ -11,7 +12,7 @@ const tools = {
     (v) => v.doses.some((d) => d.status === 'scheduled' && clinicDate(d.at.getTime()) === clinicDate()),
   ],
   records: ['Signed visit records', (v) => v.records.length > 0],
-  followup: ['Follow-ups still due', (v) => v.followUp && !v.$locals.recheck],
+  followup: ['Follow-ups still due', (v) => followUpFor(v)?.status === 'due'],
   drafts: ['Notes awaiting signature', (v) => !!v.draft],
   cancellations: ['Cancelled appointments', (v) => v.status === 'cancelled'],
   activity: ['Appointment activity', () => true],
@@ -19,7 +20,7 @@ const tools = {
 const allowed = {
   patient: ['upcoming', 'billing', 'medicines', 'records', 'followup'],
   doctor: ['upcoming', 'billing', 'records', 'followup', 'drafts', 'activity'],
-  admin: ['billing', 'cancellations', 'activity', 'upcoming'],
+  admin: ['billing', 'cancellations', 'activity', 'upcoming', 'followup'],
 };
 
 function requestedDay(question) {
@@ -86,6 +87,20 @@ function answer(rows, role, topic, question) {
     filter = (v) => v.records.at(-1)?.medicines?.length > 0;
   }
   let found = matches ?? rows.filter(filter);
+  if (topic === 'followup') {
+    if (/\bhelp\b/i.test(question)) {
+      title = 'Requests for booking help';
+      found = found.filter((v) => followUpFor(v).outreach.state === 'requested');
+    } else if (/\bmissed\b/i.test(question)) {
+      title = 'Missed visits awaiting rebooking';
+      found = found.filter((v) => v.status === 'missed' || followUpFor(v).lastIssue === 'missed');
+    }
+    if (day) {
+      title += ' for ' + day + ' IST';
+      found = found.filter((v) => followUpFor(v).date === day);
+    }
+    found.sort((a, b) => followUpFor(a).date.localeCompare(followUpFor(b).date));
+  }
   if (day && ['upcoming', 'activity', 'cancellations'].includes(topic)) {
     found = found.filter((v) => v.date === day);
     title += ' for ' + day + ' IST';
@@ -128,7 +143,11 @@ function answer(rows, role, topic, question) {
       role === 'patient' ? 'Dr. ' + v.doctor.name : v.patient.name,
       v.date,
       v.time,
-      topic === 'billing' ? v.paymentStatus : topic === 'followup' ? 'Due ' + v.followUp.date : v.status,
+      topic === 'billing'
+        ? v.paymentStatus
+        : topic === 'followup'
+          ? 'Due ' + followUpFor(v).date
+          : v.status,
     ].join(' · '),
   }));
   return { text, topic, sources };
@@ -183,7 +202,7 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
         medicines: 'doses.status doses.at',
         records: 'records.signedAt records.medicines.name',
         drafts: 'draft.revision',
-        followup: 'followUp',
+        followup: 'followUp followUpOf outreach',
       };
       const rows = await Visit.find(scope(req.user))
         .sort({ start: 1 })
@@ -199,7 +218,7 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
       const v = await loadVisit(req.user, req.params.id);
       check(v.status === 'in-progress', 409, 'Start the consultation first');
       const result = await send('/draft', {
-        intake: v.symptoms,
+        intake: v.symptoms || '',
         transcript: v.transcript.map((t) => t.speaker + ': ' + t.text),
       });
       res.json({ summary: result.summary, turns: v.transcript.length });
