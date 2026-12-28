@@ -39,7 +39,11 @@ test('patient and doctor share an appointment with an independently scoped admin
   await patient.getByLabel('Reason for visit').fill('Synthetic outpatient review');
   await patient.getByRole('button', { name: 'Reserve appointment' }).click();
   await expect(patient.getByText('Sandbox checkout')).toBeVisible();
+  await expect(patient.getByRole('timer')).toHaveText(/^1[34]:\d\d remaining$/);
+  await expect(patient.getByLabel('Visit progress').locator('[aria-current]')).toHaveText(/Payment/);
   await patient.getByRole('button', { name: /^Pay / }).click();
+  await expect(patient.getByRole('timer')).toHaveCount(0);
+  await expect(patient.getByLabel('Visit progress').locator('[aria-current]')).toHaveText(/Check-in/);
   await expect(patient.getByText('Payment verified').first()).toBeVisible();
   await patient.reload();
   await expect(patient.getByText('Synthetic outpatient review')).toBeVisible();

@@ -87,9 +87,29 @@ function Tabs({
 }
 function Queue({ rows }: { rows: Visit[] }) {
   const { me, open, go } = useClinic();
-  const [order, setOrder] = useState('first');
   const patient = me.role === 'patient';
+  const [order, setOrder] = useState(patient ? 'first' : 'ready');
+  const [filter, setFilter] = useState('All');
   const t = useLanguage();
+  const presence = useData<string[]>(
+    '/video/presence',
+    3500,
+    rows.some((v) => v.status !== 'reserved'),
+  );
+  const inRoom = (v: Visit) => !presence.error && !!presence.data?.includes(v.id);
+  const filters: Record<string, (v: Visit) => boolean> = {
+    All: () => true,
+    'In room': inRoom,
+    'Checked in': (v) => v.status === 'confirmed' && !!v.checkedInAt,
+    'In progress': (v) => v.status === 'in-progress',
+  };
+  const rank = (v: Visit) =>
+    v.status === 'in-progress' ? 0 : inRoom(v) ? 1 : v.checkedInAt ? 2 : v.status === 'confirmed' ? 3 : 4;
+  const visible = rows.filter(filters[filter]).sort((a, b) => {
+    if (order === 'ready')
+      return rank(a) - rank(b) || (a.checkedInAt || a.start).localeCompare(b.checkedInAt || b.start);
+    return a.start.localeCompare(b.start) * (order === 'last' ? -1 : 1);
+  });
   return (
     <>
       <div className="toolbar queue-head">
@@ -98,11 +118,22 @@ function Queue({ rows }: { rows: Visit[] }) {
         </h2>
         {rows.length > 1 && (
           <select aria-label="Date order" value={order} onChange={(e) => setOrder(e.target.value)}>
+            {!patient && <option value="ready">Ready first</option>}
             <option value="first">Earliest first</option>
             <option value="last">Latest first</option>
           </select>
         )}
       </div>
+      {!patient && rows.length > 0 && (
+        <div className="queue-filters">
+          {Object.entries(filters).map(([name, include]) => (
+            <button key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}>
+              {name} <b>{name === 'In room' && presence.error ? '—' : rows.filter(include).length}</b>
+            </button>
+          ))}
+        </div>
+      )}
+      {presence.error && <small>Room status is unavailable. Open the appointment to check again.</small>}
       {rows.length === 0 ? (
         <div className="calendar-empty">
           <img src={calendar} alt="" />
@@ -125,11 +156,19 @@ function Queue({ rows }: { rows: Visit[] }) {
         </div>
       ) : (
         <div className="queue">
-          {(order === 'last' ? [...rows].reverse() : rows).map((v) => {
+          {!visible.length && (
+            <div className="queue-empty">
+              <p>No appointments in this group.</p>
+              <button className="link" onClick={() => setFilter('All')}>
+                Show all appointments
+              </button>
+            </div>
+          )}
+          {visible.map((v) => {
             const who = patient ? v.doctor : v.patient;
             const canJoin = v.status === 'confirmed' || v.status === 'in-progress';
             return (
-              <div className="queue-row" key={v.id}>
+              <div className={'queue-row' + (inRoom(v) ? ' present' : '')} key={v.id}>
                 <button className="queue-info" onClick={() => open(v)}>
                   <Avatar name={who.name} size={46} />
                   <span className="grow">
@@ -137,7 +176,13 @@ function Queue({ rows }: { rows: Visit[] }) {
                       {patient ? 'Dr. ' : ''}
                       {who.name}
                     </b>
-                    <small>{v.specialty}</small>
+                    {inRoom(v) ? (
+                      <small className="room-presence online">{t('In video room', 'वीडियो रूम में')}</small>
+                    ) : !patient && v.checkedInAt && v.status === 'confirmed' ? (
+                      <small>Arrived {stamp(v.checkedInAt)}</small>
+                    ) : (
+                      <small>{v.specialty}</small>
+                    )}
                   </span>
                   <span className="date-cell">
                     <b>

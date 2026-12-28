@@ -33,6 +33,18 @@ test('audio-only fallback, live presence, remote muting, rejoin and ending a cal
   };
   await enter(patient);
   await expect(doctor.getByText('Patient is in the room')).toBeVisible({ timeout: 8000 });
+  await doctor.goto('/doctor/home');
+  await doctor.getByRole('button', { name: 'In room 1' }).click({ timeout: 8000 });
+  await expect(doctor.locator('.queue-row')).toHaveCount(1);
+  await expect(doctor.locator('.queue-row')).toContainText('Rohan Kapoor');
+  await expect(doctor.locator('.queue-row')).toContainText('In video room');
+  const other = await request.post('/api/auth/demo', { data: { role: 'doctor', index: 1 } });
+  const visibility = await request.get('/api/video/presence', {
+    headers: { Authorization: 'Bearer ' + (await other.json()).token },
+  });
+  expect(visibility.ok()).toBeTruthy();
+  expect(await visibility.json()).toEqual([]);
+  await doctor.locator('.queue-info').click();
   await doctor.getByText('Join video').click();
   await expect(doctor.getByText('Patient is in the room')).toBeVisible();
   await enter(doctor);
@@ -54,6 +66,9 @@ test('audio-only fallback, live presence, remote muting, rejoin and ending a cal
   await patient.getByText('Leave room').click();
   await expect(doctor.getByText('Waiting for the other participant')).toBeVisible();
   await expect(patient.getByText('Doctor is in the room')).toBeVisible();
+  await patient.goto('/patient/home');
+  await expect(patient.locator('.queue-row')).toContainText('In video room', { timeout: 8000 });
+  await patient.locator('.queue-info').click();
   await patient.getByText('Join video').click();
   await enter(patient);
   await expect(doctor.getByText('Connected', { exact: true })).toBeVisible({ timeout: 12000 });

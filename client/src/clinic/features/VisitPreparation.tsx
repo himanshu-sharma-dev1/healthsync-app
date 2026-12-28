@@ -117,3 +117,65 @@ export function VisitPreparation({ v }: { v: Visit }) {
     </div>
   );
 }
+
+export function VisitProgress({ v }: { v: Visit }) {
+  const { go, me } = useClinic();
+  if (v.status === 'missed') return null;
+  if (v.status === 'cancelled' || v.status === 'expired') {
+    const retry = () =>
+      go(
+        v.followUpOf
+          ? 'visit/' + v.followUpOf
+          : me.role === 'admin'
+            ? 'reception?patient=' + v.patient.id + '&doctor=' + v.doctor.id
+            : 'book?doctor=' + v.doctor.id,
+      );
+    return (
+      <div className="visit-closed">
+        <div>
+          <h3>{v.status === 'expired' ? 'The payment window ended' : 'This appointment was cancelled'}</h3>
+          <p>
+            {v.paymentStatus === 'refunded'
+              ? 'The full sandbox refund is on the receipt.'
+              : 'The time slot has been released.'}
+          </p>
+        </div>
+        {me.role !== 'doctor' && (
+          <button className="secondary" onClick={retry}>
+            {v.followUpOf ? 'Return to follow-up' : 'Book another time'}
+          </button>
+        )}
+      </div>
+    );
+  }
+  const stage =
+    v.status === 'reserved'
+      ? 0
+      : v.status === 'confirmed'
+        ? v.checkedInAt
+          ? 2
+          : 1
+        : v.status === 'in-progress'
+          ? 2
+          : 3;
+  const steps = [
+    'Payment',
+    'Check-in',
+    'Consultation',
+    me.role === 'admin' ? 'Completion' : 'Visit record',
+  ];
+  return (
+    <ol className="visit-steps" aria-label="Visit progress">
+      {steps.map((label, i) => (
+        <li
+          key={label}
+          aria-current={i === stage ? 'step' : undefined}
+          className={i < stage || v.status === 'completed' ? 'finished' : ''}
+        >
+          <span aria-hidden="true">{i < stage || v.status === 'completed' ? '✓' : i + 1}</span>
+          <small>{label}</small>
+        </li>
+      ))}
+    </ol>
+  );
+}

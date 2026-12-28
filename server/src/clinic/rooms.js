@@ -2,7 +2,7 @@ import { Server } from 'socket.io';
 import { z } from 'zod';
 import { identify } from './identity.js';
 import { allow, check, route } from './common.js';
-import { loadVisit } from './visits.js';
+import { loadVisit, scope, Visit } from './visits.js';
 
 // Transport settings are disclosed only to the two visit participants. Never
 // send a relay's administrative or server-side credential to the browser.
@@ -49,6 +49,22 @@ export function rooms(server, api, { sandbox, iceServers = [] }) {
   const occupants = new Map();
   const otherKey = (id, role) => id + ':' + (role === 'patient' ? 'doctor' : 'patient');
   const media = z.strictObject({ mic: z.boolean(), camera: z.boolean(), sharing: z.boolean() });
+  api.get(
+    '/video/presence',
+    allow('patient', 'doctor'),
+    route(async (req, res) => {
+      const ids = Array.from(occupants.values())
+        .filter((socket) => socket.data.user.role !== req.user.role)
+        .map((socket) => socket.data.id);
+      if (!ids.length) return res.json([]);
+      const active = await Visit.find({
+        ...scope(req.user),
+        _id: { $in: ids },
+        status: { $in: ['confirmed', 'in-progress'] },
+      }).select('_id');
+      res.json(active.map((v) => v.id));
+    }),
+  );
   api.post(
     '/video/create-room',
     allow('patient', 'doctor'),
@@ -74,8 +90,8 @@ export function rooms(server, api, { sandbox, iceServers = [] }) {
     try {
       const { token, id } = socket.handshake.auth;
       const user = await identify(token);
-      await room(user, id, sandbox);
-      socket.data = { id, user };
+      const state = await room(user, id, sandbox);
+      socket.data = { id: state.id, user };
       next();
     } catch {
       next(new Error('Please sign in and open a confirmed visit.'));

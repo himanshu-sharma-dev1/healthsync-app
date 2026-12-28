@@ -8,7 +8,7 @@ import { VisitHeader } from '../portals/Home';
 import { Thread } from './Messages';
 import { Record, VisitHistory } from './History';
 import { Checkout } from './Checkout';
-import { VisitPreparation, Presence } from './VisitPreparation';
+import { VisitPreparation, Presence, VisitProgress } from './VisitPreparation';
 
 function MedicineFields({
   med,
@@ -386,8 +386,10 @@ export function VisitPage({ v }: { v: Visit }) {
   return (
     <>
       <VisitHeader v={v} />
+      <VisitProgress v={v} />
       <div className="grid">
         <div className="stack">
+          {v.status === 'reserved' && <Checkout v={v} />}
           <Panel title="Appointment" action={<VisitStatus v={v} />}>
             <div className="stack">
               <small>Video consultation · 30 min · #{v.id.slice(-8).toUpperCase()}</small>
@@ -520,7 +522,7 @@ export function VisitPage({ v }: { v: Visit }) {
           {(canJoin || signed) && <Thread v={v} />}
         </div>
         <div className="stack">
-          <Checkout v={v} />
+          {v.status !== 'reserved' && <Checkout v={v} />}
           {me.role === 'doctor' && (canJoin || signed) && <VisitHistory v={v} />}
           {me.role === 'doctor' && (canJoin || signed) && <BackgroundPanel v={v} />}
           <Panel title="Activity">

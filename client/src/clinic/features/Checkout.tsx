@@ -1,9 +1,31 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download, ShieldCheck } from 'lucide-react';
-import { api, appointment, money, stamp, useAction, useClinic } from '../api';
+import { api, appointment, money, stamp, time, useAction, useClinic } from '../api';
 import { Dialog, Panel, Problem, Status } from '../ui';
 import type { Visit } from '../types';
 import { download } from './Documents';
+
+function Hold({ expiresAt }: { expiresAt: string }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.floor((Date.parse(expiresAt) - now) / 1000));
+  return (
+    <div className={'hold-timer' + (seconds < 120 ? ' ending' : '')}>
+      <span>Slot held until {time(expiresAt)} IST</span>
+      <b role="timer">
+        {seconds
+          ? String(Math.floor(seconds / 60)).padStart(2, '0') +
+            ':' +
+            String(seconds % 60).padStart(2, '0') +
+            ' remaining'
+          : 'Checking reservation…'}
+      </b>
+    </div>
+  );
+}
 
 export function Checkout({ v }: { v: Visit }) {
   const { me, config, go } = useClinic();
@@ -21,9 +43,9 @@ export function Checkout({ v }: { v: Visit }) {
       </div>
       {canPay && (
         <div className="stack spaced">
+          {v.expiresAt && <Hold expiresAt={v.expiresAt} />}
           <small>
-            <ShieldCheck size={15} /> No real money will be charged. Your slot is held until{' '}
-            {v.expiresAt && stamp(v.expiresAt)} IST.
+            <ShieldCheck size={15} /> No real money will be charged.
           </small>
           <label>
             Sandbox payment outcome

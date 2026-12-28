@@ -92,6 +92,8 @@ test('approve a clinician, set their hours and resolve an uncertain patient chec
   await patient.getByRole('button', { name: 'Cancel visit' }).click();
   await patient.getByRole('button', { name: 'Confirm cancellation' }).click();
   await expect(patient.getByText('Refunded', { exact: true })).toBeVisible();
+  await patient.getByRole('button', { name: 'Book another time' }).click();
+  await expect(patient.getByRole('heading', { name: 'Available times' })).toBeVisible();
   await patient.getByRole('button', { name: 'Sign out' }).click();
   await signIn(patient, patientEmail, password);
   await patient.getByRole('button', { name: 'Open menu' }).click();
