@@ -27,6 +27,7 @@ export type Draft = {
   medicines: Medicine[];
   revision: number;
   source: 'manual' | 'assisted';
+  references?: string[];
 };
 export type Signed = Draft & { signedBy: string; signedAt: string };
 export type Dose = {

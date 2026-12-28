@@ -12,15 +12,40 @@ const tools = {
     (v) => v.doses.some((d) => d.status === 'scheduled' && clinicDate(d.at.getTime()) === clinicDate()),
   ],
   records: ['Signed visit records', (v) => v.records.length > 0],
+  instructions: ['Latest signed instructions', (v) => !!v.records.at(-1)?.instructions],
   followup: ['Follow-ups still due', (v) => followUpFor(v)?.status === 'due'],
   drafts: ['Notes awaiting signature', (v) => !!v.draft],
   cancellations: ['Cancelled appointments', (v) => v.status === 'cancelled'],
   activity: ['Appointment activity', () => true],
 };
 const allowed = {
-  patient: ['upcoming', 'billing', 'medicines', 'records', 'followup'],
+  patient: [
+    'upcoming',
+    'billing',
+    'medicines',
+    'records',
+    'followup',
+    'instructions',
+    'booking',
+    'join',
+    'preferences',
+  ],
   doctor: ['upcoming', 'billing', 'records', 'followup', 'drafts', 'activity'],
   admin: ['billing', 'cancellations', 'activity', 'upcoming', 'followup'],
+};
+const guides = {
+  booking: {
+    destination: 'book',
+    text: 'Choose a doctor, select a date and time, then add your reason for visiting. Reserve the slot and complete sandbox checkout within 15 minutes. Check your confirmation before joining.',
+  },
+  join: {
+    destination: 'appointments',
+    text: 'Open a confirmed appointment and check in. Open the video room, preview your camera and microphone, then choose Enter room. Leave the visit open while you wait for the other participant.',
+  },
+  preferences: {
+    destination: 'profile',
+    text: 'Open My profile, choose how you want to receive reminders, then save your profile. Your signed schedule stays available under Medicines.',
+  },
 };
 
 function requestedDay(question) {
@@ -105,9 +130,9 @@ function answer(rows, role, topic, question) {
     found = found.filter((v) => v.date === day);
     title += ' for ' + day + ' IST';
   }
-  if (topic === 'records') {
+  if (topic === 'records' || topic === 'instructions') {
     found.sort((a, b) => b.records.at(-1).signedAt - a.records.at(-1).signedAt);
-    if (/\b(last|latest)\b/i.test(question)) found = found.slice(0, 1);
+    if (topic === 'instructions' || /\b(last|latest)\b/i.test(question)) found = found.slice(0, 1);
   }
   if (topic === 'upcoming' && /\bnext\b/i.test(question)) found = found.slice(0, 1);
   if (['billing', 'activity', 'cancellations'].includes(topic)) found.reverse();
@@ -150,6 +175,17 @@ function answer(rows, role, topic, question) {
           : v.status,
     ].join(' · '),
   }));
+  if (topic === 'instructions') {
+    const record = found[0]?.records.at(-1);
+    return {
+      topic,
+      sources,
+      text: record
+        ? 'Signed instructions from Dr. ' + found[0].doctor.name + ' · Revision ' + record.revision
+        : 'There are no signed instructions yet. Open the visit to contact your doctor.',
+      quote: record?.instructions,
+    };
+  }
   return { text, topic, sources };
 }
 
@@ -197,10 +233,12 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
       const { topic } = await send('/choose', { question: message, role: req.user.role });
       if (!allowed[req.user.role].includes(topic))
         return res.json(answer([], req.user.role, 'unknown', message));
+      if (guides[topic]) return res.json({ topic, sources: [], ...guides[topic] });
       const fields = {
         billing: 'receipt.number receipt.amount receipt.paidAt receipt.refundedAt',
         medicines: 'doses.status doses.at',
         records: 'records.signedAt records.medicines.name',
+        instructions: 'records.signedAt records.instructions records.revision',
         drafts: 'draft.revision',
         followup: 'followUp followUpOf outreach',
       };
@@ -209,6 +247,46 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
         .select('status paymentStatus date time patient doctor ' + (fields[topic] || ''));
       if (topic === 'followup') await linkRechecks(rows);
       res.json(answer(rows, req.user.role, topic, message));
+    }),
+  );
+  api.post(
+    '/appointments/:id/history-search',
+    allow('doctor'),
+    route(async (req, res) => {
+      const { question } = z.object({ question: z.string().trim().min(1).max(300) }).parse(req.body);
+      const v = await loadVisit(req.user, req.params.id);
+      check(['confirmed', 'in-progress', 'completed'].includes(v.status), 409, 'Visit unavailable');
+      const previous = await Visit.find({
+        ...scope(req.user),
+        'patient.id': v.patient.id,
+        status: 'completed',
+        start: { $lt: v.start },
+        'records.0': { $exists: true },
+      })
+        .sort({ start: -1 })
+        .limit(20)
+        .select('date records')
+        .slice('records', -1)
+        .lean();
+      const fields = previous.flatMap((row) =>
+        ['summary', 'instructions'].map((field) => ({
+          id: String(row._id),
+          date: row.date,
+          revision: row.records[0].revision,
+          field,
+          text: row.records[0][field],
+        })),
+      );
+      if (!fields.length) return res.json({ total: 0, sources: [] });
+      const { positions } = await send('/history', { question, excerpts: fields.map((x) => x.text) });
+      check(
+        Array.isArray(positions) &&
+          positions.length <= 3 &&
+          positions.every((i) => Number.isInteger(i) && i >= 0 && i < fields.length),
+        503,
+        'History search unavailable. Open signed records directly.',
+      );
+      res.json({ total: previous.length, sources: positions.map((i) => fields[i]) });
     }),
   );
   api.post(
@@ -221,7 +299,8 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
         intake: v.symptoms || '',
         transcript: v.transcript.map((t) => t.speaker + ': ' + t.text),
       });
-      res.json({ summary: result.summary, turns: v.transcript.length });
+      const references = [...(v.symptoms ? ['intake'] : []), ...result.turns.map((i) => 'turn:' + i)];
+      res.json({ summary: result.summary, turns: v.transcript.length, references });
     }),
   );
   api.post(

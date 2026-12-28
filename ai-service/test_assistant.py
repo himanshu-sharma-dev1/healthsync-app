@@ -44,3 +44,41 @@ class AssistantTests(unittest.TestCase):
         self.assertIn("Synthetic intake", result)
         self.assertIn("Doctor: Plan reviewed.", result)
         self.assertEqual(prepare_note("", []), "")
+
+    def test_draft_tracks_only_transcript_lines_that_were_quoted(self):
+        from assistant import draft_evidence
+
+        lines = ["patient: item " + str(i) for i in range(8)]
+        lines[1] = ""
+        draft = draft_evidence("fictional intake", lines)
+        self.assertEqual(draft["turns"], [0, 2, 3, 4, 5])
+        for index, line in enumerate(lines):
+            if line:
+                self.assertEqual(line in draft["summary"], index in draft["turns"])
+
+    def test_chart_search_orders_evidence_and_rejects_clinical_decisions(self):
+        from assistant import rank_sources
+
+        excerpts = [
+            "Routine fictional review. Discussed a journal.",
+            "The patient shared an evening journal of their walks.",
+            "Activity was discussed.",
+        ]
+        self.assertEqual(
+            rank_sources("When did we discuss the evening journal?", excerpts)[0], 1
+        )
+        self.assertEqual(rank_sources("Travel paperwork", excerpts), [])
+        self.assertEqual(rank_sources("Should I double my medicine?", excerpts), [])
+        self.assertEqual(rank_sources("does not match", []), [])
+        self.assertEqual(rank_sources("journal", ["journal"] * 20), [0, 1, 2])
+
+    def test_navigation_and_explicit_instruction_lookup(self):
+        for topic, text in [
+            ("booking", "How do I book an appointment?"),
+            ("join", "How can I join a video call?"),
+            ("instructions", "What were my latest instructions?"),
+            ("preferences", "How do I change reminder settings?"),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(choose("patient", text), topic)
+                self.assertEqual(choose("admin", text), "unknown")

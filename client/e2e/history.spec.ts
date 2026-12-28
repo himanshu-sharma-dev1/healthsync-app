@@ -1,0 +1,52 @@
+import { test, expect } from '@playwright/test';
+import { loginDemo, sampleVisit } from './support';
+
+test('return visits show linked signed sources, searchable records and exact patient instructions', async ({
+  browser,
+  request,
+}) => {
+  const { login, make, sign, visit } = await sampleVisit(request, 'Isha', 20);
+  await sign({
+    summary: 'A fictional evening journal was discussed.',
+    instructions: 'Bring the fictional journal to your next appointment.',
+  });
+  const next = await make(22, '16:30');
+  const doctor = await browser.newPage();
+  const patient = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await loginDemo(doctor, 'Doctor');
+  await doctor.goto('/doctor/visit/' + next.id);
+  await expect(doctor.getByRole('heading', { name: 'Previous visits' })).toBeVisible();
+  await doctor.getByLabel('Search signed history').fill('What did we discuss about the evening journal?');
+  await doctor.getByRole('button', { name: 'Find passages' }).click();
+  await expect(doctor.locator('.source-answer').first()).toContainText(
+    'A fictional evening journal was discussed.',
+  );
+  await doctor
+    .locator('.source-answer')
+    .first()
+    .getByRole('button', { name: /Open source/ })
+    .click();
+  await expect(doctor).toHaveURL(new RegExp(visit.id + '$'));
+  await doctor.goto('/doctor/visit/' + next.id);
+  await doctor.getByRole('button', { name: 'Patient timeline' }).click();
+  await expect(doctor.getByLabel('Patient records')).toHaveValue(visit.patient.id);
+  await expect(doctor.getByText('A fictional evening journal was discussed.')).toBeVisible();
+  await login(patient);
+  await patient.goto('/patient/records');
+  await patient.getByLabel('Search signed records').fill('unrelated');
+  await expect(patient.getByText('No matching records')).toBeVisible();
+  await patient.getByRole('button', { name: 'Clear filters' }).click();
+  await patient.getByLabel('Search signed records').fill('journal');
+  await expect(patient.getByText('A fictional evening journal was discussed.')).toBeVisible();
+  expect(
+    await patient.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(0);
+  await patient.goto('/patient/assistant');
+  await patient.getByRole('button', { name: 'My latest instructions' }).click();
+  await expect(patient.getByText('Bring the fictional journal to your next appointment.')).toBeVisible();
+  await patient.getByLabel('Ask a question').fill('How do I book an appointment?');
+  await patient.getByRole('button', { name: 'Ask assistant' }).click();
+  await patient.getByRole('button', { name: 'Find a doctor', exact: true }).click();
+  await expect(patient).toHaveURL(/patient\/book$/);
+  await Promise.all([patient.close(), doctor.close()]);
+});

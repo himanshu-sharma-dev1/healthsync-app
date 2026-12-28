@@ -350,6 +350,21 @@ test('a visit controls call eligibility, transcript consent, and private AI draf
     await upload().expect(200);
     const draft = await act(doctor, id, 'prepare').expect(200);
     assert.match(draft.body.summary, /Synthetic visit/);
+    assert.deepEqual(draft.body.references, ['intake']);
+    const note = {
+      summary: draft.body.summary,
+      instructions: 'Synthetic',
+      medicines: [],
+      followUp: '',
+      source: 'assisted',
+      revision: 0,
+    };
+    await act(doctor, id, 'draft', { ...note, references: ['turn:400'] }).expect(400);
+    const saved = await act(doctor, id, 'draft', { ...note, references: draft.body.references }).expect(
+      200,
+    );
+    assert.deepEqual(saved.body.draft.references, ['intake']);
+    assert.equal((await getVisit(patient, id)).draft, undefined);
     const answer = await api
       .post('/api/ai/chat')
       .set(patient)
@@ -803,3 +818,64 @@ test('a missed visit can be rebooked and a missed linked review only reopens its
   const next = await rebook(36);
   assert.equal((await getVisit(patient, id)).followUp.visitId, next.id);
 });
+
+test(
+  'visit history quotes only the latest signed sources in this patient and doctor relationship',
+  { skip: !process.env.TEST_ASSISTANT },
+  async () => {
+    const { doctor, patient, id } = await releaseForReview(41);
+    const otherDoctor = await signIn('doctor', 1),
+      admin = await signIn('admin');
+    const prior = {
+      revision: 1,
+      summary: 'The patient kept an evening journal.',
+      instructions: 'Review the fictional journal before the visit.',
+      medicines: [],
+      followUp: '',
+    };
+    await act(doctor, id, 'draft', prior).expect(200);
+    await act(doctor, id, 'sign', { revision: 2 }).expect(200);
+    await act(doctor, id, 'draft', { ...prior, summary: 'Journal draft only', revision: 2 }).expect(200);
+    const { id: otherId } = (await api.get('/api/doctors').set(patient).expect(200)).body[1];
+    const extra = (
+      await book(patient, { ...(await selection(patient, 42)), doctorId: otherId }).expect(201)
+    ).body.appointment;
+    await pay(patient, extra.id);
+    await act(otherDoctor, extra.id, 'start').expect(200);
+    await act(otherDoctor, extra.id, 'draft', {
+      ...prior,
+      revision: 0,
+      summary: 'Journal at a different practice',
+    }).expect(200);
+    await act(otherDoctor, extra.id, 'sign', { revision: 1 }).expect(200);
+    const next = (await book(patient, await selection(patient, 43)).expect(201)).body.appointment;
+    const search = (actor, question, visitId = next.id) =>
+      api
+        .post('/api/appointments/' + visitId + '/history-search')
+        .set(actor)
+        .send({ question });
+    await search(doctor, 'journal').expect(409);
+    await pay(patient, next.id);
+    await search(doctor, 'journal', extra.id).expect(404);
+    await search(otherDoctor, 'journal').expect(404);
+    await search(admin, 'journal').expect(403);
+    await search(patient, 'journal').expect(403);
+    const result = (await search(doctor, 'What did we discuss about the evening journal?').expect(200))
+      .body;
+    assert.equal(result.total, 1);
+    assert.equal(result.sources[0].text, prior.summary);
+    assert.ok(result.sources.every((row) => row.revision === 2 && row.id === id));
+    assert.ok(!JSON.stringify(result).includes('Journal draft only'));
+    assert.deepEqual((await search(doctor, 'Private signed summary').expect(200)).body.sources, []);
+    assert.deepEqual((await search(doctor, 'Should I double my dose?').expect(200)).body.sources, []);
+    const chat = async (user, message) =>
+      (await api.post('/api/ai/chat').set(user).send({ message }).expect(200)).body;
+    const instructions = await chat(patient, 'My latest instructions');
+    assert.equal(instructions.quote, prior.instructions);
+    assert.equal(instructions.sources[0].id, extra.id);
+    assert.equal((await chat(admin, 'My latest instructions')).topic, 'unknown');
+    assert.equal((await chat(patient, 'How do I book an appointment?')).destination, 'book');
+    assert.equal((await chat(patient, 'How do I join a video call?')).destination, 'appointments');
+    assert.equal((await chat(patient, 'Change reminder settings')).destination, 'profile');
+  },
+);

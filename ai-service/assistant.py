@@ -46,6 +46,30 @@ EXAMPLES = {
         "recent prescriptions",
         "patient history",
     ],
+    "instructions": [
+        "my latest instructions",
+        "last visit instructions",
+        "what were my instructions",
+        "show my doctor's instructions",
+    ],
+    "booking": [
+        "how do I book an appointment",
+        "find a doctor",
+        "help me book a visit",
+        "book a doctor",
+    ],
+    "join": [
+        "join a video call",
+        "how do I join a visit",
+        "open my consultation room",
+        "start video consultation",
+    ],
+    "preferences": [
+        "change reminder settings",
+        "turn off reminders",
+        "set my quiet hours",
+        "change notification preferences",
+    ],
     "followup": [
         "upcoming follow ups",
         "follow-up visits",
@@ -77,7 +101,17 @@ EXAMPLES = {
     ],
 }
 ALLOWED = {
-    "patient": {"upcoming", "billing", "medicines", "records", "followup"},
+    "patient": {
+        "upcoming",
+        "billing",
+        "medicines",
+        "records",
+        "followup",
+        "instructions",
+        "booking",
+        "join",
+        "preferences",
+    },
     "doctor": {"upcoming", "billing", "records", "followup", "drafts", "activity"},
     "admin": {"billing", "cancellations", "activity", "upcoming", "followup"},
 }
@@ -146,7 +180,53 @@ def choose(role, question):
     return topic if score >= 0.43 and topic in ALLOWED[role] else "unknown"
 
 
-def prepare_note(intake, transcript):
+def rank_sources(question, excerpts):
+    """Return source positions only. The clinic supplies signed text from those positions."""
+    if UNSUPPORTED.search(question):
+        return []
+    words = tokens(question) - {
+        "we",
+        "discuss",
+        "discussed",
+        "mention",
+        "mentioned",
+        "about",
+        "last",
+        "visit",
+        "record",
+        "notes",
+        "patient",
+        "find",
+        "say",
+        "from",
+        "doctor",
+        "was",
+        "in",
+        "it",
+        "and",
+        "any",
+        "does",
+        "note",
+        "look",
+        "up",
+    }
+    if not words:
+        return []
+    corpus = [tokens(line) for line in excerpts]
+    counts = Counter(word for entry in corpus for word in (entry & words))
+    weights = {
+        word: math.log1p((len(corpus) + 1) / (1 + frequency))
+        for word, frequency in counts.items()
+    }
+    scores = [
+        (i, sum(weights[w] for w in entry & words))
+        for i, entry in enumerate(corpus)
+        if entry & words
+    ]
+    return [i for i, _ in sorted(scores, key=lambda item: -item[1])[:3]]
+
+
+def draft_evidence(intake, transcript):
     """Quote representative turns without inventing medical instructions."""
     result = ["Reason reported by patient: " + intake] if intake else []
     eligible = [
@@ -158,7 +238,14 @@ def prepare_note(intake, transcript):
         key=lambda row: sum(freq[w] for w in row[2]) / math.sqrt(len(row[2]) + 1),
         reverse=True,
     )
-    if ranked:
+    chosen = sorted(ranked[:5])
+    if chosen:
         result.append("Transcript excerpts for review:")
-        result.extend(line[:350] for _, line, _ in sorted(ranked[:5]))
-    return "\n".join(result)[:3900]
+        result.extend(
+            line if len(line) <= 350 else line[:349] + "…" for _, line, _ in chosen
+        )
+    return {"summary": "\n".join(result)[:3900], "turns": [i for i, _, _ in chosen]}
+
+
+def prepare_note(intake, transcript):
+    return draft_evidence(intake, transcript)["summary"]

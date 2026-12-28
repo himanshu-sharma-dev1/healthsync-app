@@ -659,3 +659,85 @@
     padding-inline: 6px;
   }
 }
+
+.record-tools,
+.dated-record {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, auto) minmax(170px, auto);
+  margin-bottom: 20px;
+}
+.record-tools select {
+  max-width: 260px;
+}
+@media (min-width: 801px) {
+  .patient .record-tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+.history-drafts {
+  margin-bottom: 20px;
+}
+.dated-record {
+  grid-template-columns: minmax(190px, 1fr) minmax(0, 2.8fr);
+  gap: 28px;
+  align-items: start;
+}
+.dated-record > .record {
+  border-left: var(--border);
+  padding-left: 26px;
+}
+.visit-stamp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 9px;
+}
+.visit-stamp svg {
+  width: 16px;
+}
+.dated-record .record > button {
+  justify-self: start;
+}
+.history-search {
+  border-top: var(--border);
+  padding-top: 16px;
+}
+.source-answer {
+  border-left: 3px solid var(--brand);
+  padding: 12px;
+  background: var(--wash);
+  border-radius: 4px 10px 10px 4px;
+}
+.source-answer .prose,
+.brief-details .prose {
+  margin: 8px 0;
+}
+.brief-details {
+  margin-top: 12px;
+}
+.brief-details summary {
+  color: var(--brand);
+  font-size: 13px;
+}
+.history-brief .panel-head {
+  flex-wrap: wrap;
+}
+@media (max-width: 800px) {
+  .dated-record,
+  .record-tools {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .record-tools select {
+    max-width: 100%;
+  }
+  .dated-record > .record {
+    border: 0;
+    border-top: var(--border);
+    padding: 16px 0 0;
+  }
+}

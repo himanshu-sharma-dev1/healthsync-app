@@ -7,6 +7,7 @@ import type { Visit } from '../types';
 import { Avatar, Panel, Problem, Status } from '../ui';
 import { Thread } from './Lists';
 import { Editor } from './Visit';
+import { VisitHistory } from './History';
 
 function Duration() {
   const [elapsed, setElapsed] = useState(0);
@@ -224,6 +225,7 @@ export function Call({ v }: { v: Visit }) {
         </div>
         <div className="stack">
           <Thread v={v} />
+          {doctor && <VisitHistory v={v} inRoom />}
           {doctor ? (
             v.status === 'confirmed' ? (
               <Panel title="Clinical workspace">

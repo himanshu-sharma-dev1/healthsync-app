@@ -1,7 +1,7 @@
 import json
 from typing import Literal
 
-from assistant import choose, prepare_note
+from assistant import choose, draft_evidence, rank_sources
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from model import MODEL
@@ -23,6 +23,11 @@ class Notes(BaseModel):
     transcript: list[str] = Field(max_length=300)
 
 
+class History(BaseModel):
+    question: str = Field(min_length=1, max_length=300)
+    excerpts: list[str] = Field(max_length=40)
+
+
 @api.get("/health")
 def health():
     return {"status": "ok", "speech": MODEL, "retrieval": "local"}
@@ -35,7 +40,12 @@ def intent(req: Question):
 
 @api.post("/draft")
 def draft(req: Notes):
-    return {"summary": prepare_note(req.intake, req.transcript)}
+    return draft_evidence(req.intake, req.transcript)
+
+
+@api.post("/history")
+def history(req: History):
+    return {"positions": rank_sources(req.question, req.excerpts)}
 
 
 def decode(samples):

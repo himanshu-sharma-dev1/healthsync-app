@@ -5,7 +5,8 @@ import type { Visit, Background, Medicine, Draft } from '../types';
 import { Dialog, Panel, Problem, Timeline, VisitStatus } from '../ui';
 import { FollowUpCard } from './FollowUps';
 import { VisitHeader } from '../portals/Home';
-import { Record, Thread } from './Lists';
+import { Thread } from './Lists';
+import { Record, VisitHistory } from './History';
 import { Checkout } from './Checkout';
 import { VisitPreparation } from './VisitPreparation';
 
@@ -126,7 +127,9 @@ export function Editor({ v, done, inRoom = false }: { v: Visit; done: () => void
     setForm(next);
     setSaved(false);
   }
-  const [suggestion, setSuggestion] = useState('');
+  type Suggestion = { summary: string; references: string[] };
+  const [suggestion, setSuggestion] = useState<Suggestion>();
+  const combined = [form.summary, suggestion?.summary].filter(Boolean).join('\n');
   return (
     <Panel title={v.records?.length ? 'Amend signed visit' : 'Consultation note'}>
       <form
@@ -156,8 +159,12 @@ export function Editor({ v, done, inRoom = false }: { v: Visit; done: () => void
               disabled={busy}
               onClick={() =>
                 run(async () => {
-                  const result = await api<{ summary: string }>(appointment(v.id, 'prepare'), {});
-                  setSuggestion(result.summary);
+                  const result = await api<Suggestion>(appointment(v.id, 'prepare'), {});
+                  if (!result.summary)
+                    throw new Error(
+                      'No intake or transcript to quote yet. Write the note manually or try again after intake.',
+                    );
+                  setSuggestion(result);
                 })
               }
             >
@@ -189,26 +196,44 @@ export function Editor({ v, done, inRoom = false }: { v: Visit; done: () => void
         {suggestion && (
           <div className="hint stack">
             <b>From intake and available transcript excerpts</b>
-            <p className="prose">{suggestion}</p>
+            <p className="prose">{suggestion.summary}</p>
+            <small>
+              Review excerpts before adding them. The signed summary is shared with the patient.
+            </small>
+            {combined.length > 4000 && (
+              <Problem error="The combined summary exceeds 4,000 characters. Shorten your note before adding these excerpts." />
+            )}
             <div className="wrap">
               <button
                 type="button"
                 className="secondary"
+                disabled={combined.length > 4000}
                 onClick={() => {
                   patch({
-                    summary: [form.summary, suggestion].filter(Boolean).join('\n'),
+                    summary: combined,
                     source: 'assisted',
+                    references: [...new Set([...(form.references || []), ...suggestion.references])],
                   });
-                  setSuggestion('');
+                  setSuggestion(undefined);
                 }}
               >
                 Add to summary
               </button>
-              <button type="button" className="link" onClick={() => setSuggestion('')}>
+              <button type="button" className="link" onClick={() => setSuggestion(undefined)}>
                 Dismiss
               </button>
             </div>
           </div>
+        )}
+        {!!form.references?.length && (
+          <small>
+            Assisted draft sources ·{' '}
+            {form.references
+              .map((ref) =>
+                ref === 'intake' ? 'Patient intake' : 'Transcript ' + (Number(ref.slice(5)) + 1),
+              )
+              .join(', ')}
+          </small>
         )}
         <label>
           Visit summary
@@ -462,7 +487,7 @@ export function VisitPage({ v }: { v: Visit }) {
               {v.transcript.map((t, i) => (
                 <p key={i}>
                   <b>
-                    {t.speaker} · {stamp(t.at)}
+                    Transcript {i + 1} · {t.speaker} · {stamp(t.at)}
                   </b>{' '}
                   {t.text}
                 </p>
@@ -495,6 +520,7 @@ export function VisitPage({ v }: { v: Visit }) {
         </div>
         <div className="stack">
           <Checkout v={v} />
+          {me.role === 'doctor' && (canJoin || signed) && <VisitHistory v={v} />}
           {me.role === 'doctor' && (canJoin || signed) && <BackgroundPanel v={v} />}
           <Panel title="Activity">
             <Timeline v={v} />

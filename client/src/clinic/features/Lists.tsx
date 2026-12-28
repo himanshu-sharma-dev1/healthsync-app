@@ -4,16 +4,13 @@ import {
   Bell,
   Check,
   ChevronRight,
-  Download,
   MessagesSquare,
-  Pill,
   SendHorizontal,
   Sparkles,
 } from 'lucide-react';
 import { api, appointment, stamp, title, upcoming, useAction, useClinic, when } from '../api';
 import { Empty, Heading, Panel, Problem, VisitList } from '../ui';
-import type { Visit, Signed } from '../types';
-import { download } from './Documents';
+import type { Visit } from '../types';
 
 export function Appointments() {
   const { me, visits, go } = useClinic();
@@ -60,81 +57,6 @@ export function Appointments() {
           )}
         />
       </Panel>
-    </>
-  );
-}
-export function Record({ v, record: r }: { v: Visit; record: Signed }) {
-  const { run, error, busy } = useAction();
-  return (
-    <div className="stack record">
-      <small>
-        Signed by Dr. {r.signedBy} · {stamp(r.signedAt)} · Revision {r.revision}
-      </small>
-      <p className="prose">{r.summary}</p>
-      <div>
-        <h3>Instructions</h3>
-        <p className="prose">{r.instructions}</p>
-      </div>
-      {r.medicines.length > 0 && (
-        <div>
-          <h3>Prescription</h3>
-          {r.medicines.map((m, i) => (
-            <div className="item" key={i}>
-              <Pill />
-              <div className="grow">
-                <b>{m.name}</b>
-                <p>{m.instructions}</p>
-                <small>
-                  {m.times.join(' · ')} IST · {m.days} days from {when(m.start)}
-                </small>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-      {r.followUp && <p>Follow-up requested for {when(r.followUp)}</p>}
-      <button className="secondary" disabled={busy} onClick={() => run(() => download(v, r))}>
-        <Download />
-        Download PDF
-      </button>
-      <Problem error={error} />
-    </div>
-  );
-}
-export function Records() {
-  const { visits, me, open } = useClinic();
-  const signed = visits.filter((v) => v.records?.length);
-  return (
-    <>
-      <Heading
-        title={me.role === 'patient' ? 'My records' : 'Clinical records'}
-        sub="Consultation summaries and prescriptions"
-      />
-      {me.role === 'doctor' && (
-        <Panel title="Drafts">
-          <VisitList rows={visits.filter((v) => v.draft)} empty="No unsigned drafts" />
-        </Panel>
-      )}
-      <div className="cards">
-        {signed.map((v) => (
-          <Panel
-            key={v.id}
-            title={me.role === 'doctor' ? v.patient.name : 'Dr. ' + v.doctor.name}
-            action={
-              <button className="link" onClick={() => open(v)}>
-                Visit <ArrowUpRight />
-              </button>
-            }
-          >
-            <Record v={v} record={v.records!.at(-1)!} />
-          </Panel>
-        ))}
-      </div>
-      {!signed.length && (
-        <Panel>
-          <Empty title="No signed records yet" />
-        </Panel>
-      )}
     </>
   );
 }
@@ -248,7 +170,17 @@ export function Messages() {
     </>
   );
 }
-type Reply = { text: string; sources: { id: string; label: string }[] };
+const guides = {
+  book: 'Find a doctor',
+  profile: 'Reminder preferences',
+  appointments: 'Open appointments',
+};
+type Reply = {
+  text: string;
+  quote?: string;
+  destination?: keyof typeof guides;
+  sources: { id: string; label: string }[];
+};
 export function Assistant() {
   const { me, go } = useClinic();
   const [question, setQuestion] = useState('');
@@ -259,6 +191,9 @@ export function Assistant() {
       'My next appointment',
       'Medication reminders',
       'Last prescription',
+      'My latest instructions',
+      'How do I book an appointment?',
+      'How do I join a video call?',
       'My receipts',
       'How much did I pay?',
     ],
@@ -325,6 +260,13 @@ export function Assistant() {
       {replies.map(({ question: q, answer }, i) => (
         <Panel key={i} title={q}>
           <p role="status">{answer.text}</p>
+          {answer.quote && <blockquote className="follow-info prose">{answer.quote}</blockquote>}
+          {answer.destination && (
+            <button className="secondary spaced" onClick={() => go(answer.destination!)}>
+              {guides[answer.destination]}
+              <ArrowUpRight />
+            </button>
+          )}
           {answer.sources.map((s) => (
             <button className="item" key={s.id} onClick={() => go('visit/' + s.id)}>
               {s.label}

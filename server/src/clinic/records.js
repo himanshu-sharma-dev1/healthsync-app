@@ -33,6 +33,10 @@ const draft = revision.extend({
   medicines: z.array(med).max(10),
   followUp: z.union([dateOnly, z.literal('')]),
   source: z.enum(['manual', 'assisted']).default('manual'),
+  references: z
+    .array(z.string().regex(/^(intake|turn:\d{1,3})$/))
+    .max(301)
+    .default([]),
 });
 
 function checkRevision(v, body) {
@@ -147,6 +151,14 @@ export function careRoutes(api, { sandbox }) {
       check(['in-progress', 'completed'].includes(v.status), 409, 'Start the consultation before drafting');
       const fields = draft.parse(req.body);
       checkRevision(v, fields);
+      if (fields.source === 'manual') fields.references = [];
+      check(
+        fields.references.every((ref) =>
+          ref === 'intake' ? !!v.symptoms : !!v.transcript[Number(ref.slice(5))],
+        ),
+        400,
+        'A draft source does not belong to this visit.',
+      );
       v.revision++;
       v.draft = { ...fields, revision: v.revision };
       audit(v, req.user, 'Draft saved');

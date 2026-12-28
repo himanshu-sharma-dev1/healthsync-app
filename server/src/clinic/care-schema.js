@@ -14,6 +14,7 @@ const note = new Schema(
     signedAt: Date,
     signedBy: String,
     source: String,
+    references: [String],
   },
   { _id: false },
 );

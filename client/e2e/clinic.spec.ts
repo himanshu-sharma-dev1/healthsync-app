@@ -148,6 +148,8 @@ test('patient and doctor share an appointment with an independently scoped admin
   await expect(doctor.getByLabel('Visit summary')).toHaveValue('Doctor-only working text');
   await doctor.getByText('Prepare draft').click();
   await doctor.getByText('Add to summary').click();
+  await expect(doctor.getByText(/Assisted draft sources/)).toContainText('Patient intake');
+  await expect(doctor.getByText(/Assisted draft sources/)).toContainText('Transcript');
   await expect(doctor.getByLabel('Visit summary')).toHaveValue(/Synthetic outpatient review/);
   await expect(doctor.getByLabel('Visit summary')).toHaveValue(/patient:.*appointment.*tomorrow/i);
   await doctor.getByLabel('Patient instructions').fill('Review the sample instructions.');
@@ -169,6 +171,7 @@ test('patient and doctor share an appointment with an independently scoped admin
   await doctor.getByText('Review and sign').click();
   await doctor.getByText('Sign and release').click();
   await expect(doctor.getByText('Signed record')).toBeVisible();
+  await expect(doctor.getByText(/Reviewed assisted draft/)).toBeVisible();
   await patient.reload();
   await expect(patient.getByText('Review the sample instructions.')).toBeVisible();
   await expect(patient.getByText('Sample A')).toBeVisible();
