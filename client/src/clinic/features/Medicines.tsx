@@ -4,6 +4,7 @@ import { AlarmClock, Check, ChevronLeft, ChevronRight, Pill } from 'lucide-react
 import {
   api,
   appointment,
+  dateInClinic,
   notificationTarget,
   stamp,
   time,
@@ -16,7 +17,6 @@ import {
 import { Dialog, Empty, Heading, Panel, Problem, Status } from '../ui';
 import type { Dose } from '../types';
 
-const dateInClinic = (at: string) => new Date(Date.parse(at) + 19800000).toISOString().slice(0, 10);
 const offset = (day: string, delta: number) =>
   new Date(Date.parse(day) + delta * 86400000).toISOString().slice(0, 10);
 

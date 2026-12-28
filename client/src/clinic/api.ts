@@ -72,8 +72,9 @@ export const Clinic = createContext<{
   open: (v: Visit) => void;
 } | null>(null);
 export const useClinic = () => useContext(Clinic)!;
-export const today = (plus = 0) =>
-  new Date(Date.now() + 19800000 + plus * 86400000).toISOString().slice(0, 10);
+export const dateInClinic = (at: string | number) =>
+  new Date((typeof at === 'string' ? Date.parse(at) : at) + 19800000).toISOString().slice(0, 10);
+export const today = (plus = 0) => dateInClinic(Date.now() + plus * 86400000);
 export const when = (
   iso: string,
   opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' },

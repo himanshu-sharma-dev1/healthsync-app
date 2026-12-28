@@ -172,19 +172,19 @@ export function Dialog({
     </dialog>
   );
 }
-export function VisitLine({ v, detail, click }: { v: Visit; detail?: string; click?: () => void }) {
+function VisitLine({ v }: { v: Visit }) {
   const { me, open } = useClinic();
   const patient = me.role === 'patient';
   const who = patient ? v.doctor : v.patient;
   return (
-    <button className="item visit-line" onClick={click || (() => open(v))}>
+    <button className="item visit-line" onClick={() => open(v)}>
       <Avatar name={who.name} />
       <div className="grow">
         <b>
           {patient ? 'Dr. ' : ''}
           {who.name}
         </b>
-        <small>{detail || (me.role === 'admin' ? 'Dr. ' + v.doctor.name : v.specialty)}</small>
+        <small>{me.role === 'admin' ? 'Dr. ' + v.doctor.name : v.specialty}</small>
       </div>
       <div className="date-cell">
         <b>{when(v.date, { day: 'numeric', month: 'short' })}</b>

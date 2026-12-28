@@ -28,19 +28,8 @@ import {
   Video,
   type LucideIcon,
 } from 'lucide-react';
-import { useClinic, money, today, upcoming, when, time, useData, stamp } from '../api';
-import {
-  Avatar,
-  Empty,
-  Heading,
-  More,
-  Panel,
-  Shortcut,
-  Status,
-  VisitStatus,
-  VisitList,
-  VisitLine,
-} from '../ui';
+import { dateInClinic, useClinic, money, today, upcoming, when, time, useData, stamp } from '../api';
+import { Avatar, Empty, Heading, More, Panel, Shortcut, Status, VisitStatus, VisitList } from '../ui';
 import type { Visit, AdminData, Doctor } from '../types';
 import { useLanguage } from '../Preferences';
 import { Schedule } from './Management';
@@ -219,27 +208,42 @@ function Queue({ rows }: { rows: Visit[] }) {
 function PatientSide() {
   const { visits, go } = useClinic();
   const { data } = useData<Doctor[]>('/doctors', 30000);
+  const day = today();
   const doses = visits
     .flatMap((v) => v.doses || [])
-    .filter((d) => when(d.at) === when(today()))
+    .filter((d) => dateInClinic(d.at) === day)
     .sort((a, b) => a.at.localeCompare(b.at));
-  const pending = visits.filter((v) => v.followUp?.status === 'due');
+  const pending = visits
+    .filter((v) => v.followUp?.status === 'due')
+    .sort((a, b) => a.followUp!.date.localeCompare(b.followUp!.date));
   const t = useLanguage();
   return (
     <div className="stack">
       {pending.length > 0 && (
         <Panel title={t('Follow-ups', 'फ़ॉलो-अप')} action={<More to="follow-ups" />}>
           <div className="list">
-            {pending.slice(0, 3).map((v) => (
-              <VisitLine
-                key={v.id}
-                v={v}
-                detail={
-                  (v.status === 'missed' ? 'Rebook missed visit · ' : 'Recheck due ') +
-                  when(v.followUp!.date)
-                }
-              />
-            ))}
+            {pending.slice(0, 3).map((v) => {
+              const task = v.followUp!;
+              const missed = task.kind === 'missed';
+              return (
+                <button className="item" key={v.id} onClick={() => go('follow/' + v.id)}>
+                  <Avatar name={v.doctor.name} />
+                  <span className="grow">
+                    <b>Dr. {v.doctor.name}</b>
+                    <small>
+                      {missed ? t('Missed visit', 'छूटी मुलाकात') : t('Recheck due', 'फ़ॉलो-अप की तारीख')} ·{' '}
+                      {when(task.date)}
+                    </small>
+                    <small className="recheck-action">
+                      {missed
+                        ? t('Rebook visit', 'फिर से बुक करें')
+                        : t('Schedule recheck', 'फ़ॉलो-अप बुक करें')}
+                    </small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              );
+            })}
           </div>
         </Panel>
       )}
@@ -251,14 +255,15 @@ function PatientSide() {
             max={doses.length}
           />
           {doses.slice(0, 4).map((d) => (
-            <div className="item" key={d.id}>
+            <button className="item" key={d.id} onClick={() => go('medicines?entry=' + d.id)}>
               <Pill />
-              <div className="grow">
+              <span className="grow">
                 <b>{d.name}</b>
                 <small>{time(d.at)} IST</small>
-              </div>
+              </span>
               <Status value={d.status} />
-            </div>
+              <ChevronRight />
+            </button>
           ))}
         </Panel>
       )}
@@ -288,6 +293,7 @@ export function PatientHome() {
   const completed = visits.filter((v) => v.status === 'completed');
   const prescriptions = completed.filter((v) => v.records?.at(-1)?.medicines.length);
   const doses = prescriptions.flatMap((v) => v.doses || []).filter((d) => d.status === 'scheduled');
+  const day = today();
   const hour = Number(time(new Date().toISOString()).slice(0, 2));
   const t = useLanguage();
   const greeting =
@@ -326,13 +332,15 @@ export function PatientHome() {
           [t('Completed visits', 'पूरी हुई मुलाकातें'), completed.length, CheckCircle2, () => setTab(1)],
           [
             t('Active prescriptions', 'सक्रिय नुस्खे'),
-            prescriptions.filter((v) => v.doses?.some((d) => d.status === 'scheduled')).length,
+            prescriptions.filter((v) =>
+              v.doses?.some((d) => d.status === 'scheduled' && dateInClinic(d.at) >= day),
+            ).length,
             Pill,
             () => setTab(2),
           ],
           [
             t('Doses left today', 'आज शेष खुराक'),
-            doses.filter((d) => when(d.at) === when(today())).length,
+            doses.filter((d) => dateInClinic(d.at) === day).length,
             AlarmClock,
             () => setTab(3),
           ],

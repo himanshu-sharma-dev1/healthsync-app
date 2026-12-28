@@ -11,6 +11,24 @@ test('patient, reception and doctor coordinate a recheck without sharing private
   const staff = await browser.newPage();
   const doctor = await browser.newPage();
   await login(patient);
+  const quickRecheck = patient.getByRole('button', { name: /Dr. Aditi Rao.*Schedule recheck/i });
+  for (const width of [1440, 1040, 375]) {
+    await patient.setViewportSize({ width, height: 812 });
+    await expect(quickRecheck).toBeVisible();
+    await expect(quickRecheck).not.toContainText('Completed');
+    expect(
+      await quickRecheck.locator('b').evaluate((name) => {
+        const text = document.createRange();
+        text.selectNodeContents(name);
+        // The title and the name are separate text nodes. They should share one baseline.
+        return new Set(Array.from(text.getClientRects(), (rect) => rect.top)).size;
+      }),
+    ).toBe(1);
+  }
+  await quickRecheck.click();
+  await expect(patient).toHaveURL('/patient/follow/' + visit.id);
+  await expect(patient.getByRole('heading', { name: 'Book a follow-up' })).toBeVisible();
+  await patient.goto('/patient/home');
   await patient.getByRole('button', { name: 'Open menu' }).click();
   await patient.getByRole('link', { name: 'Follow-ups' }).click();
   await patient.getByRole('button', { name: 'Request booking help' }).click();

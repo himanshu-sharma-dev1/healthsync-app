@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Activity, AlarmClock, Plus, UserRound, Stethoscope } from 'lucide-react';
-import { api, stamp, title, today, useAction, useClinic, useData } from '../api';
+import { api, dateInClinic, stamp, title, today, useAction, useClinic, useData } from '../api';
 import type { Account, AdminData, AIStatus, User } from '../types';
 import { Avatar, Dialog, Empty, Heading, Panel, Problem, Status } from '../ui';
 
@@ -559,7 +559,7 @@ export function Audit() {
   const visible = changes.filter(
     (c) =>
       (where === 'All' || (where === 'Visits' ? !!c.visit : !c.visit)) &&
-      (!date || new Date(Date.parse(c.at) + 19800000).toISOString().slice(0, 10) === date) &&
+      (!date || dateInClinic(c.at) === date) &&
       [c.action, c.actor, c.subject, c.visit?.doctor.name, c.visit?.id]
         .join(' ')
         .toLowerCase()

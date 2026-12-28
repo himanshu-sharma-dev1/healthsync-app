@@ -10,6 +10,10 @@
   height: 1.08em;
   stroke-width: 2.2;
 }
+.item .recheck-action {
+  color: var(--brand);
+  font-weight: 650;
+}
 .patient .greeting svg {
   fill: color-mix(in srgb, var(--amber) 30%, transparent);
 }

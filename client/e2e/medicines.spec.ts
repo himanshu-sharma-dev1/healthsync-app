@@ -9,7 +9,7 @@ test('patient controls alert preferences and can correct a self-report without c
   const { login, sign, visit } = await sampleVisit(request, 'Devika', 45);
   const doseAt = Math.floor((Date.now() + 4000) / 60000) * 60000;
   const clinicTime = new Date(doseAt + 19800000).toISOString();
-  await sign({
+  const signed = await sign({
     medicines: [
       {
         name: 'Example M',
@@ -32,8 +32,12 @@ test('patient controls alert preferences and can correct a self-report without c
   await page.reload();
   await expect(page.getByLabel('Reminder channel')).toHaveValue('in-app');
   await expect(page.getByLabel('Quiet hours end')).toHaveValue('06:00');
-  await page.goto('/patient/medicines');
   await expect.poll(() => Date.now(), { timeout: 6000 }).toBeGreaterThanOrEqual(doseAt);
+  await page.goto('/patient/home');
+  await page.getByRole('button', { name: /Example M.*IST.*Scheduled/ }).click();
+  await expect(page).toHaveURL('/patient/medicines?entry=' + signed.doses![0].id);
+  await page.getByRole('button', { name: 'Show full schedule' }).click();
+  await expect(page).toHaveURL('/patient/medicines');
   await expect(page.getByText('Example M', { exact: true })).toHaveCount(1);
   await page.getByRole('button', { name: 'Taken', exact: true }).click();
   await expect(page.getByText('1 of 1 reported')).toBeVisible();
@@ -63,6 +67,13 @@ test('patient controls alert preferences and can correct a self-report without c
   await expect(doctor.getByText('0 taken · 1 skipped · 0 unreported past entries')).toBeVisible();
   await expect(doctor.getByText(/Taken → Skipped/)).toBeVisible();
   await doctor.close();
+
+  // An old, unreported entry remains in the tracker but cannot keep a course active forever.
+  await page.clock.setFixedTime(new Date(doseAt + 46 * 86400000));
+  await page.goto('/patient/home');
+  await expect(page.getByRole('button', { name: '0 Active prescriptions' })).toBeVisible();
+  await page.getByRole('button', { name: 'Prescriptions', exact: true }).click();
+  await expect(page.locator('.visit-line')).toContainText('Aditi Rao');
 });
 
 test('a reminder opens the exact dose, snoozing preserves its time, and a replaced reminder cannot be recorded', async ({
