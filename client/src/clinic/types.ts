@@ -73,6 +73,7 @@ export type Visit = {
   status: 'reserved' | 'confirmed' | 'in-progress' | 'completed' | 'cancelled' | 'missed' | 'expired';
   events: { action: string; by: Person; at: string; detail?: string }[];
   symptoms?: string;
+  preparation?: { title: string; reference: string; documentDate: string; body: string; filedAt: string };
   draft?: Draft;
   revision?: number;
   records?: Signed[];

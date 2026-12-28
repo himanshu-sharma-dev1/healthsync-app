@@ -923,3 +923,57 @@ test(
     await act(patient, id, 'messages', { body }).expect(409);
   },
 );
+
+test('the patient must review a private visit document before sharing it and only until consultation starts', async () => {
+  const { patient, doctor, id } = await confirm(50);
+  const [admin, other, outsider] = await Promise.all([signIn('admin'), signIn('doctor', 1), register()]);
+  const document = {
+    title: 'Prior referral',
+    reference: 'RF-DEMO-47',
+    documentDate: '2024-08-31',
+    body: 'A private note from a previous appointment.',
+    reviewed: true,
+  };
+  const send = (actor, data = document) => act(actor, id, 'preparation', data);
+  const remove = (actor, filedAt) =>
+    api
+      .delete('/api/appointments/' + id + '/preparation')
+      .set(actor)
+      .send({ filedAt });
+  await send(doctor).expect(403);
+  await send(admin).expect(403);
+  await send(outsider).expect(404);
+  for (const override of [
+    { reviewed: false },
+    { body: ' ' },
+    { documentDate: '2024-02-30' },
+    { body: 'Q'.repeat(8001) },
+  ])
+    await send(patient, { ...document, ...override }).expect(400);
+  const { body: shared } = await send(patient).expect(200);
+  const { filedAt } = shared.preparation;
+  assert.ok(filedAt);
+  assert.equal(shared.preparation.title, document.title);
+  assert.equal((await getVisit(doctor, id)).preparation.body, document.body);
+  assert.equal((await getVisit(doctor, id)).records.length, 0);
+  await api
+    .get('/api/appointments/' + id)
+    .set(other)
+    .expect(404);
+  const activity = (await api.get('/api/notifications').set(admin).expect(200)).body;
+  const adminView = await getVisit(admin, id);
+  assert.equal(adminView.preparation, undefined);
+  for (const text of [document.body, document.reference, document.title]) {
+    assert.ok(!JSON.stringify([activity, adminView]).includes(text));
+  }
+  await send(patient).expect(409);
+  await remove(doctor, filedAt).expect(403);
+  await remove(patient, '2022-07-01T00:00:00.000Z').expect(409);
+  await remove(patient, filedAt).expect(200);
+  assert.equal((await getVisit(doctor, id)).preparation, undefined);
+  const file = await send(patient, { ...document, reference: '', documentDate: '' }).expect(200);
+  await act(doctor, id, 'start').expect(200);
+  await remove(patient, file.body.preparation.filedAt).expect(409);
+  await send(patient).expect(409);
+  assert.equal((await getVisit(doctor, id)).preparation.body, document.body);
+});

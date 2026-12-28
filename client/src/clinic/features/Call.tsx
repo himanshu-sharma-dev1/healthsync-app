@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { MediaRoom, type MediaStatus } from './MediaRoom';
 import { Presence } from './VisitPreparation';
+import { VisitDocument } from './VisitDocument';
 import { Mic, MicOff, MonitorUp, PhoneOff, Video, VideoOff } from 'lucide-react';
 import { api, appointment, useAction, useClinic, when } from '../api';
 import type { Visit } from '../types';
@@ -320,6 +321,11 @@ export function Call({ v }: { v: Visit }) {
           </Panel>
         </div>
         <div className="stack">
+          {v.preparation && (
+            <Panel title="Patient document">
+              <VisitDocument v={v} viewOnly />
+            </Panel>
+          )}
           <Thread v={v} />
           {doctor && <VisitHistory v={v} inRoom />}
           {doctor ? (

@@ -34,6 +34,10 @@ const dose = new Schema(
   { _id: false },
 );
 export const careFields = {
+  preparation: new Schema(
+    { title: String, documentDate: String, reference: String, body: String, filedAt: Date },
+    { _id: false },
+  ),
   revision: { type: Number, default: 0 },
   draft: note,
   records: [note],

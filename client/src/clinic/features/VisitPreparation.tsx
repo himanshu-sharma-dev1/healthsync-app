@@ -3,6 +3,7 @@ import { CalendarPlus, ClipboardPenLine } from 'lucide-react';
 import type { Visit } from '../types';
 import { api, appointment, useAction, useClinic, useData } from '../api';
 import { Dialog, Problem } from '../ui';
+import { VisitDocument } from './VisitDocument';
 
 function calendar(v: Visit) {
   const utc = (date: number) =>
@@ -65,19 +66,22 @@ export function VisitPreparation({ v }: { v: Visit }) {
           <p>The patient hasn’t added visit details.</p>
         )}
       </div>
-      {canEdit && (
+      {(canEdit || v.preparation) && (
         <div className="wrap">
-          <button
-            className="link"
-            onClick={() => {
-              clear();
-              setEdit(true);
-            }}
-          >
-            <ClipboardPenLine />
-            {v.symptoms ? 'Edit visit details' : 'Add visit details'}
-          </button>
-          {v.status === 'confirmed' && (
+          {canEdit && (
+            <button
+              className="link"
+              onClick={() => {
+                clear();
+                setEdit(true);
+              }}
+            >
+              <ClipboardPenLine />
+              {v.symptoms ? 'Edit visit details' : 'Add visit details'}
+            </button>
+          )}
+          <VisitDocument v={v} />
+          {canEdit && v.status === 'confirmed' && (
             <button className="link" onClick={() => calendar(v)}>
               <CalendarPlus />
               Add to calendar

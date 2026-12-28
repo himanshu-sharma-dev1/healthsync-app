@@ -171,6 +171,7 @@ export function view(visit, user) {
   const care = {
     ...row,
     symptoms: visit.symptoms,
+    preparation: visit.preparation,
     records: visit.records,
     doses: visit.doses,
     messages: visit.messages,

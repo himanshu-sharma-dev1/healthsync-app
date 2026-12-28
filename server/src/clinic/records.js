@@ -27,6 +27,23 @@ const med = z.object({
   days: z.number().int().min(1).max(90),
 });
 const revision = z.object({ revision: z.number().int().nonnegative() });
+const preparation = z.strictObject({
+  title: short,
+  reference: z.string().trim().max(120),
+  documentDate: z.union([dateOnly, z.literal('')]),
+  body: z.string().trim().min(1).max(8000),
+  reviewed: z.literal(true),
+});
+
+async function openIntake(req) {
+  const v = await loadVisit(req.user, req.params.id);
+  check(
+    ['reserved', 'confirmed'].includes(v.status),
+    409,
+    'The intake has closed. Use a visit message for further updates.',
+  );
+  return v;
+}
 const draft = revision.extend({
   summary: text,
   instructions: text,
@@ -95,16 +112,43 @@ export function scheduleNext(v) {
 }
 
 export function careRoutes(api, { sandbox }) {
+  // Only explicitly reviewed text reaches the clinic. A patient attachment is
+  // separate from the doctor's note, record history and assistant context.
+  api.post(
+    '/appointments/:id/preparation',
+    allow('patient'),
+    route(async (req, res) => {
+      const v = await openIntake(req);
+      check(!v.preparation, 409, 'Remove the current document before sharing a different one.');
+      const { title, documentDate, reference, body } = preparation.parse(req.body);
+      v.preparation = { title, documentDate, reference, body, filedAt: new Date() };
+      audit(v, req.user, 'Patient shared a document');
+      await v.save();
+      res.json(view(v, req.user));
+    }),
+  );
+  api.delete(
+    '/appointments/:id/preparation',
+    allow('patient'),
+    route(async (req, res) => {
+      const v = await openIntake(req);
+      const { filedAt } = z.object({ filedAt: z.iso.datetime() }).parse(req.body);
+      check(
+        v.preparation?.filedAt.toISOString() === filedAt,
+        409,
+        'The document changed. Reopen it before removing it.',
+      );
+      v.preparation = undefined;
+      audit(v, req.user, 'Patient removed a document');
+      await v.save();
+      res.json(view(v, req.user));
+    }),
+  );
   api.patch(
     '/appointments/:id/intake',
     allow('patient'),
     route(async (req, res) => {
-      const v = await loadVisit(req.user, req.params.id);
-      check(
-        ['reserved', 'confirmed'].includes(v.status),
-        409,
-        'The intake has closed. Use a visit message for further updates.',
-      );
+      const v = await openIntake(req);
       const { symptoms } = z.object({ symptoms: z.string().trim().min(1).max(1200) }).parse(req.body);
       if (v.symptoms !== symptoms) {
         v.symptoms = symptoms;
