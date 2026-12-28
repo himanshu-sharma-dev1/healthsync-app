@@ -483,10 +483,16 @@ export function AdminHome() {
         }
         sub="Scheduling, payment exceptions and practice activity."
       >
-        <button className="primary" onClick={() => go('users')}>
-          <Users />
-          Manage people
-        </button>
+        <div className="wrap">
+          <button className="secondary" onClick={() => go('users')}>
+            <Users />
+            Manage people
+          </button>
+          <button className="primary" onClick={() => go('reception')}>
+            <CalendarPlus />
+            Reception
+          </button>
+        </div>
       </Heading>
       <Stats
         items={[

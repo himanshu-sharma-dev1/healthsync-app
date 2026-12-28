@@ -1,0 +1,101 @@
+import { useState } from 'react';
+import { CalendarPlus, ClipboardPenLine } from 'lucide-react';
+import type { Visit } from '../types';
+import { api, appointment, useAction, useClinic } from '../api';
+import { Dialog, Problem } from '../ui';
+
+function calendar(v: Visit) {
+  const utc = (date: number) =>
+    new Date(date)
+      .toISOString()
+      .replace(/[-:]/g, '')
+      .replace(/\.\d{3}/, '');
+  const start = Date.parse(v.start);
+  const body = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//HealthSync//Clinic//EN',
+    'BEGIN:VEVENT',
+    'UID:' + v.id + '@healthsync.example.test',
+    'DTSTAMP:' + utc(Date.now()),
+    'SEQUENCE:' + v.version,
+    'DTSTART:' + utc(start),
+    'DTEND:' + utc(start + 30 * 60000),
+    'CLASS:PRIVATE',
+    'SUMMARY:HealthSync video visit',
+    'DESCRIPTION:Open the HealthSync portal to join. This is a sandbox appointment.',
+    'URL:' + location.origin + '/patient/visit/' + v.id,
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([body], { type: 'text/calendar;charset=utf-8' }));
+  link.download = 'HealthSync-' + v.date + '.ics';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+export function VisitPreparation({ v }: { v: Visit }) {
+  const { me } = useClinic();
+  const [edit, setEdit] = useState(false);
+  const { busy, error, run, clear } = useAction();
+  if (me.role === 'admin') return null;
+  const canEdit = me.role === 'patient' && ['confirmed', 'reserved'].includes(v.status);
+  return (
+    <div className="stack">
+      <div>
+        <h3>Reason for visit</h3>
+        {v.symptoms ? (
+          <p className="prose">{v.symptoms}</p>
+        ) : (
+          <p>The patient hasn’t added visit details.</p>
+        )}
+      </div>
+      {canEdit && (
+        <div className="wrap">
+          <button
+            className="link"
+            onClick={() => {
+              clear();
+              setEdit(true);
+            }}
+          >
+            <ClipboardPenLine />
+            {v.symptoms ? 'Edit visit details' : 'Add visit details'}
+          </button>
+          {v.status === 'confirmed' && (
+            <button className="link" onClick={() => calendar(v)}>
+              <CalendarPlus />
+              Add to calendar
+            </button>
+          )}
+        </div>
+      )}
+      {edit && (
+        <Dialog title="Prepare for your visit" close={() => setEdit(false)}>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const symptoms = new FormData(e.currentTarget).get('symptoms');
+              run(async () => {
+                await api(appointment(v.id, 'intake'), { symptoms }, 'PATCH');
+                setEdit(false);
+              });
+            }}
+          >
+            <p>Only you and Dr. {v.doctor.name} can see these details. Use fictional information.</p>
+            <label>
+              Reason for visit
+              <textarea rows={5} name="symptoms" defaultValue={v.symptoms} required maxLength={1200} />
+            </label>
+            <Problem error={error} />
+            <button className="primary" disabled={busy}>
+              Save visit details
+            </button>
+          </form>
+        </Dialog>
+      )}
+    </div>
+  );
+}

@@ -577,3 +577,126 @@ test('room networking is optional and invalid configurations fail before a call'
     assert.throws(() => readIceServers(invalid), /Invalid CLINIC_ICE_SERVERS/);
   }
 });
+
+test('reception registers, reserves, checks out and checks in on behalf of one patient', async () => {
+  const admin = await signIn('admin'),
+    doctor = await signIn('doctor');
+  const person = {
+    firstName: 'Nia',
+    lastName: 'Jain',
+    email: randomUUID() + '@example.test',
+    password: 'ExampleForTest1',
+  };
+  const registerPatient = (user) => api.post('/api/admin/patients').set(user).send(person);
+  await registerPatient(doctor).expect(403);
+  const { body: profile } = await registerPatient(admin).expect(201);
+  assert.equal(profile.role, 'patient');
+  assert.equal(profile.password, undefined);
+  await registerPatient(admin).expect(409);
+  const patient = auth(
+    (await api.post('/api/auth/login').send({ email: person.email, password: person.password }).expect(200))
+      .body.token,
+  );
+  const slot = await selection(patient, 26);
+  const { symptoms, ...details } = slot;
+  await book(doctor, { ...details, patientId: profile.id }).expect(403);
+  await book(admin, details).expect(400);
+  await book(patient, { ...slot, patientId: profile.id }).expect(403);
+  await book(admin, { ...details, patientId: details.doctorId }).expect(404);
+  const payload = { ...details, patientId: profile.id };
+  const row = (await book(admin, payload).expect(201)).body.appointment;
+  assert.equal(row.patient.id, profile.id);
+  assert.equal(row.events[0].by.role, 'admin');
+  assert.equal(row.symptoms, undefined);
+  assert.equal((await book(admin, payload).expect(200)).body.appointment.id, row.id);
+  const otherId = (await api.get('/api/doctors').set(admin)).body[1].id;
+  const slotsFor = (who, id) =>
+    api
+      .get('/api/doctors/' + otherId + '/availability')
+      .query({ date: slot.date, patientId: id })
+      .set(who);
+  assert.ok(!(await slotsFor(admin, profile.id).expect(200)).body.slots.includes(slot.time));
+  await slotsFor(doctor, profile.id).expect(403);
+  await book(admin, { ...payload, doctorId: otherId, requestId: randomUUID() }).expect(409);
+  await act(admin, row.id, 'check-in').expect(409);
+  await pay(admin, row.id);
+  const arrived = await act(admin, row.id, 'check-in').expect(200);
+  assert.ok(arrived.body.checkedInAt);
+  assert.equal(arrived.body.events.at(-1).by.role, 'admin');
+  const shared = await getVisit(patient, row.id);
+  assert.equal(shared.receipt.amount, 65000);
+  assert.equal(shared.receipt.number, arrived.body.receipt.number);
+  const intake = (who) =>
+    api
+      .patch('/api/appointments/' + row.id + '/intake')
+      .set(who)
+      .send({ symptoms: 'Fictional visit question' });
+  await intake(admin).expect(403);
+  await intake(patient).expect(200);
+  assert.equal((await getVisit(doctor, row.id)).symptoms, 'Fictional visit question');
+  assert.ok(!JSON.stringify(await getVisit(admin, row.id)).includes('Fictional visit question'));
+  await act(doctor, row.id, 'start').expect(200);
+  await intake(patient).expect(409);
+});
+
+test('closed days offer the next free time for this patient, including leave and existing visits', async () => {
+  const patient = await register(),
+    doctor = await signIn('doctor', 2);
+  const me = (await api.get('/api/auth/me').set(doctor)).body;
+  const date = (days) => nextDate(clinicDate(), days);
+  const plan = { ...me.hours, leave: [date(28), date(29)] };
+  const set = (body) =>
+    api
+      .put('/api/doctors/' + me.id + '/hours')
+      .set(doctor)
+      .send(body)
+      .expect(200);
+  await set(plan);
+  try {
+    const slot = await selection(patient, 30);
+    await book(patient, slot).expect(201);
+    const list = async (d) =>
+      (
+        await api
+          .get('/api/doctors/' + me.id + '/availability')
+          .set(patient)
+          .query({ date: date(d) })
+          .expect(200)
+      ).body;
+    const closed = await list(28);
+    assert.deepEqual(closed.slots, []);
+    const next = await list(30);
+    assert.ok(!next.slots.includes(slot.time));
+    assert.deepEqual(closed.nextAvailable, { date: date(30), time: next.slots[0] });
+    assert.equal(next.nextAvailable, undefined);
+    await set({ ...plan, leave: [date(90)] });
+    assert.equal((await list(90)).nextAvailable, null);
+  } finally {
+    await set(me.hours);
+  }
+});
+
+test('patients and doctors can replace initial passwords and end other sessions without changing sandbox logins', async () => {
+  const email = randomUUID() + '@example.test',
+    password = 'SyntheticPassword31!',
+    newPassword = 'UpdatedPass74!';
+  const first = (
+    await api
+      .post('/api/auth/register')
+      .send({ firstName: 'Fictional', lastName: 'Patient', email, password })
+      .expect(201)
+  ).body;
+  const session = auth(first.token);
+  const login = (secret) => api.post('/api/auth/login').send({ email, password: secret });
+  const other = auth((await login(password).expect(200)).body.token);
+  const change = (who, currentPassword, next) =>
+    api.put('/api/auth/password').set(who).send({ currentPassword, newPassword: next });
+  await change(await signIn('doctor'), password, newPassword).expect(403);
+  await change(session, 'incorrect password', newPassword).expect(400);
+  await change(session, password, password).expect(400);
+  await change(session, password, newPassword).expect(200);
+  await api.get('/api/auth/me').set(session).expect(200);
+  await api.get('/api/auth/me').set(other).expect(401);
+  await login(password).expect(401);
+  await login(newPassword).expect(200);
+});

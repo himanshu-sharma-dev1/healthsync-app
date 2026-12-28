@@ -84,7 +84,7 @@ export function billingRoutes(api, { sandbox }) {
   const requireSandbox = () => check(sandbox, 503, 'No live payment provider is configured');
   api.post(
     '/appointments/:id/pay',
-    allow('patient'),
+    allow('patient', 'admin'),
     route(async (req, res) => {
       requireSandbox();
       const visit = await loadVisit(req.user, req.params.id);

@@ -21,6 +21,13 @@ const booking = slot.extend({
   symptoms: z.string().trim().min(1).max(1200),
   requestId: z.uuid(),
 });
+const receptionBooking = booking.omit({ symptoms: true }).extend({ patientId: z.string() }).strict();
+
+async function receptionPatient(id) {
+  const patient = await User.findOne({ _id: validId(id), role: 'patient', enabled: true });
+  check(patient, 404, 'This patient is unavailable. Choose an active patient.');
+  return patient;
+}
 
 export function publicDoctor(doctor) {
   return {
@@ -48,6 +55,20 @@ function schedule(doctor, date) {
     if (time >= opens && time < closes && atClinic(date, time) > new Date()) slots.push(time);
   }
   return slots;
+}
+
+async function nextOpening(doctor, date, overlap) {
+  const end = nextDate(clinicDate(), 90);
+  if (date >= end) return null;
+  const taken = await Visit.find({ ...overlap, date: { $gt: date, $lte: end } })
+    .select('date time')
+    .lean();
+  const busy = new Set(taken.map((v) => v.date + ' ' + v.time));
+  for (let day = nextDate(date, 1); day <= end; day = nextDate(day, 1)) {
+    const time = schedule(doctor, day).find((t) => !busy.has(day + ' ' + t));
+    if (time) return { date: day, time };
+  }
+  return null;
 }
 export async function expireReservations() {
   const now = new Date();
@@ -89,22 +110,39 @@ export function schedulingRoutes(api, { sandbox }) {
     route(async (req, res) => {
       const doctor = await getDoctor(req.params.id);
       const date = dateOnly.parse(req.query.date);
+      let patientId = req.user.id;
+      if (req.query.patientId !== undefined) {
+        check(req.user.role === 'admin', 403, 'Only reception may select another patient');
+        patientId = (await receptionPatient(req.query.patientId)).id;
+      } else if (req.query.visitId !== undefined) {
+        const current = await loadVisit(req.user, req.query.visitId);
+        check(current.doctor.id === doctor.id, 400, 'Select the original doctor');
+        patientId = current.patient.id;
+      }
       await expireReservations();
       const slots = schedule(doctor, date);
-      const busy = await Visit.distinct('time', {
+      const overlap = {
         activeSlot: true,
+        $or: [{ 'doctor.id': doctor.id }, { 'patient.id': patientId }],
+      };
+      const busy = await Visit.distinct('time', { ...overlap, date });
+      const available = slots.filter((time) => !busy.includes(time));
+      res.json({
         date,
-        $or: [{ 'doctor.id': doctor.id }, { 'patient.id': req.user.id }],
+        slots: available,
+        nextAvailable: available.length ? undefined : await nextOpening(doctor, date, overlap),
       });
-      res.json({ date, slots: slots.filter((time) => !busy.includes(time)) });
     }),
   );
   api.post(
     '/appointments',
-    allow('patient'),
+    allow('patient', 'admin'),
     route(async (req, res) => {
-      const data = booking.parse(req.body);
-      const key = { 'patient.id': req.user.id, requestId: data.requestId };
+      const reception = req.user.role === 'admin';
+      check(reception || req.body.patientId === undefined, 403, 'Patients can only book their own visits');
+      const data = (reception ? receptionBooking : booking).parse(req.body);
+      const patient = reception ? await receptionPatient(data.patientId) : req.user;
+      const key = { 'patient.id': patient.id, requestId: data.requestId };
       const signature = JSON.stringify(data);
       const previous = await Visit.findOne(key);
       if (previous) return replay(res, previous, signature, req.user);
@@ -118,14 +156,17 @@ export function schedulingRoutes(api, { sandbox }) {
       if (data.followUpOf) {
         const parent = await loadVisit(req.user, data.followUpOf);
         check(
-          parent.followUp && parent.doctor.id === doctor.id && !parent.$locals.recheck,
+          parent.followUp &&
+            parent.patient.id === patient.id &&
+            parent.doctor.id === doctor.id &&
+            !parent.$locals.recheck,
           409,
           'This follow-up is not available',
         );
       }
       const visit = new Visit({
         followUpOf: data.followUpOf,
-        patient: displayUser(req.user),
+        patient: displayUser(patient),
         doctor: displayUser(doctor),
         specialty: doctor.specialty,
         amount: doctor.consultationFee * 100,
@@ -138,7 +179,7 @@ export function schedulingRoutes(api, { sandbox }) {
         activeSlot: true,
         expiresAt: new Date(Date.now() + 15 * 60000),
       });
-      audit(visit, req.user, 'Slot reserved');
+      audit(visit, req.user, reception ? 'Slot reserved at reception' : 'Slot reserved');
       try {
         await visit.save();
       } catch (err) {
@@ -166,7 +207,7 @@ export function schedulingRoutes(api, { sandbox }) {
   );
   api.post(
     '/appointments/:id/check-in',
-    allow('patient'),
+    allow('patient', 'admin'),
     route(async (req, res) => {
       const visit = await loadVisit(req.user, req.params.id);
       check(visit.status === 'confirmed', 409, 'Check in to a confirmed visit');

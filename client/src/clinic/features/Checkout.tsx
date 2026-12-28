@@ -11,7 +11,7 @@ export function Checkout({ v }: { v: Visit }) {
   const [cancel, setCancel] = useState(false);
   const { run, busy, error, clear } = useAction();
   const review = v.paymentStatus === 'review';
-  const canPay = me.role === 'patient' && v.status === 'reserved' && !review;
+  const canPay = me.role !== 'doctor' && v.status === 'reserved' && !review;
   const canMove = ['reserved', 'confirmed'].includes(v.status) && !review;
   return (
     <Panel title={canPay ? 'Sandbox checkout' : 'Billing'} action={<Status value={v.paymentStatus} />}>
@@ -43,7 +43,7 @@ export function Checkout({ v }: { v: Visit }) {
               run(() => api(appointment(v.id, 'pay'), { scenario, requestId: crypto.randomUUID() }))
             }
           >
-            Pay {money(v.amount)}
+            {me.role === 'admin' ? 'Collect' : 'Pay'} {money(v.amount)}
           </button>
         </div>
       )}

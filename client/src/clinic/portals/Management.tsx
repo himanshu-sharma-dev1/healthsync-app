@@ -4,6 +4,85 @@ import { api, stamp, title, today, useAction, useClinic, useData } from '../api'
 import type { Account, AdminData, AIStatus, User } from '../types';
 import { Avatar, Dialog, Empty, Heading, Panel, Problem, Status } from '../ui';
 
+export function PasswordPanel() {
+  const { me } = useClinic();
+  const [message, setMessage] = useState('');
+  const { busy, error, run, clear } = useAction();
+  if (me.demo) return null;
+  return (
+    <Panel className="spaced" title="Account password">
+      <form
+        className="stack"
+        onChange={() => {
+          clear();
+          setMessage('');
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const form = e.currentTarget;
+          const values = new FormData(form);
+          run(async () => {
+            if (values.get('newPassword') !== values.get('confirm'))
+              throw new Error('New passwords don’t match.');
+            const response = await api<{ message: string }>(
+              '/auth/password',
+              { currentPassword: values.get('currentPassword'), newPassword: values.get('newPassword') },
+              'PUT',
+            );
+            form.reset();
+            setMessage(response.message);
+          });
+        }}
+      >
+        <p>Replace your initial password here. Other sessions will be signed out.</p>
+        <input type="hidden" name="username" autoComplete="username" value={me.email} />
+        <label>
+          Current password
+          <input
+            type="password"
+            name="currentPassword"
+            autoComplete="current-password"
+            maxLength={72}
+            required
+          />
+        </label>
+        <div className="form-row">
+          <label>
+            New password
+            <input
+              type="password"
+              name="newPassword"
+              autoComplete="new-password"
+              minLength={10}
+              maxLength={72}
+              placeholder="10 characters or more"
+              required
+            />
+          </label>
+          <label>
+            Confirm new password
+            <input
+              type="password"
+              name="confirm"
+              autoComplete="new-password"
+              minLength={10}
+              maxLength={72}
+              required
+            />
+          </label>
+        </div>
+        <Problem error={error} />
+        <div className="wrap">
+          <button type="submit" className="secondary" disabled={busy}>
+            Change password
+          </button>
+          {message && <b role="status">{message}</b>}
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
 export function Profile() {
   const { me } = useClinic();
   const { busy, run, error } = useAction();
@@ -76,6 +155,7 @@ export function Profile() {
           </div>
         </form>
       </Panel>
+      <PasswordPanel />
     </>
   );
 }
@@ -245,6 +325,7 @@ function DoctorForm({ doctor, close }: { doctor?: Account; close: () => void }) 
   );
 }
 export function People() {
+  const { go } = useClinic();
   const { data, error: failure } = useData<AdminData>('/admin');
   const [query, setQuery] = useState('');
   const [dialog, setDialog] = useState<{ mode: string; user?: Account }>();
@@ -286,6 +367,11 @@ export function People() {
                 }
               />
               <div className="wrap">
+                {u.role === 'patient' && u.enabled && (
+                  <button className="link" onClick={() => go('reception?patient=' + u.id)}>
+                    Book visit
+                  </button>
+                )}
                 {u.role === 'doctor' && (
                   <>
                     <button className="link" onClick={() => setDialog({ mode: 'Practice hours', user: u })}>

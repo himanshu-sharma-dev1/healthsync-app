@@ -12,15 +12,31 @@ import {
 import { api, appointment, money, today, useAction, useClinic, useData, when } from '../api';
 import { useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../Preferences';
-import type { Doctor, Visit, Listing } from '../types';
+import type { Doctor, Visit, Listing, Person } from '../types';
 import { Avatar, Empty, Heading, Panel, Problem } from '../ui';
 
-export function Booking({ reschedule, follow }: { reschedule?: Visit; follow?: Visit }) {
-  const { open, go } = useClinic();
+export function Booking({
+  reschedule,
+  follow,
+  forPatient,
+}: {
+  reschedule?: Visit;
+  follow?: Visit;
+  forPatient?: Person;
+}) {
+  const { open, go, me } = useClinic();
+  const reception = me.role === 'admin';
+  const patient = forPatient || follow?.patient || reschedule?.patient;
   const { data: doctors, error: loadError } = useData<Doctor[]>('/doctors');
   const [params, setParams] = useSearchParams();
   const id = reschedule?.doctor.id || follow?.doctor.id || params.get('doctor') || '';
-  const setId = (doctor: string) => setParams(doctor ? { doctor } : {});
+  const setId = (doctor: string) =>
+    setParams({ ...(forPatient ? { patient: forPatient.id } : {}), ...(doctor ? { doctor } : {}) });
+  const context = reschedule
+    ? '&visitId=' + reschedule.id
+    : reception && patient
+      ? '&patientId=' + patient.id
+      : '';
   const [date, setDate] = useState(
     follow?.followUp?.date && follow.followUp.date >= today() && follow.followUp.date <= today(90)
       ? follow.followUp.date
@@ -34,7 +50,11 @@ export function Booking({ reschedule, follow }: { reschedule?: Visit; follow?: V
     data: available,
     error: slotError,
     isLoading,
-  } = useData<{ slots: string[] }>('/doctors/' + id + '/availability?date=' + date, 12000, !!id && !!date);
+  } = useData<{ slots: string[]; nextAvailable?: { date: string; time: string } | null }>(
+    '/doctors/' + id + '/availability?date=' + date + context,
+    12000,
+    !!id && !!date,
+  );
   const { run, busy, error, clear } = useAction();
   useEffect(() => {
     setKey(crypto.randomUUID());
@@ -124,10 +144,35 @@ export function Booking({ reschedule, follow }: { reschedule?: Visit; follow?: V
                     </button>
                   ))}
                 </div>
+              ) : available?.nextAvailable ? (
+                <div className="stack">
+                  <p>No slots on this day.</p>
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      const next = available.nextAvailable!;
+                      clear();
+                      setDate(next.date);
+                      setTime(next.time);
+                    }}
+                  >
+                    <CalendarPlus />
+                    Next available · {when(available.nextAvailable.date)} at {available.nextAvailable.time}
+                  </button>
+                </div>
               ) : (
-                <p>No slots on this day. Choose another date.</p>
+                <p>
+                  {date
+                    ? 'No more times in this booking window. Try an earlier date or a different doctor.'
+                    : 'Choose a date to check availability.'}
+                </p>
               )}
-              {!reschedule && (
+              {time && available && !slots.includes(time) && (
+                <p role="status" className="spaced">
+                  That slot just became unavailable. Select a new time.
+                </p>
+              )}
+              {!reschedule && !reception && (
                 <label className="spaced">
                   Reason for visit
                   <textarea
@@ -141,6 +186,7 @@ export function Booking({ reschedule, follow }: { reschedule?: Visit; follow?: V
               )}
             </Panel>
             <Panel title="Visit details">
+              {reception && patient && <p>Patient · {patient.name}</p>}
               <div className="summary-line">
                 <Video />
                 Video consultation
@@ -166,7 +212,7 @@ export function Booking({ reschedule, follow }: { reschedule?: Visit; follow?: V
               <Problem error={error} />
               <button
                 className="primary wide spaced"
-                disabled={busy || !slots.includes(time) || (!reschedule && !reason.trim())}
+                disabled={busy || !slots.includes(time) || (!reschedule && !reception && !reason.trim())}
                 onClick={() =>
                   run(async () => {
                     if (reschedule)
@@ -178,7 +224,7 @@ export function Booking({ reschedule, follow }: { reschedule?: Visit; follow?: V
                         doctorId: id,
                         date,
                         time,
-                        symptoms: reason,
+                        ...(reception ? { patientId: patient?.id } : { symptoms: reason }),
                         requestId: key,
                         followUpOf: follow?.id,
                       });
@@ -194,7 +240,7 @@ export function Booking({ reschedule, follow }: { reschedule?: Visit; follow?: V
         </>
       ) : doctors ? (
         <Empty title="Doctor unavailable">
-          <button className="secondary" onClick={() => go('book')}>
+          <button className="secondary" onClick={() => go(reception ? 'reception' : 'book')}>
             Find doctors
           </button>
         </Empty>

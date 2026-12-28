@@ -29,6 +29,9 @@ const newDoctor = doctorInfo.extend({
   email: z.email().max(200).toLowerCase(),
   password: z.string().min(10).max(72),
 });
+const newPatient = newDoctor
+  .pick({ firstName: true, lastName: true, email: true, password: true })
+  .strict();
 const log = (actor, subject, action) =>
   Change.create({ who: actor.id, subject: subject.id, action, at: new Date() });
 function account(u) {
@@ -69,6 +72,21 @@ export function administrationRoutes(api, options) {
         database: mongoose.connection.readyState === 1,
         sandbox: options.sandbox,
       });
+    }),
+  );
+  api.post(
+    '/admin/patients',
+    allow('admin'),
+    route(async (req, res) => {
+      const fields = newPatient.parse(req.body);
+      check(
+        !(await User.exists({ email: fields.email })),
+        409,
+        'That email is already registered. Find the existing patient first.',
+      );
+      const patient = await User.create({ ...fields, role: 'patient' });
+      await log(req.user, patient, 'Patient registered at reception');
+      res.status(201).json(account(patient));
     }),
   );
   api.post(

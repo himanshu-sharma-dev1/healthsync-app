@@ -91,6 +91,25 @@ export function scheduleNext(v) {
 }
 
 export function careRoutes(api, { sandbox }) {
+  api.patch(
+    '/appointments/:id/intake',
+    allow('patient'),
+    route(async (req, res) => {
+      const v = await loadVisit(req.user, req.params.id);
+      check(
+        ['reserved', 'confirmed'].includes(v.status),
+        409,
+        'The intake has closed. Use a visit message for further updates.',
+      );
+      const { symptoms } = z.object({ symptoms: z.string().trim().min(1).max(1200) }).parse(req.body);
+      if (v.symptoms !== symptoms) {
+        v.symptoms = symptoms;
+        audit(v, req.user, 'Patient updated visit intake');
+        await v.save();
+      }
+      res.json(view(v, req.user));
+    }),
+  );
   api.post(
     '/appointments/:id/start',
     allow('doctor'),

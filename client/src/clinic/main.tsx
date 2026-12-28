@@ -31,11 +31,12 @@ import { FrontDesk } from './FrontDesk';
 import { DisplayControls, LanguageControl, Preferences, useLanguage } from './Preferences';
 import { AdminHome, DoctorHome, PatientHome } from './portals/Home';
 import { Booking } from './features/Booking';
+import { Reception } from './portals/Reception';
 import { Alerts, Appointments, Assistant, Messages, Records } from './features/Lists';
 import { Billing } from './features/Billing';
 import { Medicines } from './features/Medicines';
 import { VisitPage } from './features/Visit';
-import { Audit, Deliveries, People, Profile, Schedule } from './portals/Management';
+import { Audit, Deliveries, People, Profile, Schedule, PasswordPanel } from './portals/Management';
 import '@fontsource-variable/inter';
 import './style.css';
 
@@ -68,6 +69,7 @@ const links: Record<Role, [string, string, LucideIcon][]> = {
     ['users', 'People', Users],
     ['appointments', 'Appointments', CalendarDays],
     ['billing', 'Payments', ReceiptText],
+    ['reception', 'Reception', CalendarPlus],
     ['deliveries', 'Notification center', Bell],
     ['audit', 'Operations log', Activity],
     ['assistant', 'Clinic assistant', Sparkles],
@@ -86,6 +88,7 @@ const translations: Record<string, string> = {
   schedule: 'उपलब्धता',
   'follow-ups': 'फ़ॉलो-अप',
   users: 'लोग',
+  reception: 'स्वागत कक्ष',
   deliveries: 'सूचनाएँ',
   audit: 'ऑडिट लॉग',
 };
@@ -123,6 +126,8 @@ function Content({ section, id }: { section: string; id?: string }) {
       );
     case 'book':
       return <Booking />;
+    case 'reception':
+      return <Reception />;
     case 'appointments':
       return <Appointments />;
     case 'billing':
@@ -144,6 +149,7 @@ function Content({ section, id }: { section: string; id?: string }) {
           <Panel>
             <Schedule doctor={me} />
           </Panel>
+          <PasswordPanel />
         </>
       );
     case 'follow-ups':

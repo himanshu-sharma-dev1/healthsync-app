@@ -6,6 +6,7 @@ import { Dialog, Panel, Problem, Status, Timeline, VisitStatus } from '../ui';
 import { VisitHeader } from '../portals/Home';
 import { Record, Thread } from './Lists';
 import { Checkout } from './Checkout';
+import { VisitPreparation } from './VisitPreparation';
 
 function MedicineFields({
   med,
@@ -364,12 +365,7 @@ export function VisitPage({ v }: { v: Visit }) {
           <Panel title="Appointment" action={<VisitStatus v={v} />}>
             <div className="stack">
               <small>Video consultation · 30 min · #{v.id.slice(-8).toUpperCase()}</small>
-              {v.symptoms && (
-                <div>
-                  <h3>Reason for visit</h3>
-                  <p className="prose">{v.symptoms}</p>
-                </div>
-              )}
+              <VisitPreparation v={v} />
               {v.status === 'reserved' && (
                 <p>
                   {v.paymentStatus === 'review'
@@ -406,6 +402,16 @@ export function VisitPage({ v }: { v: Visit }) {
                     Confirm missed visit
                   </button>
                 </Dialog>
+              )}
+              {me.role === 'admin' && v.status === 'confirmed' && !v.checkedInAt && (
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => run(() => api(appointment(v.id, 'check-in'), {}))}
+                >
+                  <CalendarCheck2 />
+                  Check in
+                </button>
               )}
               {canJoin && (
                 <div className="wrap">

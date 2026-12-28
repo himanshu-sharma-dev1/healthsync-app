@@ -235,6 +235,28 @@ export function identityRoutes(api, { sandbox, accessCode, send }) {
       .catch(next);
   });
   api.get('/auth/me', (req, res) => res.json(myProfile(req.user)));
+  api.put(
+    '/auth/password',
+    limit,
+    route(async (req, res) => {
+      check(!req.user.clinicDemo, 403, 'Shared sandbox accounts do not use passwords.');
+      const fields = z.object({ currentPassword: password, newPassword: password.min(10) }).parse(req.body);
+      check(fields.currentPassword !== fields.newPassword, 400, 'Choose a different password.');
+      const user = await User.findById(req.user.id).select('+password');
+      check(
+        user && (await user.comparePassword(fields.currentPassword)),
+        400,
+        'The current password is incorrect.',
+      );
+      user.password = fields.newPassword;
+      await user.save();
+      await Promise.all([
+        Session.deleteMany({ user: user._id, digest: { $ne: digest(tokenFrom(req)) } }),
+        Reset.deleteMany({ user: user._id }),
+      ]);
+      res.json({ message: 'Password updated. Other sessions have been signed out.' });
+    }),
+  );
   api.post(
     '/auth/logout',
     route(async (req, res) => {
