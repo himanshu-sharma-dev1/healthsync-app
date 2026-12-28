@@ -1,6 +1,8 @@
 import { io, type Socket } from 'socket.io-client';
 import { api, appointment, token } from '../api';
 
+export type MediaStatus = { mic: boolean; camera: boolean; sharing: boolean };
+
 export class MediaRoom {
   peer?: RTCPeerConnection;
   socket?: Socket;
@@ -19,19 +21,52 @@ export class MediaRoom {
     private fail: (s: string) => void,
     private setShared: (b: boolean) => void,
     private consentChanged: (enabled: boolean) => void,
+    private receivedStatus: (status: MediaStatus | undefined) => void,
   ) {}
   async preview(audioOnly: boolean) {
     if (!navigator.mediaDevices) throw new Error('Camera access needs HTTPS and browser permission.');
-    const stream = await navigator.mediaDevices.getUserMedia({ video: !audioOnly, audio: true });
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: !audioOnly, audio: true });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'NotAllowedError')
+        throw new Error(
+          audioOnly
+            ? 'Allow microphone access in your browser, then choose Audio only again.'
+            : 'Allow camera and microphone access in your browser, or try Audio only with a microphone.',
+        );
+      throw new Error(
+        audioOnly
+          ? 'Microphone unavailable. Check the selected device and try again.'
+          : 'Camera or microphone unavailable. Close any other app using the device or try Audio only.',
+      );
+    }
     if (this.closed) {
       stream.getTracks().forEach((t) => t.stop());
       return;
     }
     this.local = stream;
     this.localVideo.srcObject = stream;
+    for (const track of stream.getTracks())
+      track.onended = () => {
+        if (this.closed) return;
+        this.publishStatus();
+        this.state('Interrupted');
+        this.fail('A device disconnected. Reconnect or try audio only.');
+      };
     this.state('Preview ready');
   }
+  publishStatus() {
+    if (!this.socket?.connected) return;
+    const live = (track?: MediaStreamTrack) => !!track && track.enabled && track.readyState === 'live';
+    this.socket.emit('media', {
+      mic: live(this.local?.getAudioTracks()[0]),
+      camera: live(this.local?.getVideoTracks()[0]),
+      sharing: live(this.shared?.getVideoTracks()[0]),
+    });
+  }
   resetPeer() {
+    this.receivedStatus(undefined);
     const pc = this.peer;
     this.peer = undefined;
     if (this.shared) {
@@ -49,6 +84,7 @@ export class MediaRoom {
     });
     if (this.closed || !this.local) return;
     const socket = io({ auth: { token: token(), id: this.id }, transports: ['websocket'], forceNew: true });
+    this.state('Joining room');
     this.socket = socket;
     const handler = (e: unknown) => this.fail(e instanceof Error ? e.message : 'Unable to connect media');
     const prepare = () => {
@@ -81,7 +117,11 @@ export class MediaRoom {
       return pc;
     };
     let pending: RTCIceCandidateInit[] = [];
-    socket.on('connect', () => this.state('Waiting for the other participant'));
+    socket.on('connect', () => {
+      this.fail('');
+      this.state('Waiting for the other participant');
+    });
+    socket.on('media', (status: MediaStatus) => this.receivedStatus(status));
     socket.on('consent', (enabled: boolean) => {
       if (!enabled) this.stopCapture();
       this.consentChanged(enabled);
@@ -106,6 +146,7 @@ export class MediaRoom {
     socket.on('ready', () => {
       pending = [];
       const pc = prepare();
+      this.publishStatus();
       this.state('Connecting media');
       if (this.isDoctor)
         pc.setLocalDescription()
@@ -129,17 +170,21 @@ export class MediaRoom {
     socket.on('signal', (msg) => signal(msg).catch(handler));
   }
   async share() {
-    const sender = this.peer?.getSenders().find((s) => s.track?.kind === 'video');
+    const original = this.peer;
+    const sender = original?.getSenders().find((s) => s.track?.kind === 'video');
     if (!sender) return;
     const restore = async () => {
       this.shared?.getTracks().forEach((t) => t.stop());
       this.shared = undefined;
       this.setShared(false);
-      if (!this.closed && this.peer) await sender.replaceTrack(this.local!.getVideoTracks()[0]);
+      if (!this.closed && this.peer === original) {
+        await sender.replaceTrack(this.local!.getVideoTracks()[0]);
+        this.publishStatus();
+      }
     };
     if (this.shared) return restore();
     const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
-    if (this.closed) {
+    if (this.closed || this.peer !== original) {
       stream.getTracks().forEach((t) => t.stop());
       return;
     }
@@ -149,6 +194,7 @@ export class MediaRoom {
     try {
       await sender.replaceTrack(track);
       this.setShared(true);
+      this.publishStatus();
     } catch (error) {
       stream.getTracks().forEach((t) => t.stop());
       this.shared = undefined;
@@ -195,5 +241,7 @@ export class MediaRoom {
     this.socket?.disconnect();
     this.resetPeer();
     for (const stream of [this.local, this.shared]) stream?.getTracks().forEach((t) => t.stop());
+    this.localVideo.srcObject = null;
+    this.local = undefined;
   }
 }

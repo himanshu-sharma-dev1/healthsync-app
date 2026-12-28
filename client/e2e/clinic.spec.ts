@@ -4,6 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
 declare global {
   interface Window {
     mediaPeer?: RTCPeerConnection;
+    displayTrack?: MediaStreamTrack;
   }
 }
 
@@ -104,9 +105,49 @@ test('patient and doctor share an appointment with an independently scoped admin
       .toBeGreaterThan(0);
   }
   await patient.getByRole('button', { name: 'Mute', exact: true }).click();
+  await expect(doctor.getByText('Patient microphone off')).toBeVisible();
   await patient.getByRole('button', { name: 'Unmute', exact: true }).click();
+  await expect(doctor.getByText('Patient microphone off')).toHaveCount(0);
   await doctor.getByRole('button', { name: 'Stop camera' }).click();
+  await expect(patient.getByText('Doctor camera off')).toBeVisible();
   await doctor.getByRole('button', { name: 'Start camera' }).click();
+  await expect(patient.getByText('Doctor camera off')).toHaveCount(0);
+  // Substitute the OS display picker only. Exercise WebRTC track replacement
+  // and verify that the receiver actually decodes the shared screen.
+  await doctor.evaluate(() => {
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 480;
+      canvas.height = 270;
+      const stream = canvas.captureStream(12);
+      const context = canvas.getContext('2d')!;
+      const track = stream.getVideoTracks()[0];
+      window.displayTrack = track;
+      const timer = setInterval(() => {
+        if (track.readyState === 'ended') return clearInterval(timer);
+        context.fillStyle = '#ff00ff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+      }, 100);
+      return stream;
+    };
+  });
+  await doctor.getByRole('button', { name: 'Share screen' }).click();
+  await expect(patient.getByText('Doctor is sharing a screen')).toBeVisible();
+  const sharing = () =>
+    patient
+      .locator('video')
+      .first()
+      .evaluate((video: HTMLVideoElement) => {
+        const context = document.createElement('canvas').getContext('2d')!;
+        context.drawImage(video, 0, 0, 1, 1);
+        const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+        return r > 215 && b > 215 && g < 40;
+      });
+  await expect.poll(sharing).toBe(true);
+  await doctor.getByRole('button', { name: 'Stop sharing' }).click();
+  await expect(patient.getByText('Doctor is sharing a screen')).toHaveCount(0);
+  await expect.poll(sharing).toBe(false);
+  expect(await doctor.evaluate(() => window.displayTrack?.readyState)).toBe('ended');
   await patient.getByText('Allow transcription').click();
   await expect(doctor.getByText('Patient consent recorded')).toBeVisible({ timeout: 10000 });
   const segment = patient.waitForResponse(

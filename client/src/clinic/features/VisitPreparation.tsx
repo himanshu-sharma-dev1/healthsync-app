@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CalendarPlus, ClipboardPenLine } from 'lucide-react';
 import type { Visit } from '../types';
-import { api, appointment, useAction, useClinic } from '../api';
+import { api, appointment, useAction, useClinic, useData } from '../api';
 import { Dialog, Problem } from '../ui';
 
 function calendar(v: Visit) {
@@ -34,6 +34,20 @@ function calendar(v: Visit) {
   link.download = 'HealthSync-' + v.date + '.ics';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+export function Presence({ id }: { id: string }) {
+  const { me } = useClinic();
+  const { data, error } = useData<{ peerPresent: boolean }>('/video/room/' + id, 3000);
+  const who = me.role === 'doctor' ? 'Patient' : 'Doctor';
+  return (
+    <small aria-live="polite" className={'room-presence ' + (data?.peerPresent && !error ? 'online' : '')}>
+      {error
+        ? 'Room status unavailable'
+        : !data
+          ? 'Checking room…'
+          : who + (data.peerPresent ? ' is in the room' : ' has not joined yet')}
+    </small>
+  );
 }
 export function VisitPreparation({ v }: { v: Visit }) {
   const { me } = useClinic();

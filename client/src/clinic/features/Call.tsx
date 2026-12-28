@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { MediaRoom } from './MediaRoom';
+import { MediaRoom, type MediaStatus } from './MediaRoom';
+import { Presence } from './VisitPreparation';
 import { Mic, MicOff, MonitorUp, PhoneOff, Video, VideoOff } from 'lucide-react';
 import { api, appointment, useAction, useClinic, when } from '../api';
 import type { Visit } from '../types';
@@ -8,6 +9,44 @@ import { Avatar, Panel, Problem, Status } from '../ui';
 import { Thread } from './Lists';
 import { Editor } from './Visit';
 import { VisitHistory } from './History';
+
+function MicrophoneLevel({ stream }: { stream: MediaStream }) {
+  const meter = useRef<HTMLMeterElement>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    if (!window.AudioContext) {
+      setUnavailable(true);
+      return;
+    }
+    const context = new AudioContext();
+    const node = context.createMediaStreamSource(stream);
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 256;
+    const samples = new Uint8Array(analyser.fftSize);
+    node.connect(analyser);
+    context.resume().catch(() => setUnavailable(true));
+    const timer = window.setInterval(() => {
+      analyser.getByteTimeDomainData(samples);
+      const energy = samples.reduce((sum, n) => sum + (n - 128) ** 2, 0) / samples.length;
+      if (meter.current) meter.current.value = Math.min(1, Math.sqrt(energy) / 30);
+    }, 120);
+    return () => {
+      clearInterval(timer);
+      node.disconnect();
+      analyser.disconnect();
+      void context.close();
+    };
+  }, [stream]);
+  if (unavailable) return <small>Microphone preview unavailable.</small>;
+  return (
+    <div className="mic-level">
+      <Mic />
+      Microphone
+      <meter aria-label="Microphone level" ref={meter} min={0} max={1} />
+      <small>Preview stays on your device until you enter.</small>
+    </div>
+  );
+}
 
 function Duration() {
   const [elapsed, setElapsed] = useState(0);
@@ -36,6 +75,7 @@ export function Call({ v }: { v: Visit }) {
     [audioOnly, audio] = useState(false);
   const [sharing, setShared] = useState(false),
     [recording, record] = useState(false);
+  const [peer, setPeer] = useState<MediaStatus>();
   const { busy, run, error } = useAction();
   useEffect(() => () => room.current?.stop(), []);
   useEffect(() => {
@@ -68,6 +108,7 @@ export function Call({ v }: { v: Visit }) {
             rows?.map((row) => (row.id === v.id ? { ...row, consent } : row)),
           );
         },
+        setPeer,
       );
       room.current = media;
       await media.preview(only);
@@ -76,11 +117,19 @@ export function Call({ v }: { v: Visit }) {
     const track = room.current?.local?.getTracks().find((t) => t.kind === kind);
     if (track) {
       track.enabled = !track.enabled;
-      (kind === 'audio' ? mute : hide)(!track.enabled);
+      if (kind === 'audio' && !track.enabled) {
+        room.current?.stopCapture();
+        record(false);
+      }
+      room.current?.publishStatus();
+      if (kind === 'audio') mute(!track.enabled);
+      else hide(!track.enabled);
     }
   }
   const person = doctor ? v.patient : v.doctor;
   const previewing = state === 'Preview ready' && !audioOnly && !hidden;
+  const peerName = doctor ? 'Patient' : 'Doctor';
+  const noVideo = peer && !peer.camera && !peer.sharing;
   return (
     <div className="stack">
       <div className="page-heading">
@@ -89,6 +138,7 @@ export function Call({ v }: { v: Visit }) {
           <p>
             {v.specialty} · {when(v.date)} · {v.time} IST
           </p>
+          {['Device check', 'Preview ready'].includes(state) && <Presence id={v.id} />}
         </div>
         <button
           className="primary destructive"
@@ -112,6 +162,29 @@ export function Call({ v }: { v: Visit }) {
                 controls={state === 'Connected'}
                 aria-label="Remote participant"
               />
+              {state === 'Connected' && noVideo && (
+                <div className="video-label">
+                  <Avatar name={person.name} size={88} />
+                  <strong>{audioOnly ? 'Audio call' : peerName + ' camera off'}</strong>
+                  <span>{person.name}</span>
+                </div>
+              )}
+              {state === 'Connected' && peer && (!peer.mic || peer.sharing) && (
+                <div className="peer-status" aria-live="polite">
+                  {!peer.mic && (
+                    <span>
+                      <MicOff />
+                      {peerName} microphone off
+                    </span>
+                  )}
+                  {peer.sharing && (
+                    <span>
+                      <MonitorUp />
+                      {peerName} is sharing a screen
+                    </span>
+                  )}
+                </div>
+              )}
               {state !== 'Connected' && (
                 <div className="video-label" aria-live="polite">
                   {!previewing && <Avatar name={person.name} size={80} />}
@@ -125,8 +198,19 @@ export function Call({ v }: { v: Visit }) {
                   {state === 'Interrupted' && <span>Try reconnecting or switch to audio only.</span>}
                 </div>
               )}
-              <video className="self" ref={local} muted playsInline autoPlay aria-label="Local preview" />
+              <video
+                className="self"
+                style={{ display: !room.current?.local || audioOnly || hidden ? 'none' : undefined }}
+                ref={local}
+                muted
+                playsInline
+                autoPlay
+                aria-label="Local preview"
+              />
             </div>
+            {state === 'Preview ready' && room.current?.local && (
+              <MicrophoneLevel stream={room.current.local} />
+            )}
             <div className="wrap call-controls">
               {state === 'Connected' && (
                 <>
@@ -150,6 +234,11 @@ export function Call({ v }: { v: Visit }) {
                   Enter room
                 </button>
               )}
+              {state === 'Preview ready' && (
+                <button className="secondary" disabled={busy} onClick={() => preview(!audioOnly)}>
+                  {audioOnly ? 'Try video' : 'Audio only'}
+                </button>
+              )}
               {room.current?.local && state !== 'Closed' && (
                 <>
                   <button className="secondary" onClick={() => toggle('audio')}>
@@ -163,7 +252,11 @@ export function Call({ v }: { v: Visit }) {
                     </button>
                   )}
                   {!audioOnly && state === 'Connected' && 'getDisplayMedia' in navigator.mediaDevices && (
-                    <button className="secondary" onClick={() => run(() => room.current!.share())}>
+                    <button
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() => run(() => room.current!.share())}
+                    >
                       <MonitorUp />
                       {sharing ? 'Stop sharing' : 'Share screen'}
                     </button>
@@ -202,7 +295,7 @@ export function Call({ v }: { v: Visit }) {
               )}
               {v.consent && state === 'Connected' && v.status === 'in-progress' && (
                 <button
-                  disabled={busy}
+                  disabled={busy || muted}
                   className="primary"
                   onClick={() =>
                     run(async () => {
@@ -218,7 +311,10 @@ export function Call({ v }: { v: Visit }) {
             </div>
             {v.transcript?.map((t, i) => (
               <p className="spaced" key={i}>
-                <b>{t.speaker}</b> · {t.text}
+                <b>
+                  Transcript {i + 1} · {t.speaker}
+                </b>{' '}
+                · {t.text}
               </p>
             ))}
           </Panel>

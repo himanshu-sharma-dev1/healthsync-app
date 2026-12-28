@@ -8,7 +8,7 @@ import { VisitHeader } from '../portals/Home';
 import { Thread } from './Lists';
 import { Record, VisitHistory } from './History';
 import { Checkout } from './Checkout';
-import { VisitPreparation } from './VisitPreparation';
+import { VisitPreparation, Presence } from './VisitPreparation';
 
 function MedicineFields({
   med,
@@ -392,6 +392,7 @@ export function VisitPage({ v }: { v: Visit }) {
             <div className="stack">
               <small>Video consultation · 30 min · #{v.id.slice(-8).toUpperCase()}</small>
               <VisitPreparation v={v} />
+              {canJoin && <Presence id={v.id} />}
               {v.status === 'reserved' && (
                 <p>
                   {v.paymentStatus === 'review'

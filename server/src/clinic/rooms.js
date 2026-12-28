@@ -46,6 +46,9 @@ const signal = z.union([
 ]);
 
 export function rooms(server, api, { sandbox, iceServers = [] }) {
+  const occupants = new Map();
+  const otherKey = (id, role) => id + ':' + (role === 'patient' ? 'doctor' : 'patient');
+  const media = z.strictObject({ mic: z.boolean(), camera: z.boolean(), sharing: z.boolean() });
   api.post(
     '/video/create-room',
     allow('patient', 'doctor'),
@@ -57,7 +60,8 @@ export function rooms(server, api, { sandbox, iceServers = [] }) {
     '/video/room/:id',
     allow('patient', 'doctor'),
     route(async (req, res) => {
-      res.json(await room(req.user, req.params.id, sandbox));
+      const state = await room(req.user, req.params.id, sandbox);
+      res.json({ ...state, peerPresent: occupants.has(otherKey(state.id, req.user.role)) });
     }),
   );
 
@@ -66,7 +70,6 @@ export function rooms(server, api, { sandbox, iceServers = [] }) {
     maxHttpBufferSize: 65000,
     transports: ['websocket'],
   });
-  const occupants = new Map();
   io.use(async (socket, next) => {
     try {
       const { token, id } = socket.handshake.auth;
@@ -81,7 +84,7 @@ export function rooms(server, api, { sandbox, iceServers = [] }) {
   io.on('connection', (socket) => {
     const { id, user } = socket.data;
     const key = id + ':' + user.role;
-    const other = id + ':' + (user.role === 'patient' ? 'doctor' : 'patient');
+    const other = otherKey(id, user.role);
     if (occupants.has(key)) {
       socket.emit('closed', 'This visit is already open in another tab.');
       return socket.disconnect(true);
@@ -95,6 +98,10 @@ export function rooms(server, api, { sandbox, iceServers = [] }) {
     socket.on('signal', (data) => {
       const result = signal.safeParse(data);
       if (result.success) peer()?.emit('signal', result.data);
+    });
+    socket.on('media', (data) => {
+      const parsed = media.safeParse(data);
+      if (parsed.success) peer()?.emit('media', parsed.data);
     });
     // Only the clinician offers. WebRTC reports actual media state on each client.
     if (peer()) {
