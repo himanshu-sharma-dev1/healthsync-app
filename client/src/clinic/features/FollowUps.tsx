@@ -221,7 +221,7 @@ export function FollowUpCard({ v, embedded = false }: { v: Visit; embedded?: boo
 }
 
 export function FollowUps() {
-  const { me, visits } = useClinic();
+  const { me, visits, go } = useClinic();
   const patient = me.role === 'patient';
   const [tab, setTab] = useState(0);
   const [query, setQuery] = useState('');
@@ -287,7 +287,13 @@ export function FollowUps() {
             ? 'Choose your next appointment or ask reception for help.'
             : 'Coordinate rechecks, missed appointments and requests for help.'
         }
-      />
+      >
+        {!patient && (
+          <button className="secondary" onClick={() => go('assistant?focus=handoffs')}>
+            Review handoffs
+          </button>
+        )}
+      </Heading>
       <div className="toolbar follow-tools">
         <div className="tabs">
           {['Open', 'Booked', 'History'].map((label, i) => (

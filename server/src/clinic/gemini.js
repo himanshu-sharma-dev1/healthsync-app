@@ -3,7 +3,7 @@
 export const model = 'gemini-3.5-flash-lite';
 export function geminiPlanner(key) {
   if (!key) return null;
-  return async ({ step, role, focus, allowed, totals }) => {
+  return async ({ step, role, focus, allowed, totals }, reportUsage) => {
     const planning = step === 'plan';
     const name = planning ? 'inspect_queues' : 'prioritize_results';
     const option = { type: 'STRING', enum: allowed };
@@ -44,6 +44,7 @@ export function geminiPlanner(key) {
     );
     if (!result.ok) throw new Error('Planner unavailable');
     const content = await result.json();
+    reportUsage?.(content.usageMetadata);
     const call = content.candidates?.[0]?.content?.parts?.find((p) => p.functionCall)?.functionCall;
     if (call?.name !== name) throw new Error('Missing planner step');
     return call.args;

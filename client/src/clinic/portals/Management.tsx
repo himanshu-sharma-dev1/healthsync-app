@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Activity, AlarmClock, Plus, UserRound, Stethoscope } from 'lucide-react';
 import { api, dateInClinic, stamp, title, today, useAction, useClinic, useData } from '../api';
 import type { Account, AdminData, AIStatus, User } from '../types';
@@ -682,7 +683,12 @@ type Delivery = {
   acceptedAt?: string;
 };
 export function Deliveries() {
-  const { data, error: failure } = useData<Delivery[]>('/admin/deliveries', 5000);
+  const [params, show] = useSearchParams();
+  const item = params.get('item');
+  const { data, error: failure } = useData<Delivery[]>(
+    '/admin/deliveries' + (item ? '?item=' + encodeURIComponent(item) : ''),
+    5000,
+  );
   const { go } = useClinic();
   const [filter, setFilter] = useState('All');
   const { run, error, busy } = useAction();
@@ -701,11 +707,22 @@ export function Deliveries() {
       />
       <Panel>
         <div className="tabs">
-          {['All', 'Queued', 'Accepted', 'Review'].map((t) => (
-            <button key={t} aria-pressed={filter === t} onClick={() => setFilter(t)}>
-              {t}
+          {item ? (
+            <button
+              onClick={() => {
+                show({});
+                setFilter('All');
+              }}
+            >
+              View all notifications
             </button>
-          ))}
+          ) : (
+            ['All', 'Queued', 'Accepted', 'Review'].map((t) => (
+              <button key={t} aria-pressed={filter === t} onClick={() => setFilter(t)}>
+                {t}
+              </button>
+            ))
+          )}
         </div>
         <p className="spaced">
           Review uncertain deliveries before retrying. Mailbox acceptance does not confirm that a patient

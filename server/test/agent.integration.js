@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
+import { Visit } from '../src/clinic/visits.js';
 import { createClinic } from '../src/clinic/app.js';
 
 const dbName = 'clinic_briefing_' + randomUUID().replaceAll('-', '');
@@ -17,8 +18,9 @@ before(async () => {
     sandbox: true,
     sampleVisits: true,
     assistantUrl: process.env.TEST_ASSISTANT,
-    agentDecide: async (request) => {
+    agentDecide: async (request, reportUsage) => {
       calls.push(request);
+      if (reportUsage) reportUsage({ promptTokenCount: 12, candidatesTokenCount: 5, totalTokenCount: 19 });
       if (mode === 'offline') throw Error('Unavailable');
       if (mode === 'unsafe') return { checks: ['write_prescription'] };
       return request.step === 'plan'
@@ -183,3 +185,79 @@ test(
     await ask(patient, ' ').expect(400);
   },
 );
+test('coordinator links a precise delivery and missed appointment, respects outreach and stores only counts in personal history', async () => {
+  const admin = await signIn('admin'),
+    doctor = await signIn('doctor'),
+    other = await signIn('doctor', 5);
+  const source = await Visit.findOne({ requestId: 'sample:round-missed' });
+  const delivery = 'aabbccdd00112233aabbccdd';
+  source.outbox.push({
+    id: delivery,
+    status: 'review',
+    due: new Date(),
+    kind: 'Medication reminder',
+    createdAt: new Date(),
+    tries: 1,
+  });
+  await source.save();
+  const run = (who, mode = 'local') =>
+    api
+      .post('/api/agent/briefing')
+      .set(who)
+      .send({ focus: 'outstanding', mode })
+      .expect(200)
+      .then((r) => r.body);
+  const history = (who) =>
+    api
+      .get('/api/agent/runs')
+      .set(who)
+      .expect(200)
+      .then((r) => r.body);
+  const first = await run(admin);
+  const card = (r, key) => r.cards.find((c) => c.key === key);
+  assert.equal(first.calls, 0);
+  assert.equal(card(first, 'deliveries').total, 1);
+  assert.equal(card(first, 'deliveries').sources[0].path, 'deliveries?item=' + delivery);
+  assert.ok(card(first, 'unsigned').total >= 1);
+  assert.ok(card(first, 'outreach').total >= 2);
+  assert.ok(
+    card(first, 'outreach').sources.some(
+      (s) => s.path === 'visit/' + source.id && s.label.includes('Missed'),
+    ),
+  );
+  assert.doesNotMatch(JSON.stringify(first), /medicine|journal|Example A|Practice panel|activity journal/i);
+  const deliveries = await api
+    .get('/api/admin/deliveries?item=' + delivery)
+    .set(admin)
+    .expect(200);
+  assert.equal(deliveries.body.length, 1);
+  assert.equal(deliveries.body[0].kind, 'Personal reminder');
+  const again = () =>
+    api
+      .post('/api/appointments/' + source.id + '/outreach')
+      .set(admin)
+      .send({ action: 'invite' });
+  await again().expect(200);
+  await again().expect(409);
+  const after = await run(admin);
+  assert.equal(card(after, 'outreach').total, card(first, 'outreach').total - 1);
+  assert.equal(card(after, 'outreach').change, -1);
+  assert.equal(card(after, 'deliveries').change, 0);
+  mode = 'ok';
+  const external = await run(doctor, 'examples');
+  assert.equal(external.calls, 2);
+  assert.equal(external.tokens.total, 38);
+  assert.equal(external.tokens.input, 24);
+  assert.equal(external.tokens.output, 10);
+  assert.ok(!external.cards.some((c) => c.key === 'deliveries'));
+  const log = await history(doctor);
+  assert.equal(log[0].engine, external.engine);
+  assert.equal(log[0].tokens.total, 38);
+  assert.ok(log[0].counts.some((c) => c.key === 'labs' && c.total > 0));
+  assert.doesNotMatch(
+    JSON.stringify(log),
+    /Maya|Rao|journal|[a-f0-9]{24}|visit\/|@|sources|patientId|Sample panel/i,
+  );
+  assert.deepEqual(await history(other), []);
+  assert.ok((await history(admin)).every((r) => r.engine === 'local'));
+});

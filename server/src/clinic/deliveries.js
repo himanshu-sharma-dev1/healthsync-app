@@ -90,18 +90,23 @@ export function deliveryRoutes(api) {
     '/admin/deliveries',
     allow('admin'),
     route(async (req, res) => {
-      const rows = await Visit.find({}).select('outbox').lean();
+      const item = req.query.item === undefined ? undefined : validId(req.query.item);
+      const rows = await Visit.find(item ? { 'outbox.id': item } : {})
+        .select('outbox')
+        .lean();
       const deliveries = rows.flatMap((v) =>
-        (v.outbox || []).map(({ id, kind, status, createdAt, acceptedAt, tries, due }) => ({
-          id,
-          visitId: v._id,
-          kind: kind === 'Medication reminder' ? 'Personal reminder' : kind,
-          status,
-          createdAt,
-          acceptedAt,
-          tries,
-          due,
-        })),
+        (v.outbox || [])
+          .filter((d) => !item || d.id === item)
+          .map(({ id, kind, status, createdAt, acceptedAt, tries, due }) => ({
+            id,
+            visitId: v._id,
+            kind: kind === 'Medication reminder' ? 'Personal reminder' : kind,
+            status,
+            createdAt,
+            acceptedAt,
+            tries,
+            due,
+          })),
       );
       res.json(deliveries.sort((a, b) => b.createdAt - a.createdAt).slice(0, 200));
     }),

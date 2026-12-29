@@ -611,6 +611,12 @@ export function AdminHome() {
         <div className="stack">
           <Panel>
             <Shortcut
+              label="What needs attention?"
+              detail="Check follow-ups, delivery issues and payments"
+              to="assistant?focus=outstanding"
+              icon={Sparkles}
+            />
+            <Shortcut
               label="Follow-up queue"
               icon={CalendarCheck2}
               detail={

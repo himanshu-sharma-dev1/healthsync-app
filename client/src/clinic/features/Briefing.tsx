@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, ChevronRight, ListChecks, LoaderCircle, Sparkles } from 'lucide-react';
 import { api, stamp, title, useAction, useClinic, useData } from '../api';
 import { Panel, Problem } from '../ui';
@@ -9,18 +10,74 @@ type Brief = {
   fallback: boolean;
   sampleOnly: boolean;
   elapsedMs: number;
+  comparedAt?: string;
+  calls: number;
+  tokens?: { input: number; output: number; total: number; measuredCalls: number };
   at: string;
   steps: { label: string; keys: string[] }[];
-  cards: { title: string; key: string; total: number; sources: { label: string; path: string }[] }[];
+  cards: {
+    title: string;
+    key: string;
+    total: number;
+    change?: number;
+    sources: { label: string; path: string }[];
+  }[];
 };
 const choices = [
   ['shift', 'Overview'],
   ['handoffs', 'Handoffs'],
   ['outstanding', 'Outstanding work'],
 ];
+type Past = Omit<Brief, 'steps' | 'cards'> & { counts: { key: string; total: number }[] };
+function Usage({ run }: { run: Brief | Past }) {
+  if (!run.calls) return <small>No model calls · {run.elapsedMs} ms</small>;
+  return (
+    <small>
+      {run.calls} model {run.calls === 1 ? 'call' : 'calls'} · {run.elapsedMs} ms ·{' '}
+      {run.tokens
+        ? run.tokens.total +
+          ' total tokens (' +
+          run.tokens.input +
+          ' input, ' +
+          run.tokens.output +
+          ' response)' +
+          (run.tokens.measuredCalls < run.calls ? ' · partial usage' : '')
+        : 'Token count unavailable'}
+    </small>
+  );
+}
+function RecentRuns() {
+  const { data, error } = useData<Past[]>('/agent/runs', 0);
+  if (error) return <Problem error="Could not load recent runs." />;
+  if (!data?.length) return null;
+  return (
+    <details className="recent-briefs">
+      <summary>Recent briefings · {data.length}</summary>
+      <small>
+        Up to eight runs from this account over seven days. Only counts, scope and run details are kept.
+      </small>
+      {data.map((r, i) => (
+        <div className="brief-step" key={i}>
+          <div className="grow">
+            <b>
+              {choices.find((c) => c[0] === r.focus)?.[1]} · {stamp(r.at)} IST
+            </b>
+            <small>
+              {r.engine === 'local' ? 'Local checks' : r.engine}
+              {r.sampleOnly ? ' · Sample cases' : ''}
+              {r.fallback ? ' · Fallback' : ''} · {r.counts.length} queues checked
+            </small>
+          </div>
+          <Usage run={r} />
+        </div>
+      ))}
+    </details>
+  );
+}
 export function Briefing() {
   const { me, go, config } = useClinic();
-  const [focus, setFocus] = useState('shift');
+  const [params] = useSearchParams();
+  const [focus, setFocus] = useState(choices.find((c) => c[0] === params.get('focus'))?.[0] ?? 'shift');
   const [useGemini, setGemini] = useState(false);
   const [result, setResult] = useState<Brief>();
   const { busy, error, run } = useAction();
@@ -105,10 +162,25 @@ export function Briefing() {
               cases.
             </p>
           )}
+          {result.comparedAt && (
+            <small>
+              Changes compare matching queues with the {stamp(result.comparedAt)} IST check for this focus
+              and scope.
+            </small>
+          )}
           <div className="brief-cards">
             {result.cards.map((c) => (
               <div key={c.key}>
-                <strong>{c.total}</strong>
+                <div className="split">
+                  <strong>{c.total}</strong>
+                  {c.change !== undefined && (
+                    <small className="queue-diff">
+                      {c.change === 0
+                        ? 'No change'
+                        : (c.change > 0 ? '+' : '') + c.change + ' since last check'}
+                    </small>
+                  )}
+                </div>
                 <h3>{c.title}</h3>
                 {c.sources.slice(0, 5).map((s, i) => (
                   <button key={i} className="link" onClick={() => go(s.path)}>
@@ -122,6 +194,7 @@ export function Briefing() {
           </div>
           <details>
             <summary>How this was checked</summary>
+            <Usage run={result} />
             {result.steps.map((step, i) => (
               <div className="brief-step" key={i}>
                 <b>{step.label}</b>
@@ -139,6 +212,7 @@ export function Briefing() {
           </details>
         </div>
       )}
+      <RecentRuns />
     </Panel>
   );
 }

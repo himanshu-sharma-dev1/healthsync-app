@@ -1364,3 +1364,34 @@ mark {
 .consult-brief details p {
   margin-top: 8px;
 }
+.recent-briefs {
+  padding-top: 14px;
+  margin-top: 18px;
+  border-top: var(--border);
+}
+.recent-briefs summary {
+  color: var(--brand);
+  font-weight: 620;
+}
+.recent-briefs[open] summary {
+  margin-bottom: 10px;
+}
+.recent-briefs .brief-step {
+  border-bottom: var(--border);
+  gap: 12px;
+}
+.queue-diff {
+  background: var(--tint);
+  color: var(--brand);
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+.brief-cards button.link {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  white-space: normal;
+}
+.brief-cards button.link svg {
+  flex-shrink: 0;
+}

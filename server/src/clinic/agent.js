@@ -4,12 +4,13 @@ import { route, clinicDate } from './common.js';
 import { Visit, scope, linkRechecks } from './visits.js';
 import { followUpFor } from './follow-ups.js';
 import { careTasks } from './continuity.js';
+import { historyRoute, remember, usageMeter } from './briefing-history.js';
 import { model } from './gemini.js';
 
 const checks = {
   patient: ['upcoming', 'reminders', 'labs', 'pickup', 'rechecks', 'messages', 'payments'],
-  doctor: ['waiting', 'drafts', 'labs', 'rechecks', 'messages', 'pickup'],
-  admin: ['waiting', 'payments', 'rechecks', 'labs', 'pickup'],
+  doctor: ['waiting', 'drafts', 'labs', 'outreach', 'rechecks', 'messages', 'pickup'],
+  admin: ['waiting', 'payments', 'outreach', 'deliveries', 'unsigned', 'rechecks', 'labs', 'pickup'],
   lab: ['orders', 'processing', 'rejected', 'verified'],
   pharmacy: ['ready', 'partial', 'held'],
 };
@@ -20,6 +21,9 @@ const labels = {
   drafts: 'Notes to sign',
   labs: 'Reports to review',
   pickup: 'Open pharmacy handoffs',
+  unsigned: 'Visits with unsigned notes',
+  outreach: 'Follow-ups needing attention',
+  deliveries: 'Notifications to review',
   rechecks: 'Follow-ups to arrange',
   payments: 'Payments to check',
   messages: 'Conversations awaiting a reply',
@@ -44,7 +48,8 @@ function openTools(user, sampleOnly) {
   const list = () =>
     (visits ??= Visit.find({ ...scope(user), ...(sampleOnly ? { sample: true } : {}) })
       .select(
-        'date time start patient doctor status checkedInAt draft.revision messages.sender followUp followUpOf outreach doses.id doses.at doses.status paymentMethod paymentStatus refundRequested',
+        'date time start patient doctor status checkedInAt draft.revision messages.sender followUp followUpOf outreach doses.id doses.at doses.status paymentMethod paymentStatus refundRequested' +
+          (role === 'admin' ? ' outbox.status outbox.id' : ''),
       )
       .sort({ start: 1 })
       .then(async (rows) => {
@@ -81,6 +86,46 @@ function openTools(user, sampleOnly) {
         .map((t) => fromTask(t, t.visitId + '-' + t.index, 'pharmacy'));
     }
     const rows = await list();
+    if (key === 'deliveries')
+      return rows.flatMap((v) =>
+        v.outbox
+          .filter((d) => ['review', 'unavailable'].includes(d.status))
+          .map((d) => ({ label: v.date + ' · Delivery ' + d.status, path: 'deliveries?item=' + d.id })),
+      );
+    if (key === 'outreach')
+      return rows.flatMap((v) => {
+        const follow = followUpFor(v);
+        if (follow?.status !== 'due') return [];
+        const { outreach, date, kind, lastIssue } = follow;
+        const today = clinicDate();
+        if (outreach.nextCheck > today) return [];
+        const reason =
+          outreach.state === 'requested'
+            ? 'Booking help requested'
+            : outreach.state === 'waiting'
+              ? 'Check response'
+              : kind === 'missed' || lastIssue === 'missed'
+                ? 'Missed appointment'
+                : date < today
+                  ? 'Past due'
+                  : date === today
+                    ? 'Due today'
+                    : null;
+        return reason
+          ? [
+              {
+                ...fromVisit(v),
+                label:
+                  v.patient.name +
+                  ' · ' +
+                  reason +
+                  ' · ' +
+                  date +
+                  (outreach.owner ? ' · ' + outreach.owner.name : ''),
+              },
+            ]
+          : [];
+      });
     if (key === 'reminders')
       return rows.flatMap((v) =>
         v.doses
@@ -106,6 +151,7 @@ function openTools(user, sampleOnly) {
           !['cancelled', 'missed'].includes(v.status)) ||
         v.refundRequested,
       drafts: (v) => !!v.draft,
+      unsigned: (v) => !!v.draft,
       messages: (v) =>
         v.messages.length > 0 &&
         v.messages.at(-1).sender !== role &&
@@ -132,6 +178,7 @@ async function briefing(user, focus, decide) {
   const allowed = checks[role];
   const started = Date.now();
   const steps = [];
+  const meter = usageMeter();
   const cards = new Map();
   const inspect = openTools(user, Boolean(decide));
   async function read(names) {
@@ -143,7 +190,7 @@ async function briefing(user, focus, decide) {
     fallback = false;
   if (decide) {
     try {
-      const plan = await decide({ role, focus, step: 'plan', allowed, totals: {} });
+      const plan = await meter.ask(decide, { role, focus, step: 'plan', allowed, totals: {} });
       const parsed = z.strictObject({ checks: z.array(z.enum(allowed)).min(1).max(8) }).parse(plan);
       const chosen = [...new Set(parsed.checks)].slice(0, 3);
       steps.push({ label: 'Selected read-only tools', keys: chosen });
@@ -152,7 +199,7 @@ async function briefing(user, focus, decide) {
       steps.push({ label: 'Checked the sample worklists', keys: chosen });
       const follow = z
         .strictObject({ first: z.enum(chosen), also: z.enum(allowed) })
-        .parse(await decide({ role, focus, step: 'focus', allowed, totals }));
+        .parse(await meter.ask(decide, { role, focus, step: 'focus', allowed, totals }));
       first = follow.first;
       await read([follow.also]);
       steps.push({
@@ -167,9 +214,9 @@ async function briefing(user, focus, decide) {
   if (!decide || fallback) {
     const shortlist =
       focus === 'handoffs'
-        ? ['labs', 'pickup', 'rechecks', 'messages']
+        ? ['outreach', 'labs', 'pickup', 'rechecks', 'messages']
         : focus === 'outstanding'
-          ? ['payments', 'held', 'drafts', 'partial', 'rejected']
+          ? ['outreach', 'deliveries', 'payments', 'unsigned', 'held', 'drafts', 'partial', 'rejected']
           : [];
     await read([...shortlist.filter((k) => allowed.includes(k)), ...allowed]);
     steps.push({ label: 'Checked local worklists', keys: allowed });
@@ -185,11 +232,14 @@ async function briefing(user, focus, decide) {
     steps,
     at: new Date(),
     elapsedMs: Date.now() - started,
+    ...meter.stats(),
   };
 }
 
 export function agentRoutes(api, { sandbox, agentDecide }) {
+  historyRoute(api);
   const limit = rateLimit({
+    keyGenerator: (req) => req.user.id,
     windowMs: 60000,
     limit: 12,
     standardHeaders: true,
@@ -203,7 +253,9 @@ export function agentRoutes(api, { sandbox, agentDecide }) {
       const { focus, mode } = focusSchema.parse(req.body);
       const external =
         mode === 'examples' && sandbox && req.user.clinicDemo && req.user.role !== 'patient' && agentDecide;
-      res.json(await briefing(req.user, focus, external));
+      const result = await briefing(req.user, focus, external);
+      await remember(req.user, result);
+      res.json(result);
     }),
   );
 }
