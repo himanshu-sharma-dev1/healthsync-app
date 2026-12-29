@@ -1,0 +1,199 @@
+{
+  "resourceType": "Bundle",
+  "id": "eb2e646f-a6f4-5409-908e-9ff3a14dd87f",
+  "meta": {
+    "versionId": "1",
+    "profile": [
+      "https://nrces.in/ndhm/fhir/r4/StructureDefinition/DocumentBundle"
+    ]
+  },
+  "identifier": {
+    "system": "https://healthsync.example.test/id/document",
+    "value": "eb2e646f-a6f4-5409-908e-9ff3a14dd87f"
+  },
+  "type": "document",
+  "timestamp": "2026-12-27T09:50:00.000Z",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:5282f51d-7e1e-50ef-8a89-bef23d7569c7",
+      "resource": {
+        "resourceType": "Composition",
+        "id": "5282f51d-7e1e-50ef-8a89-bef23d7569c7",
+        "meta": {
+          "profile": [
+            "https://nrces.in/ndhm/fhir/r4/StructureDefinition/PrescriptionRecord"
+          ]
+        },
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Prescription</p><p>Maya Shah</p><p>Reviewed by Aditi Rao on 2026-12-27T09:50:00.000Z</p><p>Fictional HealthSync record</p></div>"
+        },
+        "status": "final",
+        "type": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "440545006",
+              "display": "Prescription record"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:39157130-4703-5184-9370-1d6637a9c29f",
+          "type": "Patient"
+        },
+        "date": "2026-12-27T09:50:00.000Z",
+        "author": [
+          {
+            "reference": "urn:uuid:3dc2a66c-f2dc-5da1-ab98-92261e8cfd75",
+            "type": "Practitioner"
+          }
+        ],
+        "title": "Prescription",
+        "section": [
+          {
+            "title": "Prescription",
+            "code": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "440545006",
+                  "display": "Prescription record"
+                }
+              ]
+            },
+            "text": {
+              "status": "generated",
+              "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Example A — Practice reminder only. This is not a real medicine. (2026-12-28 to 2027-01-03, 09:00, 21:30 IST)</p></div>"
+            },
+            "entry": [
+              {
+                "reference": "urn:uuid:382ae571-2498-57d4-acd4-356d82855408",
+                "type": "MedicationRequest"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:39157130-4703-5184-9370-1d6637a9c29f",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "39157130-4703-5184-9370-1d6637a9c29f",
+        "meta": {
+          "profile": [
+            "https://nrces.in/ndhm/fhir/r4/StructureDefinition/Patient"
+          ]
+        },
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Maya Shah</p></div>"
+        },
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "system": "https://healthsync.example.test/id/patient",
+            "value": "f48a3d15-3248-5025-9efc-ff73d9501a0f"
+          }
+        ],
+        "name": [
+          {
+            "text": "Maya Shah"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3dc2a66c-f2dc-5da1-ab98-92261e8cfd75",
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "3dc2a66c-f2dc-5da1-ab98-92261e8cfd75",
+        "meta": {
+          "profile": [
+            "https://nrces.in/ndhm/fhir/r4/StructureDefinition/Practitioner"
+          ]
+        },
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Aditi Rao</p></div>"
+        },
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "PRN",
+                  "display": "Provider number"
+                }
+              ]
+            },
+            "system": "https://healthsync.example.test/id/doctor",
+            "value": "31627462-76de-5cc1-bd39-0164102dce92"
+          }
+        ],
+        "name": [
+          {
+            "text": "Aditi Rao"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:382ae571-2498-57d4-acd4-356d82855408",
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "id": "382ae571-2498-57d4-acd4-356d82855408",
+        "meta": {
+          "profile": [
+            "https://nrces.in/ndhm/fhir/r4/StructureDefinition/MedicationRequest"
+          ]
+        },
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Example A — Practice reminder only. This is not a real medicine. (2026-12-28 to 2027-01-03, 09:00, 21:30 IST)</p></div>"
+        },
+        "status": "active",
+        "intent": "order",
+        "medicationCodeableConcept": {
+          "text": "Example A"
+        },
+        "subject": {
+          "reference": "urn:uuid:39157130-4703-5184-9370-1d6637a9c29f",
+          "type": "Patient"
+        },
+        "authoredOn": "2026-12-27T09:50:00.000Z",
+        "requester": {
+          "reference": "urn:uuid:3dc2a66c-f2dc-5da1-ab98-92261e8cfd75",
+          "type": "Practitioner"
+        },
+        "dosageInstruction": [
+          {
+            "text": "Practice reminder only. This is not a real medicine.",
+            "timing": {
+              "repeat": {
+                "boundsPeriod": {
+                  "start": "2026-12-28",
+                  "end": "2027-01-03"
+                },
+                "timeOfDay": [
+                  "09:00:00",
+                  "21:30:00"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

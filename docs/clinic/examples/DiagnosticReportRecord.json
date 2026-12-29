@@ -1,0 +1,222 @@
+{
+  "resourceType": "Bundle",
+  "id": "1baf348b-50f6-5e4a-9cad-982ff25451c4",
+  "meta": {
+    "versionId": "1",
+    "profile": [
+      "https://nrces.in/ndhm/fhir/r4/StructureDefinition/DocumentBundle"
+    ]
+  },
+  "identifier": {
+    "system": "https://healthsync.example.test/id/document",
+    "value": "1baf348b-50f6-5e4a-9cad-982ff25451c4"
+  },
+  "type": "document",
+  "timestamp": "2026-12-27T14:50:00.000Z",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:e2afab30-84f8-54aa-b12a-d902548503f8",
+      "resource": {
+        "resourceType": "Composition",
+        "id": "e2afab30-84f8-54aa-b12a-d902548503f8",
+        "meta": {
+          "profile": [
+            "https://nrces.in/ndhm/fhir/r4/StructureDefinition/DiagnosticReportRecord"
+          ]
+        },
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Practice panel</p><p>Maya Shah</p><p>Reviewed by Aditi Rao on 2026-12-27T14:50:00.000Z</p><p>Fictional HealthSync record</p></div>"
+        },
+        "status": "final",
+        "type": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "721981007",
+              "display": "Diagnostic studies report"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:caa85ae1-2e90-5225-be58-876425dcc64d",
+          "type": "Patient"
+        },
+        "date": "2026-12-27T14:50:00.000Z",
+        "author": [
+          {
+            "reference": "urn:uuid:ade8dd58-9ca0-5531-b3f1-18281e26ebf8",
+            "type": "Practitioner"
+          }
+        ],
+        "title": "Practice panel",
+        "section": [
+          {
+            "title": "Practice panel",
+            "code": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "721981007",
+                  "display": "Diagnostic studies report"
+                }
+              ]
+            },
+            "text": {
+              "status": "generated",
+              "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Practice panel</p><p>Sample report A. Fictional reference data for the review screen.</p><p>Reviewed together during the practice handoff.</p></div>"
+            },
+            "entry": [
+              {
+                "reference": "urn:uuid:ba58899b-a7ee-5a5a-a7c3-155aa83c837b",
+                "type": "DiagnosticReport"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:caa85ae1-2e90-5225-be58-876425dcc64d",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "caa85ae1-2e90-5225-be58-876425dcc64d",
+        "meta": {
+          "profile": [
+            "https://nrces.in/ndhm/fhir/r4/StructureDefinition/Patient"
+          ]
+        },
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Maya Shah</p></div>"
+        },
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "system": "https://healthsync.example.test/id/patient",
+            "value": "f48a3d15-3248-5025-9efc-ff73d9501a0f"
+          }
+        ],
+        "name": [
+          {
+            "text": "Maya Shah"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:ade8dd58-9ca0-5531-b3f1-18281e26ebf8",
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "ade8dd58-9ca0-5531-b3f1-18281e26ebf8",
+        "meta": {
+          "profile": [
+            "https://nrces.in/ndhm/fhir/r4/StructureDefinition/Practitioner"
+          ]
+        },
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Aditi Rao</p></div>"
+        },
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "PRN",
+                  "display": "Provider number"
+                }
+              ]
+            },
+            "system": "https://healthsync.example.test/id/doctor",
+            "value": "31627462-76de-5cc1-bd39-0164102dce92"
+          }
+        ],
+        "name": [
+          {
+            "text": "Aditi Rao"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:fed40a62-d918-5d7a-8cc2-d7f96df880db",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "fed40a62-d918-5d7a-8cc2-d7f96df880db",
+        "meta": {
+          "profile": [
+            "https://nrces.in/ndhm/fhir/r4/StructureDefinition/Observation"
+          ]
+        },
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Practice panel</p><p>Sample report A. Fictional reference data for the review screen.</p></div>"
+        },
+        "status": "final",
+        "code": {
+          "text": "Practice panel"
+        },
+        "subject": {
+          "reference": "urn:uuid:caa85ae1-2e90-5225-be58-876425dcc64d",
+          "type": "Patient"
+        },
+        "valueString": "Sample report A. Fictional reference data for the review screen.",
+        "issued": "2026-12-27T13:50:00.000Z",
+        "effectiveDateTime": "2026-12-27T11:50:00.000Z",
+        "performer": [
+          {
+            "display": "Kavya Singh"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:ba58899b-a7ee-5a5a-a7c3-155aa83c837b",
+      "resource": {
+        "resourceType": "DiagnosticReport",
+        "id": "ba58899b-a7ee-5a5a-a7c3-155aa83c837b",
+        "meta": {
+          "profile": [
+            "https://nrces.in/ndhm/fhir/r4/StructureDefinition/DiagnosticReportLab"
+          ]
+        },
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Practice panel</p><p>Sample report A. Fictional reference data for the review screen.</p><p>Reviewed together during the practice handoff.</p></div>"
+        },
+        "status": "final",
+        "code": {
+          "text": "Practice panel"
+        },
+        "subject": {
+          "reference": "urn:uuid:caa85ae1-2e90-5225-be58-876425dcc64d",
+          "type": "Patient"
+        },
+        "issued": "2026-12-27T14:50:00.000Z",
+        "resultsInterpreter": [
+          {
+            "reference": "urn:uuid:ade8dd58-9ca0-5531-b3f1-18281e26ebf8",
+            "type": "Practitioner"
+          }
+        ],
+        "result": [
+          {
+            "reference": "urn:uuid:fed40a62-d918-5d7a-8cc2-d7f96df880db",
+            "type": "Observation"
+          }
+        ],
+        "conclusion": "Reviewed together during the practice handoff."
+      }
+    }
+  ]
+}

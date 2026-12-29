@@ -1,0 +1,64 @@
+# Test payments and receipts
+
+[Try a visit](MVP_WALKTHROUGH.md) · [Technical map](CLINIC_STRUCTURE.md) · [What was verified](VERIFICATION.md)
+
+**The current deployment uses built-in test flows.** Both sign-in modes can exercise simulated Stripe and Razorpay payments without merchant accounts. No card, UPI ID, payment key or real money is needed. The browser labels each simulation and the receipt records its origin.
+
+## Try a failed checkout, then recover it
+
+1. Open **Find care → Start a visit**, choose a doctor and reserve an available time. The clinic obtains the fee from the doctor and holds the slot for 15 minutes. All appointment times use IST.
+2. In **Test flow**, choose **Stripe simulation**. Select **Declined** and press **Pay**. The appointment remains unconfirmed. There is no receipt. Choose another outcome while the hold is valid.
+3. Select **Delayed confirmation**. The server records the transaction but withholds the immediate result. Refresh the visit. It should still be under review and a second checkout should be unavailable.
+4. Use **Check payment** as the patient or open the same booking in **Admin → Billing → Payments**. Check the original payment there. One successful reconciliation confirms the appointment. Reopening the receipt should show the same transaction.
+5. Download the receipt, then cancel the simulated booking before the consultation starts. The test receipt records a full refund. The slot is released.
+6. On another reservation choose **Razorpay simulation → Approved**. Compare the provider label and reference on the new receipt. To exercise the other paths repeat steps 2–5 with Razorpay.
+
+The third option, **Clinic test ledger**, preserves the simpler local workflow and existing demo receipts. All three choices stay on the clinic server. A provider-shaped test event exercises the corresponding server checks. It cannot prove that an external checkout, callback or settlement works with a merchant account.
+
+[![Example Stripe simulation on a reserved visit](clinic/payment.png)](clinic/payment.png)
+
+## How a payment is verified
+
+The appointment owns its fee, currency, hold and receipt. The client sends an outcome, optional provider and a request ID to `POST /appointments/:id/pay`. Endpoint paths here are relative to the active API. See [Deployment boundaries](CLINIC_STRUCTURE.md#deployment-boundaries).
+
+- The visit enters review before the charge is written. A second request cannot start a fresh checkout while review is pending. Reusing the same request ID with a different provider or outcome is rejected.
+- A separate local ledger keeps the attempt, amount in paise, currency and visit. `POST /appointments/:id/reconcile` reads that attempt. The server compares the evidence before it changes the visit. Missing or conflicting evidence stays under review. An operator may need to investigate a missing ledger write.
+- A delayed test transaction survives a reload or restart. Review also blocks cancellation and rescheduling. The ordinary expiry job only releases pending or failed holds.
+- The receipt and appointment state are saved together. Reports distinguish service date from the date of payment or refund. The PDF is fetched from the current authorized visit. It labels simulations separately from reception collections and external test payments.
+
+See [billing](../server/src/clinic/billing.js), [simulated provider events](../server/src/clinic/payment-examples.js), [evidence checks](../server/src/clinic/payment-evidence.js) and [checkout UI](../client/src/clinic/features/Checkout.tsx).
+
+## Pay at reception
+
+For this path, use an individual patient account and an individual admin account. **Pay at reception** reserves the appointment with a balance due. Reception enters the method, a fictional reference and explicit confirmation of collection. Only then is a receipt available. For a cancellation, the patient can request a refund and reception records the return with its own reference. This demonstration records a human confirmation. It does not connect to a bank or a cash register.
+
+## Optional external test adapters
+
+These integrations are **off on the configured deployment**. Leave the private files absent for the built-in examples. The external paths are included for a developer with a test merchant account. Keep fictional input throughout.
+
+| Provider | Domain configuration read at startup | Browser entry |
+| --- | --- | --- |
+| Stripe | `.clinic/private/stripe.json` with `secretKey` beginning with `sk_test_` and `origin` equal to the exact browser origin without a trailing slash | **Open Stripe Test Mode** |
+| Razorpay | `.clinic/private/razorpay.json` with a `keyId` beginning with `rzp_test_` and the corresponding `secret` | **Open Razorpay Test Mode** |
+
+The Compose domain profile sets `CLINIC_STRIPE_FILE` and `CLINIC_RAZORPAY_FILE`. Files live outside Git, under the operator's private `.clinic` directory. They must be readable by the unprivileged clinic process. Restart the clinic after changing them and check the two config endpoints. The browser reads booleans named `stripePayment`, `onlinePayment` (Razorpay) and `testPayments` (built-in). A shared domain installation reads the same optional merchant configuration for both processes. Use a dedicated test deployment if the shared examples should have no external checkout. The application rejects live-key prefixes.
+
+### Stripe Checkout
+
+The [Stripe adapter](../server/src/clinic/stripe.js) creates a hosted card session from a random attempt ID and the exact fee. The product description is generic. A refresh of an open checkout reads the original session. Stripe supplies the hosted page. The browser stores a local pointer to the visit and returns to Payments. A redirect alone never issues a receipt.
+
+The server retrieves the [Checkout Session](https://docs.stripe.com/api/checkout/sessions/retrieve) with the PaymentIntent and latest charge expanded. It matches the saved test session, payment mode, attempt, amount, currency and paid status and verifies the succeeded intent and captured charge. Partial or mismatched refunds require review. Before abandoning an open unpaid session it [expires the session](https://docs.stripe.com/api/checkout/sessions/expire) and reads it again. A paid session must be reconciled.
+
+### Razorpay Checkout
+
+The [Razorpay adapter](../server/src/clinic/razorpay.js) creates the order on the server. The browser loads the standard checkout only when requested. Following the [integration steps](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/), the server verifies the callback signature using its stored order ID. It then [fetches the payment](https://razorpay.com/docs/api/payments/fetch-with-id/) and checks the ID, captured state, amount, currency, order and refund amount. An authorization alone does not settle a visit. If the callback was lost, recovery looks for exactly one matching capture among [payments for that order](https://razorpay.com/docs/api/orders/fetch-payments/).
+
+### Recovery limits
+
+The patient or administrator can refresh a transaction. A confirmed full test refund from the provider can close an eligible booking before the consultation starts. The clinic does not initiate external refunds. A missing browser return can leave a checkout under review until someone rechecks it. A stale checkout, partial refund or ambiguous provider result deserves manual investigation before any retry.
+
+These adapters use explicit reconciliation. A real billing service would need independent provider notifications, event deduplication, unattended reconciliation, accounting controls and merchant acceptance tests. [Stripe's fulfillment guidance](https://docs.stripe.com/checkout/fulfillment) explains why depending on the return page alone misses events. The old Square and Stripe routes in the hackathon prototype are outside the active clinic.
+
+## Reproduce the tests
+
+Run [the clinic checks](CLINIC_STRUCTURE.md#repeatable-verification). [API tests](../server/test/practice.integration.js) use controlled payment responses and [browser tests](../client/e2e-practice/payments.spec.ts) exercise the hosted return, checkout script, reception, receipts, both simulations and refunds. [Restart testing](../server/test/persistence.js) separately verifies recovery from a delayed local result. None of those tests places a real order.

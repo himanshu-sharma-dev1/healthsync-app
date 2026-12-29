@@ -1,0 +1,55 @@
+# HealthSync verification record
+
+**29 December 2026** · [Application revision 2dccdb8](https://github.com/himanshu-sharma-dev1/healthsync-app/commit/2dccdb8bf4937b7285b07a5869ab6011c0ee665d) · [Illustrated guide](clinic/guide.pdf) · [Repeat the checks](CLINIC_STRUCTURE.md#repeatable-verification)
+
+This report describes a personal project using synthetic records. It separates the automated tests, the checks performed against the configured domain and the integrations still requiring external acceptance.
+
+## Automated checks
+
+The final run of `./scripts/check.sh` passed **143 tests**. TypeScript and the Vite production build also succeeded.
+
+| Runner | Passed | Scope |
+| --- | ---: | --- |
+| Python unittest | 5 | Local assistant routing, quoted evidence and retrieval behavior |
+| Node integration | 52 | Database state, role-specific responses, booking conflicts, payments, assistant tools, amendments, handoffs, exchange, references and delivery |
+| Vitest | 29 | Frontend units including intake document handling |
+| Jest | 28 | Existing API compatibility checks |
+| Playwright, shared clinic | 24 | Patient, clinician, admin, lab and pharmacy workflows using independent browser sessions |
+| Playwright, individual accounts | 5 | Reception, Stripe return, Razorpay checkout, and both local provider simulations |
+
+The following exercises were run separately. They are excluded from the 143 total.
+
+- **Restart and outage.** A disposable application and MongoDB restart preserved a delayed test transaction. Reconciliation succeeded on the original attempt. Manual care remained available when the assistant was unavailable.
+- **Media relay.** A second run of the call journey forced both browser peers through a temporary TURN relay. The test checked the selected connection and incoming media. The relay was removed afterwards.
+- **Responsive layout.** A browser sweep of 41 role and login pages at widths of 320, 375, 390, 768, 1024, 1140, 1280 and 1440 pixels found no unexpected horizontal overflow in 328 page-width combinations. The browser suite also exercises mobile navigation and the share dialog. This is a layout check, not a full accessibility audit.
+- **Connected example.** A fresh database and separate browser sessions produced the [two-minute tour](clinic/HealthSync-five-workspaces.mp4). The recording follows an actual test reservation, delayed simulated Stripe payment, reconciliation, check-in, WebRTC, messaging, consent, synthetic speech, signing, laboratory release, partial pharmacy pickup, FHIR download, linked reminders and a return booking using the Razorpay simulation.
+- **Model evaluation.** The running assistant matched 17 of 18 expected first results or abstentions with MiniLM plus keywords, versus 12 with keywords alone. All six no-match or advice cases returned no passages. The missed paraphrase was “walking to the office”. [These development examples](../ai-service/evaluate.py) are small and synthetic.
+- **Document profiles.** Three exported documents from a test clinic and three separately downloaded through the deployed patient interface passed the HL7 validator against `ndhm.in#6.5.0` for FHIR R4. Each set had zero errors and zero warnings. Terminology checks were disabled. The [profile guide](INTEROPERABILITY.md#repeat-profile-validation) describes the informational MIME-type message and reproduction steps.
+
+## Observed on the configured domain
+
+The update kept the five container names `SERV1161` through `SERV1165`, the existing database volume and the HTTPS gateway on port 9019. Both health paths returned OK. The main API reported individual accounts. The example API reported shared data. The five original example visit identifiers and statuses matched the pre-update snapshot.
+
+| Check | Observed result |
+| --- | --- |
+| Shared identities | All 18 patient, 12 doctor and three staff profiles signed in. Each patient and doctor had at least one signed visit in scope. |
+| Individual credentials | All 16 configured password accounts signed in. The two modes rejected each other's sessions. Sign-out invalidated the session. |
+| Shared records | 51 appointments, 21 with signed records, 18 lab orders, 18 prescription lines and two payments under review at the time of inspection |
+| Maya Shah | Five appointments, four signed visits, a prescription PDF containing the expected example, a linked reminder and a released report |
+| Deployed video | Two separate Chromium sessions joined the same free room. Both received live audio and decoded video from browser test devices. |
+| Local document search | “keeping a diary” returned two matching passages from Maya's four signed visits. The recorded search engine was MiniLM. |
+| Optional Gemini demonstration | A doctor briefing completed two function calls with `gemini-3.5-flash-lite`. The service reported 403 tokens and 2,993 ms for this run. It showed three queues and opened a source. This is one observation, not a latency target. |
+| Medicine references | Public lookups confirmed nine selected RxNorm identities. DailyMed returned three labels per identity. The deployed pharmacy view opened a reference with three label links. |
+| Payment configuration | Built-in examples were enabled in both modes. External merchant checkouts were disabled. Controlled gateway responses and browser doubles covered the optional adapters. |
+
+Shared records can change. The password patient and the shared example patient are separate identities even when their names match. See [where the examples appear](CLINIC.md#where-the-examples-appear) before assuming an empty account has lost data.
+
+## What remains unverified
+
+- **Payment providers.** No Stripe or Razorpay merchant transactions or real refunds were attempted. Live keys are rejected. External notification delivery, webhooks, accounting and settlement monitoring are outside this exercise.
+- **External connectivity.** TLS was checked with the configured certificate pinned on the test host. The certificate is self-signed. No claim is made about browser trust, a particular Mac, a mobile network or restrictive NAT. A permanent TURN service is not configured.
+- **Messages and reminders.** In-app changes, patient self-reports, reminders and the local Mailpit sink were exercised. Mailbox acceptance does not prove delivery to an outside address or that a person read a reminder.
+- **Interoperability.** The downloads and local doctor share are separate from ABHA verification or a live ABDM exchange. No external network consent, registry, terminology service or provider certification was tested.
+- **Clinical use.** This project has no clinical validation. No dosage calculation, drug interaction engine, emergency triage, autonomous prescribing or treatment recommendations are provided. Speech recognition used a synthetic English fixture. Real deployment would require independent clinical, operational, privacy and security assessment.
+
+For implementation boundaries see [AI workflows](AI_WORKFLOWS.md), [payment verification](PAYMENTS.md) and [document exchange](INTEROPERABILITY.md).

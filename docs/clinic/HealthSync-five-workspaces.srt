@@ -1,0 +1,134 @@
+1
+00:00:00,000 --> 00:00:04,792
+HealthSync · One visit, five roles
+Maya wants to discuss her journal. Follow her visit from the first question through the next appointment.
+
+2
+00:00:04,792 --> 00:00:09,792
+Patient · Start in her own words
+Maya reviews highlighted excerpts and checks what to add. She can edit every word before booking.
+
+3
+00:00:09,792 --> 00:00:13,208
+Patient · Find a doctor
+Maya chooses Dr. Aditi Rao. Her original question goes with her into booking.
+
+4
+00:00:13,208 --> 00:00:17,208
+Patient · Reserve a time
+The clinic holds a time for 15 minutes and looks up the fee from the doctor’s profile.
+
+5
+00:00:17,208 --> 00:00:21,708
+Patient · Test a delay
+A simulated Stripe checkout stores a payment before confirmation reaches the clinic. No money moves.
+
+6
+00:00:21,708 --> 00:00:26,208
+Patient · Wait for evidence
+The booking stays under review. Maya can check the original payment without making a second one.
+
+7
+00:00:26,208 --> 00:00:30,208
+Admin · Match the payment
+Reception reconciles the first attempt against the ledger. The visit number links both views.
+
+8
+00:00:30,208 --> 00:00:34,208
+Admin · One verified receipt
+The clinic can see the charge, receipt and appointment status. Maya’s reason stays private.
+
+9
+00:00:34,208 --> 00:00:38,208
+Patient · Check in
+Maya marks her arrival. She can share a reviewed document or start a video call from this appointment.
+
+10
+00:00:38,208 --> 00:00:42,208
+Doctor · Start the visit
+Dr. Rao sees the original note and signed history. Only the assigned doctor can start the consultation.
+
+11
+00:00:42,208 --> 00:00:47,708
+Patient · Talk and message
+Two browser test devices connect over WebRTC. With the cameras off, Maya can still chat and choose whether to allow transcription.
+
+12
+00:00:47,708 --> 00:00:52,708
+Doctor · Read the sources
+The local assistant extracts the intake and a line of synthetic speech. Dr. Rao can edit or discard the suggestion.
+
+13
+00:00:52,708 --> 00:00:57,917
+Doctor · Review and sign
+The check flags missing allergy history. It cannot check doses or interactions. The signature belongs to Dr. Rao.
+
+14
+00:00:57,917 --> 00:01:01,917
+Doctor · Request a test
+A fictional test order goes to the lab worklist. The lab cannot open the consultation note.
+
+15
+00:01:01,917 --> 00:01:06,917
+Laboratory · Verify the report
+Collection, processing and verification are separate steps. Verification sends a result back to the ordering doctor.
+
+16
+00:01:06,917 --> 00:01:11,917
+Doctor · Find open work
+Dr. Rao checks her own queues. Each result links to its source, so she can inspect the original report before acting.
+
+17
+00:01:11,917 --> 00:01:16,417
+Doctor · Release to Maya
+Dr. Rao adds a review and releases this version. A correction will need another review.
+
+18
+00:01:16,417 --> 00:01:20,583
+Patient · See the result
+Maya sees the verified text together with the doctor’s review. Earlier versions stay available.
+
+19
+00:01:20,583 --> 00:01:24,583
+Pharmacy · A partial pickup
+Only signed items reach this queue. The demo tracks one practice unit per scheduled time.
+
+20
+00:01:24,583 --> 00:01:29,083
+Pharmacy · Keep the balance
+After reloading, three units remain. A repeated request cannot count the same handoff twice.
+
+21
+00:01:29,083 --> 00:01:32,708
+Patient · Track pickup
+Maya sees the same partial handoff and outstanding balance in Tests & pickup.
+
+22
+00:01:32,708 --> 00:01:38,208
+Patient · Take a copy
+Maya downloads one FHIR prescription in the ABDM format. Sharing inside this clinic needs separate consent.
+
+23
+00:01:38,208 --> 00:01:42,708
+Patient · Find the prescription
+Maya searches her signed records. She can download a PDF or open the schedule for this prescription.
+
+24
+00:01:42,708 --> 00:01:47,208
+Patient · Four reminders
+These four entries come from this prescription. Maya can reopen the signed source for any reminder.
+
+25
+00:01:47,208 --> 00:01:51,417
+Patient · Arrange a recheck
+Maya starts a follow-up from the signed plan. Her doctor and requested date carry over.
+
+26
+00:01:51,417 --> 00:01:55,417
+Patient · Try Razorpay
+The second appointment uses the local Razorpay simulation. The clinic checks the new order before confirming.
+
+27
+00:01:55,417 --> 00:02:00,417
+Patient · The next visit is booked
+The original visit links to the new appointment. Maya, Dr. Rao and reception can all see the booking.

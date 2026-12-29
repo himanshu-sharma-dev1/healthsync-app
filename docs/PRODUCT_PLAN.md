@@ -1,8 +1,8 @@
 # HealthSync | Closing the loop after an outpatient visit
 
-**Proposal • Baseline 9bf8001 • [Engineering plan](ENGINEERING_PLAN.md)**
+> Historical proposal. See the [current walkthrough](MVP_WALKTHROUGH.md) and [implementation map](CLINIC_STRUCTURE.md) for the running project. Test orders, clinician release and prescription pickup now work with fictional data. Inventory, external exchange and hospital deployment remain open.
 
-> For the running application, see the [MVP walkthrough](MVP_WALKTHROUGH.md). This proposal includes longer-term plans. The current scope ends at outpatient visits, prescriptions, patient reminders, follow-ups, administration and reporting. Laboratory and pharmacy modules are deferred.
+**Proposal • Baseline 9bf8001 • [Engineering plan](ENGINEERING_PLAN.md)**
 
 A patient leaves a consultation with a lab order, a prescription and a follow-up due next week. Who will notice if the result never arrives, the clinician has not reviewed it or the patient cannot attend? Start with a shared worklist that answers those questions.
 

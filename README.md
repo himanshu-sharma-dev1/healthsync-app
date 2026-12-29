@@ -1,32 +1,38 @@
 # HealthSync
 
-HealthSync connects a patient, an assigned doctor and a clinic administrator around one outpatient visit. It uses the original illustrated HealthSync interface with three role-specific workspaces.
+HealthSync is a personal outpatient clinic project. A patient starts with a concern, chooses a doctor and follows one appointment through check-in, consultation, a signed care plan and follow-up. Reception, laboratory and pharmacy staff each have a worklist with the next action for their role.
 
-**This is a synthetic sandbox.** Use fictional records only. Checkout runs against a local payment ledger, messages stay in the clinic and outgoing mail goes to a private test mailbox.
+**[Watch the two-minute tour](https://raw.githubusercontent.com/himanshu-sharma-dev1/healthsync-app/main/docs/clinic/HealthSync-five-workspaces.mp4)** · [Illustrated guide](docs/clinic/guide.pdf) · [Screen gallery](docs/clinic/README.md) · [Recreate the visit](docs/MVP_WALKTHROUGH.md)
 
-- [Documentation and demo files](docs/README.md) includes the [captioned video](docs/showcase/walkthrough.mp4), [visual guide](docs/showcase/visual-guide.pdf) and [desktop and phone gallery](docs/showcase/README.md).
-- [Demo walkthrough](docs/MVP_WALKTHROUGH.md) shows one visit across all three workspaces, with the result to check at each step.
-- [Clinic guide](docs/CLINIC.md) covers sign-in, document sharing, reminders, sandbox payment scenarios and remote access.
-- [Structure and verification](docs/CLINIC_STRUCTURE.md) maps the React, Express, MongoDB and Python code, including the browser and restart tests.
-- [Product proposal](docs/PRODUCT_PLAN.md) and [engineering proposal](docs/ENGINEERING_PLAN.md) describe the broader roadmap, including deferred laboratory and pharmacy work.
+[Setup](docs/CLINIC.md) · [Architecture](docs/CLINIC_STRUCTURE.md) · [AI workflows](docs/AI_WORKFLOWS.md) · [Stripe and Razorpay](docs/PAYMENTS.md) · [FHIR, ABDM and medicine references](docs/INTEROPERABILITY.md) · [Test results](docs/VERIFICATION.md)
 
-| Workspace | What you can do in the clinic |
-| --- | --- |
-| Patient | Reserve and pay for a slot, share a reviewed document, meet the doctor, message, download records and receipts, log medicines and arrange a recheck |
-| Doctor | See who has arrived or entered video, check signed history, prepare a draft from consented input, sign or amend a visit and coordinate outstanding follow-ups |
-| Admin and reception | Register a patient, book on their behalf, manage doctors and availability, resolve uncertain payments, review delivery status and export daily reports |
+![Patient dashboard with the next consultation, records, follow-up and medicine reminders](docs/clinic/patient.png)
 
-Use **Demo guide** on a sandbox dashboard to open the next role in a separate login tab. The guide uses the clinic's actual appointments. It never creates a visit or signs a note for you.
+## Try the project
 
-To explore without booking, choose **Sandbox → Patient portal** and open **My records** from the menu. Maya's shared example history starts with four signed visits. Search for `activity journal`, then choose **With prescriptions** to download the fictional prescription. A separately registered patient starts with their own empty history.
-
-## Start a new local sandbox
+Use fictional information only. The project uses test transactions and a private test mailbox. It has no clinical validation or real payment collection.
 
 ~~~sh
 docker compose up -d --build --wait
 ~~~
 
-Open [local login](http://127.0.0.1:9019/login) and select **Sandbox**. Book as the patient, open a separate browser session as Dr. Aditi Rao and sign the visit after reviewing the note. Use the admin portal to check appointment activity and receipts. For the existing domain deployment, follow [the domain instructions](docs/CLINIC.md#update-the-domain-deployment) instead.
+Open [local login](http://127.0.0.1:9019/login). Choose **Explore clinic → Patient → Maya Shah**. In **My health → My records**, search for `journal` and open the prescription. For a new visit, use **Start a visit**. Sign in as the matching doctor in a separate tab. The example clinic starts with 18 patients, 12 doctors and 51 visits. Individual sign-in accounts on the [domain deployment](docs/CLINIC.md#update-the-domain-deployment) have separate records.
+
+| Workspace | What to try |
+| --- | --- |
+| Patient | Review a symptom note, find a doctor, reserve a time, check out, call, chat and track a signed plan |
+| Doctor | Review intake and history, draft and sign notes, request tests, review results and arrange a recheck |
+| Reception and admin | Register patients, configure schedules, reconcile payment outcomes, track outreach and inspect the activity log |
+| Laboratory | Accept or reject requests, record collection and processing, verify a report and publish corrections for review |
+| Pharmacy | Open a signed prescription, record a partial handoff, put it on hold and finish the balance |
+
+## Three things to try
+
+- **Find a record from a phrase.** Search for `keeping a diary` under **Find related notes**. The local MiniLM model ranks passages from signed records. Open the original, compare the quote and export just the prescription as FHIR R4.
+- **Recover a delayed checkout.** Choose **Stripe simulation → Delayed confirmation**. Reopen the same transaction in reception, check the payment and compare the receipt with the patient's copy. Repeat with **Razorpay simulation**. Both work without merchant credentials.
+- **Investigate a missed handoff.** Run **Handoffs** in the admin assistant. Open a request, review an invitation and rerun the briefing. Compare the queue counts. Optional Gemini planning uses only example staff workflows and aggregate sample counts.
+
+The [documentation index](docs/README.md) explains the implementation, its limits and the original hackathon material. The [earlier video walkthrough](docs/showcase/walkthrough.mp4) shows the previous three-workspace interface.
 
 ## Original hackathon project
 

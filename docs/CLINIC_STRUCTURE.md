@@ -1,6 +1,6 @@
 # Clinic structure and verification
 
-Read [the clinic guide](CLINIC.md) for access and [the walkthrough](MVP_WALKTHROUGH.md) to try the three roles. This document maps the running code. The older [engineering plan](ENGINEERING_PLAN.md) covers the longer roadmap.
+Read [the clinic guide](CLINIC.md) for access and [the walkthrough](MVP_WALKTHROUGH.md) to try the five roles. This document maps the running code. The older [engineering plan](ENGINEERING_PLAN.md) covers the longer roadmap.
 
 ## First delivery priorities
 
@@ -20,14 +20,37 @@ flowchart LR
   Patient[Patient] --> UI[React portals]
   Doctor[Assigned doctor] --> UI
   Admin[Administrator] --> UI
+  Lab[Laboratory] --> UI
+  Pharmacy[Pharmacy] --> UI
   UI -->|HTTP and Socket.IO| API[Express clinic]
   API -->|Role-scoped reads and commands| DB[(MongoDB)]
   API -->|Question or consented input| AI[Local Python assistant]
-  API -->|Queued sandbox mail| Mail[Mailpit]
+  API -->|Opt-in fictional worklist counts| Gemini[Gemini Flash-Lite]
+  API -->|Optional orders and verification| Test[Stripe and Razorpay test adapters]
+  API -->|Selected public product IDs| RX[RxNorm and DailyMed]
+  API -->|Signed FHIR documents| UI
+  API -->|Queued test mail| Mail[Mailpit]
   Patient <-->|WebRTC media| Doctor
 ~~~
 
 The production build serves one React application from Express. The domain profile places nginx in front of it. The API owns permissions, workflow state and appointment data. React Query refreshes the current user's visit list and inbox. The room uses Socket.IO for signaling. Video and audio travel through WebRTC. The optional transcript takes a separate path to the assistant.
+
+### Deployment boundaries
+
+The domain profile keeps the original service names, images and the `healthsync_appointments` volume. It adds an isolated example process inside the existing clinic container.
+
+| Container | Service | Responsibility |
+| --- | --- | --- |
+| SERV1161 | db | MongoDB 7.0 on the internal records network. Separate databases for the two sign-in modes |
+| SERV1162 | mail | Mailpit test mailbox, no published port |
+| SERV1163 | clinic | `serv1163:1.0.0` serves the React build and starts both Express processes in the domain profile |
+| SERV1164 | assistant | `serv1164:1.0.0` serves local topic matching, MiniLM retrieval, excerpt selection and speech |
+| SERV1165 | gateway | nginx terminates HTTPS on port 9019 and routes API and signaling connections |
+
+- **Individual accounts** use `/api` and `/socket.io` on port 5001 inside the clinic container. They connect to `healthsync_practice`. Account initialization inserts missing configured identities and leaves existing passwords alone.
+- **Shared examples** use `/demo/api` and `/demo/socket.io` on port 5002. They retain the original `healthsync_clinic` database. Each process owns its session collection, connection, timer and video rooms. A token from one database is invalid in the other.
+- **Local Compose** runs only the example service on loopback with the ordinary `/api` and `/socket.io` paths. The [domain setup](CLINIC.md#update-the-domain-deployment) uses both Compose files.
+- **Compatibility** is additive. New order and handoff arrays default to empty. A missing payment method on an older test receipt identifies the local ledger. No volume replacement or bulk migration is required. To recover a failed rollout, keep the volume, private files and database names intact, check both health paths, redeploy a compatible revision and recheck before retrying outstanding transactions. An older three-role build cannot manage the additional worklists.
 
 ### Source map
 
@@ -35,17 +58,26 @@ The production build serves one React application from Express. The domain profi
 | --- | --- |
 | `client/index.html` and `client/src/clinic/main.tsx` | Active entry, session, route selection, responsive header, sign-out and application state |
 | `client/src/clinic/FrontDesk.tsx`, `Welcome.tsx`, `Preferences.tsx` and `ui.tsx` | Original illustrations, landing page, directory, login, theme, navigation language and shared components |
+| `client/src/clinic/Navigation.tsx`, `workspace.css`, `features/Today.tsx` and `features/StartVisit.tsx` | Five navigation areas, phone dock, next action, local intake review and the prefilled booking |
+| `client/src/clinic/features/Care.tsx`, `Briefing.tsx` and `Highlight.tsx` | Worklists, role-specific links, briefing steps, pre-sign findings and literal search marks |
 | `client/src/clinic/portals/` | Home and arrival queue, reception, practice reports, accounts, profile and delivery controls |
 | `client/src/clinic/features/Booking.tsx`, `Checkout.tsx`, `Billing.tsx` and `Visit.tsx` | Reservations, sandbox settlement, refunds, appointment progress and doctor editor |
 | `client/src/clinic/features/VisitPreparation.tsx`, `VisitDocument.tsx` and `intakeDocument.ts` | Intake changes, calendar export, browser-only PDF and text extraction, review and sharing |
 | `client/src/clinic/features/Call.tsx`, `MediaRoom.ts` and `Messages.tsx` | Device preview, media lifecycle, transcript controls, visit messages and inbox |
 | `client/src/clinic/features/History.tsx`, `Documents.ts`, `Medicines.tsx` and `FollowUps.tsx` | Searchable history, revision-aware PDF exports, dose reporting and recheck coordination |
+| `client/src/clinic/features/Patients.tsx` and `ConsultationBrief.tsx` | Doctor-scoped search, earlier signed notes, active visits, directions, rechecks and links to outstanding work |
+| `client/src/clinic/features/Exchange.tsx` and `DrugReference.tsx` | Document export, timed access, shared reader and the independent public US product reference |
 | `client/src/clinic/features/SandboxGuide.tsx` | Role-specific demo steps and separate sign-in links |
 | `server/src/index.js` and `server/src/clinic/app.js` | Process startup, MongoDB, Express and WebSocket lifecycle, static front end and five-second worker |
 | `server/src/clinic/identity.js`, `administration.js` and `server/src/models/User.js` | Accounts, demo identities, profile, sessions, access changes and practice details |
-| `server/src/clinic/samples.js` | Initial fictional history, practice reminder schedule and matched sandbox payments for the shared patient |
+| `server/src/clinic/samples.js` | One-time demo population, signed history, handoffs, practice reminders and local payments |
 | `server/src/clinic/visits.js` and `care-schema.js` | Visit document, active-slot constraints, projection for each role, event history and follow-up links |
 | `server/src/clinic/scheduling.js` and `billing.js` | Availability, booking, holds, arrival, missed visits, payment attempts, receipts, refunds and cancellations |
+| `server/src/clinic/desk.js`, `razorpay.js` and `client/src/clinic/features/razorpay.ts` | Collection records, test orders, signature checks, payment reads and recovery |
+| `server/src/clinic/stripe.js`, `payment-evidence.js` and `payment-examples.js` | Stripe Checkout, transaction checks shared with the simulations and isolated local fixtures |
+| `server/src/clinic/agent.js`, `gemini.js`, `briefing-history.js` and `review.js` | Read-only worklists, optional planning, run metrics, intake prompts, visit preparation and pre-sign checks |
+| `server/src/clinic/exchange.js`, `fhir.js` and `references.js` | Scoped grants and downloads, document generation and reference lookup using fixed public product IDs |
+| `server/src/clinic/continuity.js` and `dispensing.js` | Lab status and report versions, release, signed balances and handoff history |
 | `server/src/clinic/rooms.js`, `records.js` and `assistant.js` | Room admission, participant messaging, draft revision checks, releases, dose reports and constrained assistant tools |
 | `server/src/clinic/follow-ups.js` and `reports.js` | Derivation of open work, linked appointments, outreach transitions and scoped daily totals |
 | `server/src/clinic/notifications.js`, `reminders.js`, `mail.js` and `deliveries.js` | In-app alerts, read markers, language and quiet hours, delivery outbox, SMTP and operator retries |
@@ -56,8 +88,11 @@ The original React pages and the previous server entry at `server/src/prototype.
 
 ## Data ownership and failure behavior
 
-The server loads examples only when both `CLINIC_SANDBOX` and `CLINIC_SAMPLE_VISITS` are true. Compose enables both by default. After account and index setup, the loader skips any practice with existing visits. For an empty practice it selects verified, enabled demo identities by address and role. Example visits use the ordinary MongoDB collection, availability checks for the future booking, dose planner, receipt formatter and role projections. A cancellation therefore releases an actual sandbox slot and matches a sandbox charge. The browser receives a `sample` flag for labelling these visits. There is no client-side fallback history.
+Examples require both `CLINIC_SANDBOX` and `CLINIC_SAMPLE_VISITS`. The loader fills a fresh practice or adds missing personas and the expanded sample set to the original example-only clinic. It skips the visit backfill if ordinary bookings exist or expansion has already run. The original visit identities, signatures and receipts stay in place. One reviewed example report is linked to Maya's original review if it is still at its first revision with no tests. The app marks these visits as fictional. Counts come from MongoDB.
 
+- **Test results** • A doctor orders against a scoped visit. The laboratory handles collection, processing and verification. Only the assigned doctor releases a report. An amendment increments its version and requires review. Patients receive released versions only.
+- **Prescription handoff** • Only the latest signed lines enter the queue. An explicit unit count, a request ID and the stored visit version guard the balance under retries or conflicting tabs. A line is matched by normalized name, start date and ordered set of times. Wording-only changes keep prior handoffs. A change to that identity creates a separate balance. This is a teaching model for a single practice.
+- **Alternative payments** • See [the payment state map](PAYMENTS.md). A desk reservation stays due until a collection reference is recorded. A gateway callback needs an authenticated provider read before signing off on payment.
 - **Identity** • A sandbox role opens a seeded example account. Newly registered users are patients. An administrator creates and approves doctors. Server sessions expire after 12 hours. The browser holds the session in tab storage. Theme and navigation language persist in local storage. A doctor can move between the visit and room while editing. Save the draft to persist it across a refresh.
 - **Booking** • An active reservation constrains both doctor and patient at a start time through two unique indexes. Each patient booking request carries a unique reference. Repeating the reference with different data fails. The server uses the approved doctor's schedule and snapshots the specialty and price. Fees on visits are in paise. Dates and slots are interpreted in Asia/Kolkata. A user can book up to 90 days out.
 - **Checkout** • The server records a pending review before dispatching the local attempt. The separate `SandboxCharge` record must match the attempt, appointment, amount and currency before confirmation. A delayed response leaves the slot in review. Reconciliation reads that attempt again. A missing ledger match remains unresolved and requires operator investigation. The ordinary 15-minute expiry only releases unpaid holds in pending or failed states. A paid cancellation checks the original charge and records the sandbox refund on the visit.
@@ -72,7 +107,7 @@ The server loads examples only when both `CLINIC_SANDBOX` and `CLINIC_SAMPLE_VIS
 
 ## Selected HTTP operations
 
-All paths are relative to `/api`. Most writes require an authenticated session. The UI is the reference client. See `server/src/clinic/common.js` for validation and error handling.
+Paths are relative to `/api` or `/demo/api` on the domain. Most writes require an authenticated session. The UI is the reference client. See `server/src/clinic/common.js` for validation and error handling.
 
 | Area | Operations |
 | --- | --- |
@@ -83,13 +118,21 @@ All paths are relative to `/api`. Most writes require an authenticated session. 
 | Encounter and communication | Under `/appointments/:id` use GET for `/background` and POST for `/history-search`, `/draft`, `/sign`, `/dose`, `/dose-correction`, `/messages`, `/consent`, `/speech` or `/prepare` |
 | Rooms and lookup | `POST /video/create-room`, `GET /video/room/:id`, `GET /video/presence`, `GET /ai/status`, `POST /ai/chat` |
 | Practice | `GET /admin`, `POST /admin/patients`, `POST /admin/doctors`, `PATCH /admin/users/:id`, `PUT /admin/doctors/:id`, `PUT /doctors/:id/hours`, `GET /reports?from=YYYY-MM-DD&to=YYYY-MM-DD` with optional `doctorId` |
+| Individual reception | Under `/appointments/:id` use POST for `/at-desk`, `/collection`, `/refund-request` and `/refund` |
+| Razorpay Test Mode | Under `/appointments/:id` use POST for `/checkout`, `/checkout/verify`, `/checkout/recover` and `/checkout/abandon` |
+| Stripe Test Mode | Under `/appointments/:id` use POST for `/stripe`, `/stripe/recover` and `/stripe/abandon` |
+| FHIR and grants | Under `/exchange/:id` use GET for the index or `/documents/:key` and POST for `/grants` or `/grants/:grant/revoke` |
+| Shared reader | `GET /exchange/incoming`, `POST /exchange/incoming/:grant/open` |
+| Medicine sources | `GET /reference/medicines`, `GET /reference/medicines/:code` |
+| Handoffs | `GET /care`, `POST /care/:id/orders`, `POST /care/:id/orders/:order`, `POST /care/:id/medicines` |
+| Review tools | `POST /agent/intake`, `POST /agent/briefing`, `GET /agent/runs`, `GET /agent/visit/:id/brief`, `GET /agent/visit/:id/review`, `POST /ai/records/search` |
 | Delivery | `GET /notifications`, `POST /notifications/read`, `GET /admin/deliveries`, `POST /admin/deliveries/:id/retry` |
 
 ## Assistant boundary
 
-The Python service chooses a supported topic by comparing English terms with example questions. Node checks the topic against the user's permitted tools and queries scoped visit data. Answers include links to matching visits. Draft preparation extracts text from intake and transcript for review. There is no general-purpose language model or external inference account.
+The [AI workflow guide](AI_WORKFLOWS.md) describes the optional two-step staff planner and the local checks. The Python service chooses a supported topic by comparing English terms with example questions. Node checks the topic against the user's permitted tools and queries scoped visit data. Answers include links to matching visits. Draft preparation extracts text from intake and transcript for review. Gemini is optional, restricted to the sample staff tool flow and disabled for password accounts.
 
-For a return visit, history search ranks passages from up to 20 prior signed visits shared by that patient and doctor. The API checks each returned passage against its source before displaying it. A private draft and another doctor's notes are outside this search. Message questions use sender and time to find threads awaiting a response. The text of the conversation is excluded from the assistant. Manual record lookup and editing stay available if the Python service is down.
+The patient can search the latest signed summary and instructions for up to 20 of their own visits. The assistant uses a single local MiniLM encoder and keyword matches. It keeps no persistent vector index. For a return visit, doctor history search ranks passages from up to 20 prior signed visits shared by that patient and doctor. The API checks each returned passage against its source before displaying it. A private draft and another doctor's notes are outside this search. Message questions use sender and time to find threads awaiting a response. The text of the conversation is excluded from the assistant. Manual record lookup and editing stay available if the Python service is down.
 
 The assistant image downloads the [small English Vosk model](https://alphacephei.com/vosk/models) at build time. `ai-service/model.py` checks the archive against a pinned checksum. The browser worklet sends 16 kHz mono PCM in eight-second chunks. The server checks patient consent and consultation state before processing and again before saving text. Transcripts are fallible. The doctor reviews them before choosing any excerpt to include.
 
@@ -107,6 +150,10 @@ Run from the repository root on a Linux Docker host with Node 22, npm, Python 3 
 
 - `check.sh` runs the Python tests, clinic API integration tests, existing frontend tests, TypeScript checks, Vite build, legacy API compatibility tests and Chromium journeys. The server and browser tests create uniquely named test databases and drop only their own databases on normal exit. Synthetic delivery tests use the configured mail sink. The legacy status-code checks alone cannot verify a payment or a video stream.
 - `server/test/samples.integration.js` checks both startup switches, signed records, doctor and admin visibility, an empty personal account, slot release, a refund and restart persistence. `client/e2e/history.spec.ts` checks the separate demo tab, the transition from empty to signed history, result counts, filters and links to the original visit.
+- `server/test/continuity.integration.js` and `client/e2e/journey.spec.ts` check intake, signed schedules, release boundaries, corrections, balances and role isolation. `server/test/agent.integration.js` checks briefing inputs, clinician scope, local fallback and source links.
+- `server/test/practice.integration.js` and `client/e2e-practice/payments.spec.ts` check password accounts, built-in provider simulations, reception collection, refunds, the Stripe redirect and the Razorpay callback using controlled responses. The test adapters and browser doubles are excluded from the built image.
+- `server/test/exchange.integration.js` and `client/e2e/exchange.spec.ts` check document structure, access, expiry, amendment and revocation. [Run the profile validator](INTEROPERABILITY.md#repeat-profile-validation) separately. `server/test/references.integration.js` and `client/e2e/references.spec.ts` check the public lookup and continuity of the doctor's draft.
+- `docker compose exec -T assistant python evaluate.py` compares local retrieval with keyword search. The [verification report](VERIFICATION.md) distinguishes these fixtures from the deployed browser checks.
 - `server/test/persistence.js` starts a disposable MongoDB container on its own internal network. It exercises code-gated entry, restarts the app and database during an uncertain payment, reconciles it after restart and tests manual care with the assistant unavailable. It leaves the running Compose database alone.
 - `check-call.sh` needs a built client. It starts a disposable coturn container without publishing ports, requires relay candidates in both browsers and verifies selected connection statistics and received video. The ordinary browser test uses direct local candidates. Both use simulated Chromium devices. Run these checks sequentially so they do not share Playwright output files.
 

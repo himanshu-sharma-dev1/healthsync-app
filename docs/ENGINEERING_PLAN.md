@@ -1,8 +1,8 @@
 # HealthSync | Outpatient workflow engineering plan
 
-[Product plan](PRODUCT_PLAN.md) · Target design against 9bf8001
+> Historical proposal. See the [current walkthrough](MVP_WALKTHROUGH.md) and [implementation map](CLINIC_STRUCTURE.md) for the running project. Test orders, clinician release and prescription pickup now work with fictional data. Inventory, external exchange and hospital deployment remain open.
 
-> This baseline describes the original prototype. The [implementation map](CLINIC_STRUCTURE.md) identifies the active source files and [demo walkthrough](MVP_WALKTHROUGH.md) covers the current MVP. Laboratory and pharmacy workflows remain outside this release.
+[Product plan](PRODUCT_PLAN.md) · Target design against 9bf8001
 
 ## Repair the transaction path first
 
