@@ -14,6 +14,7 @@ import { api, stamp, title, useAction, useClinic, useData, when } from '../api';
 import { Empty, Heading, Panel, Problem, Status } from '../ui';
 import type { Visit } from '../types';
 import { SandboxGuide } from './SandboxGuide';
+import { DrugReference } from './DrugReference';
 import { Highlight } from './Highlight';
 
 type Task = {
@@ -349,6 +350,7 @@ function Pickup({ item: m }: { item: Prescription }) {
           </b>
           <progress value={m.filled} max={m.total} aria-label="Handoff progress" />
           <small>Practice count only · One unit per scheduled reminder. This is not dosing guidance.</small>
+          {me.role === 'pharmacy' && <DrugReference />}
           <Dispense key={[lineId(m), m.revision, m.filled, m.status].join(':')} item={m} />
           {me.role === 'patient' && (
             <button className="link" onClick={() => go('medicines')}>

@@ -19,6 +19,7 @@ import { allow, handleError } from './common.js';
 import { addSampleVisits } from './samples.js';
 import { continuityRoutes } from './continuity.js';
 import { agentRoutes } from './agent.js';
+import { referenceRoutes } from './references.js';
 import { exchangeRoutes } from './exchange.js';
 import { reviewRoutes } from './review.js';
 import { deskRoutes } from './desk.js';
@@ -69,6 +70,7 @@ export async function createClinic(options) {
   agentRoutes(api, options);
   reviewRoutes(api);
   exchangeRoutes(api);
+  referenceRoutes(api, options);
   // Staff worklists use a limited projection. Keep clinical and admin APIs separate.
   api.use(allow('patient', 'doctor', 'admin'));
   deliveryRoutes(api);

@@ -1320,3 +1320,25 @@ mark {
 .exchange .checkbox {
   align-items: flex-start;
 }
+.reference-row {
+  padding: 10px 0;
+  border-bottom: var(--border);
+}
+.reference-link {
+  color: var(--brand);
+  font-weight: 600;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.reference small {
+  display: block;
+  line-height: 1.55;
+}
+.reference-link svg {
+  vertical-align: middle;
+}
+.reference label,
+.reference select {
+  min-width: 0;
+  max-width: 100%;
+}

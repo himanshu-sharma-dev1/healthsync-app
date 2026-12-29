@@ -73,6 +73,9 @@ test('doctor orders, lab verifies, doctor releases, pharmacy tracks the signed b
   await loginDemo(pharmacy, 'Pharmacy');
   await pharmacy.getByRole('button', { name: /Fictional Z/ }).click();
   await expect(pharmacy.getByRole('heading', { name: 'Fictional Z', exact: true })).toBeVisible();
+  await pharmacy.getByRole('button', { name: 'Medicine reference' }).click();
+  await expect(pharmacy.getByRole('dialog').getByLabel('Reference product')).toBeVisible();
+  await pharmacy.getByRole('dialog').getByLabel('Close', { exact: true }).click();
   await expect(pharmacy.getByRole('button', { name: 'Record handoff' })).toBeDisabled();
   await pharmacy.getByLabel('Units to hand over').fill('1');
   await expect(

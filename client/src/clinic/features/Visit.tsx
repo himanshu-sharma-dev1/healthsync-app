@@ -1,3 +1,4 @@
+import { DrugReference } from './DrugReference';
 import { useState } from 'react';
 import { CalendarCheck2, FileSignature, Plus, Sparkles, Trash2, Video } from 'lucide-react';
 import { api, appointment, roomOpen, today, useAction, useClinic, useData, when, stamp } from '../api';
@@ -274,8 +275,9 @@ export function Editor({ v, done, inRoom = false }: { v: Visit; done: () => void
             maxLength={4000}
           />
         </label>
-        <div className="split">
+        <div className="split wrap">
           <h3>Prescription</h3>
+          <DrugReference />
           <button
             type="button"
             disabled={form.medicines.length >= 10}
