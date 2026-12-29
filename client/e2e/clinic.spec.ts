@@ -74,14 +74,19 @@ test('patient and doctor share an appointment with an independently scoped admin
   await expect(doctor.getByText('Consultation note')).toBeVisible();
   await doctor.getByLabel('Visit summary').fill('Doctor-only working text');
   for (const page of [patient, doctor]) {
+    await page.setViewportSize({ width: 1440, height: 708 });
     await page.getByText('Join video').click();
+    await expect(page.locator('.call-screen')).toBeInViewport({ ratio: 1 });
     await page.getByText('Test camera & mic').click();
     await expect(page.getByText('Preview ready')).toBeVisible();
+    await expect(page.locator('.call-screen')).toBeInViewport({ ratio: 1 });
     await page.getByText('Enter room').click();
     if (page === patient) await expect(page.getByText('Waiting for the other participant')).toBeVisible();
   }
   for (const page of [patient, doctor]) {
     await expect(page.getByText('Connected', { exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.call-screen')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Leave room' })).toBeInViewport({ ratio: 1 });
     if (process.env.TEST_FORCE_RELAY) {
       await expect
         .poll(() =>
