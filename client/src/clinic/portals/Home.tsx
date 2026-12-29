@@ -1,3 +1,4 @@
+import { NextVisit, ClinicalLinks } from '../features/Today';
 import { needsReply } from '../features/Messages';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -29,7 +30,18 @@ import {
   Video,
   type LucideIcon,
 } from 'lucide-react';
-import { dateInClinic, useClinic, money, today, upcoming, when, time, useData, stamp } from '../api';
+import {
+  roomOpen,
+  dateInClinic,
+  useClinic,
+  money,
+  today,
+  upcoming,
+  when,
+  time,
+  useData,
+  stamp,
+} from '../api';
 import { Avatar, Empty, Heading, More, Panel, Shortcut, Status, VisitStatus, VisitList } from '../ui';
 import type { Visit, AdminData, Doctor } from '../types';
 import { useLanguage } from '../Preferences';
@@ -77,7 +89,7 @@ function Tabs({
   );
 }
 function Queue({ rows }: { rows: Visit[] }) {
-  const { me, open, go } = useClinic();
+  const { me, open, go, config } = useClinic();
   const patient = me.role === 'patient';
   const [order, setOrder] = useState(patient ? 'first' : 'ready');
   const [filter, setFilter] = useState('All');
@@ -157,7 +169,7 @@ function Queue({ rows }: { rows: Visit[] }) {
           )}
           {visible.map((v) => {
             const who = patient ? v.doctor : v.patient;
-            const canJoin = v.status === 'confirmed' || v.status === 'in-progress';
+            const canJoin = roomOpen(v, config);
             return (
               <div className={'queue-row' + (inRoom(v) ? ' present' : '')} key={v.id}>
                 <button className="queue-info" onClick={() => open(v)}>
@@ -192,7 +204,7 @@ function Queue({ rows }: { rows: Visit[] }) {
                     {t('Join call', 'कॉल करें')}
                   </button>
                 )}
-                {!canJoin && patient && (
+                {v.status === 'reserved' && patient && (
                   <button className="secondary small-action" onClick={() => open(v)}>
                     {t('Checkout', 'भुगतान')}
                   </button>
@@ -320,12 +332,13 @@ export function PatientHome() {
       >
         <div className="wrap">
           <SandboxGuide />
-          <button className="primary" onClick={() => go('book')}>
+          <button className="secondary" onClick={() => go('book')}>
             <CalendarPlus />
             {t('Book appointment', 'अपॉइंटमेंट बुक करें')}
           </button>
         </div>
       </Heading>
+      <NextVisit />
       <PatientReminder />
       <Stats
         items={[
@@ -447,6 +460,7 @@ export function DoctorHome() {
           </button>
         </div>
       </Heading>
+      <ClinicalLinks />
       <Stats
         items={[
           [
@@ -550,7 +564,7 @@ export function AdminHome() {
   const { visits, go } = useClinic();
   const t = useLanguage();
   const { data } = useData<AdminData>('/admin');
-  const review = visits.filter((v) => v.paymentStatus === 'review');
+  const review = visits.filter((v) => v.paymentStatus === 'review' || v.refundRequested);
   const follow = visits.filter((v) => v.followUp?.status === 'due');
   const appointments = upcoming(visits);
   const total = visits.filter((v) => v.paymentStatus === 'paid').reduce((sum, v) => sum + v.amount, 0);
@@ -579,6 +593,7 @@ export function AdminHome() {
           </button>
         </div>
       </Heading>
+      <ClinicalLinks />
       <Stats
         items={[
           ['Open visits', appointments.length, CalendarDays, () => go('appointments')],
@@ -589,7 +604,7 @@ export function AdminHome() {
             () => go('users'),
           ],
           ['Payment review', review.length, ReceiptText, () => go('billing?view=review')],
-          ['Sandbox receipts', money(total), Layers3, () => go('billing?view=receipts')],
+          ['Net receipts', money(total), Layers3, () => go('billing?view=receipts')],
         ]}
       />
       <div className="grid">

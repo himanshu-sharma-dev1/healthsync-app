@@ -84,14 +84,15 @@ async function start(visit, user, fields) {
   if (fields.scenario !== 'delayed') await settle(visit, user);
 }
 
-export function billingRoutes(api, { sandbox }) {
-  const requireSandbox = () => check(sandbox, 503, 'No live payment provider is configured');
+export function billingRoutes(api, { sandbox, testPayments }) {
+  const requireSandbox = () => check(sandbox || testPayments, 503, 'Practice payments are disabled');
   api.post(
     '/appointments/:id/pay',
     allow('patient', 'admin'),
     route(async (req, res) => {
       requireSandbox();
       const visit = await loadVisit(req.user, req.params.id);
+      check(!visit.checkout, 409, 'There is an online order for this appointment.');
       await start(visit, req.user, pay.parse(req.body));
       res.json(view(visit, req.user));
     }),
@@ -102,6 +103,7 @@ export function billingRoutes(api, { sandbox }) {
     route(async (req, res) => {
       requireSandbox();
       const visit = await loadVisit(req.user, req.params.id);
+      check(!visit.checkout, 409, 'Check this payment with Razorpay.');
       if (visit.paymentStatus === 'review') await settle(visit, req.user);
       res.json(view(visit, req.user));
     }),
@@ -117,7 +119,11 @@ export function billingRoutes(api, { sandbox }) {
         'This appointment cannot be cancelled now. Check payment and visit status.',
       );
       if (visit.paymentStatus === 'paid') {
-        requireSandbox();
+        check(
+          (sandbox || testPayments) && !visit.receipt?.method,
+          409,
+          'A recorded payment must be refunded before cancellation.',
+        );
         // Charges are immutable settlement evidence. Record the local sandbox
         // reversal, receipt, slot release and audit trail in a single visit save.
         const matched =

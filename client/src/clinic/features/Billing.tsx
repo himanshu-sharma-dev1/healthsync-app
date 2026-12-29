@@ -15,8 +15,11 @@ import { download } from './Documents';
 const views: Record<string, (v: Visit) => boolean> = {
   all: () => true,
   receipts: (v) => Boolean(v.receipt),
-  outstanding: (v) => v.status === 'reserved' && ['pending', 'failed'].includes(v.paymentStatus),
-  review: (v) => v.paymentStatus === 'review',
+  outstanding: (v) =>
+    (v.status === 'reserved' ||
+      (v.paymentMethod === 'desk' && !['cancelled', 'missed'].includes(v.status))) &&
+    ['pending', 'failed'].includes(v.paymentStatus),
+  review: (v) => v.paymentStatus === 'review' || !!v.refundRequested,
   refunded: (v) => v.paymentStatus === 'refunded',
 };
 
@@ -37,7 +40,7 @@ export function Billing() {
         : 'Clinic payments';
   return (
     <>
-      <Heading title={heading} sub="Sandbox transactions in INR. No real money changes hands." />
+      <Heading title={heading} sub="Test transactions in INR. No real money changes hands." />
       <div className="balances">
         <Panel>
           <span className="tile">
@@ -102,7 +105,7 @@ export function Billing() {
                   </small>
                   {v.receipt && (
                     <small>
-                      Paid {stamp(v.receipt.paidAt)}
+                      {v.refundRequested ? 'Refund requested · ' : ''}Paid {stamp(v.receipt.paidAt)}
                       {v.receipt.refundedAt ? ' · Refunded ' + stamp(v.receipt.refundedAt) : ''}
                     </small>
                   )}

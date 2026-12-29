@@ -91,6 +91,7 @@ test('sample history belongs only to the shared personas, stays private and surv
   const patient = await login('patient');
   const initial = await appointments(patient);
   const completed = initial.filter((v) => v.status === 'completed');
+  const maya = initial[0].patient.id;
   assert.equal(completed.length, 4);
   assert.ok(
     completed.every((v) => v.sample && v.records.length === 1 && v.records[0].signedBy === v.doctor.name),
@@ -105,11 +106,45 @@ test('sample history belongs only to the shared personas, stays private and surv
   );
   for (const index of [0, 1, 2]) {
     const visits = await appointments(await login('doctor', index));
-    assert.equal(visits.filter((v) => v.records?.length).length, index === 0 ? 2 : 1);
+    assert.equal(
+      visits.filter((v) => v.patient.id === maya && v.records?.length).length,
+      index === 0 ? 2 : 1,
+    );
     assert.equal(new Set(visits.map((v) => v.doctor.id)).size, 1);
   }
   const staff = await appointments(await login('admin'));
-  assert.equal(staff.length, initial.length);
+  assert.equal(staff.filter((v) => v.patient.id === maya).length, initial.length);
+  assert.equal(new Set(staff.map((v) => v.doctor.id)).size, 12);
+  assert.equal(new Set(staff.map((v) => v.patient.id)).size, 18);
+  assert.ok(staff.filter((v) => v.date === clinicDate()).length >= 6);
+  assert.ok(staff.some((v) => v.paymentStatus === 'review'));
+  assert.ok(staff.some((v) => v.paymentStatus === 'refunded'));
+  assert.ok(staff.some((v) => v.status === 'missed'));
+  const lab = (
+    await api
+      .get('/api/care')
+      .set(await login('lab'))
+      .expect(200)
+  ).body;
+  assert.ok(
+    ['ordered', 'collected', 'verified', 'reviewed'].every((status) =>
+      lab.orders.some((o) => o.status === status),
+    ),
+  );
+  const pharmacy = (
+    await api
+      .get('/api/care')
+      .set(await login('pharmacy'))
+      .expect(200)
+  ).body;
+  assert.ok(
+    ['ready', 'partial', 'fulfilled'].every((status) =>
+      pharmacy.medicines.some((m) => m.status === status),
+    ),
+  );
+  const second = await appointments(await login('patient', 1));
+  assert.ok(second.some((v) => v.messages.length >= 2 && v.records.length));
+  assert.ok(second.every((v) => v.patient.id !== maya));
   assert.ok(
     staff.every(
       (v) => v.sample && !('records' in v) && !('symptoms' in v) && !('messages' in v) && !('doses' in v),
@@ -123,6 +158,7 @@ test('sample history belongs only to the shared personas, stays private and surv
     .expect(404);
   await launch(config);
   const reloaded = await appointments(patient);
+  assert.equal((await appointments(await login('admin'))).length, staff.length);
   assert.deepEqual(reloaded.map((v) => v.id).sort(), initial.map((v) => v.id).sort());
   assert.equal(
     reloaded.find((v) => v.id === completed[0].id).records[0].signedAt,

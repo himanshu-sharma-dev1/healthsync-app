@@ -3,10 +3,21 @@ services:
     ports: !reset []
     environment:
       CLINIC_ACCESS_FILE: /run/clinic-code
+      MONGODB_URI: mongodb://db:27017/healthsync_practice
+      CLINIC_DEMO_URI: mongodb://db:27017/healthsync_clinic
+      CLINIC_SANDBOX: "false"
+      CLINIC_TEST_PAYMENTS: "true"
+      CLINIC_CAPTURE_MAIL: "true"
+      CLINIC_ACCOUNTS_FILE: /run/clinic-private/accounts.json
+      CLINIC_RAZORPAY_FILE: /run/clinic-private/razorpay.json
+      CLINIC_GEMINI_FILE: /run/clinic-ai/gemini
       TRUST_CLINIC_EDGE: "true"
     volumes:
       - ./.clinic/code:/run/clinic-code:ro
+      - ./.clinic/ai:/run/clinic-ai:ro
+      - ./.clinic/private:/run/clinic-private:ro
   gateway:
+    container_name: SERV1165
     image: nginx:alpine
     restart: unless-stopped
     ports: ["9019:9019"]

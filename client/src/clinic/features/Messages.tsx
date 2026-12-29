@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { Highlight } from './Highlight';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -69,7 +70,7 @@ function useReadMessages(v: Visit) {
   return { end, issue };
 }
 
-export function Thread({ v, inbox = false }: { v: Visit; inbox?: boolean }) {
+export function Thread({ v, inbox = false, query = '' }: { v: Visit; inbox?: boolean; query?: string }) {
   const { me, messageDrafts, go } = useClinic();
   const { end, issue } = useReadMessages(v);
   const [body, setBody] = useState(() => messageDrafts.get(v.id) || '');
@@ -133,7 +134,9 @@ export function Thread({ v, inbox = false }: { v: Visit; inbox?: boolean }) {
               <small>
                 {mine ? 'You' : m.name} · {when(m.at) === when(today()) ? time(m.at) : stamp(m.at)}
               </small>
-              <p className="prose">{m.body}</p>
+              <p className="prose">
+                <Highlight text={m.body} query={query} />
+              </p>
             </div>
           );
         })}
@@ -277,12 +280,23 @@ export function Messages() {
               >
                 <Avatar name={person.name} size={43} />
                 <span className="inbox-summary">
-                  <b>{label}</b>
+                  <b>
+                    <Highlight text={label} query={query} />
+                  </b>
                   <small>
                     {stamp(v.start)} · {v.specialty}
                   </small>
                   <span>
-                    {last ? (last.sender === me.role ? 'You · ' : '') + last.body : 'Start a conversation'}
+                    <Highlight
+                      query={query}
+                      text={
+                        (match &&
+                          v.messages?.findLast((m) => m.body.toLowerCase().includes(match))?.body) ||
+                        (last
+                          ? (last.sender === me.role ? 'You · ' : '') + last.body
+                          : 'Start a conversation')
+                      }
+                    />
                   </span>
                 </span>
                 {!!count ? (
@@ -315,7 +329,7 @@ export function Messages() {
                   Open visit <ArrowUpRight />
                 </button>
               </header>
-              <Thread key={current.v.id} v={current.v} inbox />
+              <Thread key={current.v.id} v={current.v} inbox query={query} />
             </div>
           ) : (
             <Panel className="inbox-invitation">

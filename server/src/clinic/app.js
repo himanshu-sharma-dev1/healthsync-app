@@ -15,11 +15,16 @@ import { administrationRoutes } from './administration.js';
 import { reportRoutes } from './reports.js';
 import { rooms } from './rooms.js';
 import { assistantRoutes } from './assistant.js';
-import { handleError } from './common.js';
+import { allow, handleError } from './common.js';
 import { addSampleVisits } from './samples.js';
+import { continuityRoutes } from './continuity.js';
+import { agentRoutes } from './agent.js';
+import { reviewRoutes } from './review.js';
+import { deskRoutes } from './desk.js';
+import { razorpayRoutes } from './razorpay.js';
 
 export async function createClinic(options) {
-  await Promise.all([initIdentity(options.sandbox), Visit.init()]);
+  await Promise.all([initIdentity(options.sandbox, options.practiceAccounts), Visit.init()]);
   await expireReservations();
   if (options.sandbox && options.sampleVisits) await addSampleVisits();
   const app = express();
@@ -34,14 +39,18 @@ export async function createClinic(options) {
         directives: {
           'upgrade-insecure-requests': null,
           'media-src': ["'self'", 'blob:'],
-          'connect-src': ["'self'", 'ws:', 'wss:'],
+          'connect-src': ["'self'", 'ws:', 'wss:', ...(options.razorpay ? ['https://*.razorpay.com'] : [])],
+          ...(options.razorpay && {
+            'script-src': ["'self'", 'https://checkout.razorpay.com/v1/checkout.js'],
+            'frame-src': ["'self'", 'https://*.razorpay.com'],
+          }),
         },
       },
     }),
   );
   app.use(express.json({ limit: '100kb' }));
   app.use(
-    '/api',
+    (options.basePath || '') + '/api',
     (req, res, next) => {
       res.set('Cache-Control', 'no-store');
       next();
@@ -54,11 +63,18 @@ export async function createClinic(options) {
   });
   const send = localMail(options);
   identityRoutes(api, { ...options, send });
+  continuityRoutes(api);
+  agentRoutes(api, options);
+  reviewRoutes(api);
+  // Staff worklists use a limited projection. Keep clinical and admin APIs separate.
+  api.use(allow('patient', 'doctor', 'admin'));
   deliveryRoutes(api);
   schedulingRoutes(api, options);
   administrationRoutes(api, options);
   reportRoutes(api);
   billingRoutes(api, options);
+  razorpayRoutes(api, options);
+  if (!options.sandbox) deskRoutes(api, options);
   careRoutes(api, options);
   const video = rooms(server, api, options);
   assistantRoutes(api, { ...options, notifyConsent: video.notifyConsent });

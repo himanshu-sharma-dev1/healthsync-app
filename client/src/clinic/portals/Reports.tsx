@@ -195,7 +195,7 @@ function ReportBody({ report, doctor }: { report: Report; doctor: string }) {
               All follow-ups <ArrowRight />
             </button>
           </Panel>
-          <Panel title="Sandbox payments">
+          <Panel title="Test payments">
             <div className="report-rows">
               <p>
                 Received <b>{money(m.paid)}</b>
@@ -223,7 +223,7 @@ function ReportBody({ report, doctor }: { report: Report; doctor: string }) {
           </p>
           <p>
             Mean wait counts minutes from check-in until the doctor starts the consultation. It includes
-            only valid pairs, including sandbox visits started early. Missed visit rate divides marked
+            only valid pairs, including example visits started early. Missed visit rate divides marked
             absences by all completed and missed visits.
           </p>
           <p>
@@ -252,7 +252,7 @@ export function Reports() {
     <>
       <Heading
         title={admin ? 'Clinic reports' : 'Practice reports'}
-        sub="Attendance, wait times and sandbox payments"
+        sub="Attendance, wait times and test payments"
       >
         <button
           className="secondary"

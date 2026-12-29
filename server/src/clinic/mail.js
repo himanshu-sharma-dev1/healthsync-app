@@ -50,6 +50,11 @@ export function scheduleMail(v, event) {
   if (
     [
       'Payment verified',
+      'Pay at reception selected',
+      'Collection recorded at reception',
+      'Reception recorded refund',
+      'Razorpay test refund verified',
+      'Lab order reviewed',
       'Sandbox refund issued',
       'Appointment cancelled',
       'Rescheduled',
@@ -59,9 +64,9 @@ export function scheduleMail(v, event) {
   )
     enqueue(v, event);
   if (
-    ['Payment verified', 'Rescheduled'].includes(event) &&
+    ['Payment verified', 'Pay at reception selected', 'Rescheduled'].includes(event) &&
     v.start > Date.now() &&
-    v.paymentStatus === 'paid'
+    (v.paymentStatus === 'paid' || v.paymentMethod === 'desk')
   ) {
     enqueue(v, 'Appointment reminder', { due: new Date(v.start - 3600000), slot: v.start });
   }
@@ -72,8 +77,8 @@ export function scheduleMail(v, event) {
     });
   }
 }
-export function localMail({ sandbox, smtpHost }) {
-  if (!sandbox || !smtpHost) return null;
+export function localMail({ sandbox, captureMail, smtpHost }) {
+  if ((!sandbox && !captureMail) || !smtpHost) return null;
   const transport = nodemailer.createTransport({
     host: smtpHost,
     port: 1025,

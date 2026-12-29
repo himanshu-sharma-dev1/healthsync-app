@@ -52,6 +52,25 @@ EXAMPLES = {
         "what were my instructions",
         "show my doctor's instructions",
     ],
+    "labs": [
+        "my lab results",
+        "which test reports are ready",
+        "lab handoffs",
+        "reports waiting for my review",
+        "pending lab orders",
+        "released reports",
+    ],
+    "pickup": [
+        "prescription pickup",
+        "pharmacy handoffs",
+        "medicine pickup status",
+        "which prescriptions have not been collected",
+    ],
+    "intake": [
+        "how do I prepare my visit note",
+        "help me start a visit",
+        "prepare my intake",
+    ],
     "booking": [
         "how do I book an appointment",
         "find a doctor",
@@ -119,18 +138,23 @@ EXAMPLES = {
 ALLOWED = {
     "patient": {
         "upcoming",
+        "labs",
+        "pickup",
         "billing",
         "medicines",
         "records",
         "followup",
         "instructions",
         "booking",
+        "intake",
         "join",
         "preferences",
         "replies",
     },
     "doctor": {
         "upcoming",
+        "labs",
+        "pickup",
         "billing",
         "records",
         "followup",
@@ -144,6 +168,8 @@ ALLOWED = {
         "cancellations",
         "activity",
         "upcoming",
+        "labs",
+        "pickup",
         "followup",
         "reports",
     },
@@ -179,7 +205,7 @@ STOP = {
     "all",
 }
 UNSUPPORTED = re.compile(
-    r"\b(should|dose|dosage|diagnos\w*|symptom\w*|treat\w*|recommend\w*|prescribe|double|safe|pain|emergency)\b",
+    r"\b(should|dose|dosage|diagnos\w*|symptom\w*|treat\w*|recommend\w*|prescribe|double|safe|pain|emergency|interpret\w*|mean|normal|dangerous|interaction\w*)\b",
     re.IGNORECASE,
 )
 

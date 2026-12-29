@@ -35,8 +35,10 @@ test('messages stay with the right visit, distinguish unread from awaiting a rep
   await doctor.getByRole('button', { name: /^Unread/ }).click();
   const result = doctor.getByRole('button', { name: /^Nila Kapoor.*11:30/ });
   await expect(result).toBeVisible();
+  await expect(result.locator('mark')).toHaveText('fictional travel');
   await result.click();
   await expect(doctor.getByRole('log')).toContainText('Can we meet online?');
+  await expect(doctor.getByRole('log').locator('mark')).toHaveText('fictional travel');
   await expect(result).toHaveCount(0);
   await doctor.getByRole('button', { name: /^Needs reply/ }).click();
   await expect(result).toBeVisible();

@@ -19,10 +19,14 @@ export function Booking({
   reschedule,
   follow,
   forPatient,
+  initialReason,
+  onReasonChange,
 }: {
   reschedule?: Visit;
   follow?: Visit;
   forPatient?: Person;
+  initialReason?: string;
+  onReasonChange?: (text: string) => void;
 }) {
   const { open, go, me } = useClinic();
   const reception = me.role === 'admin';
@@ -31,7 +35,11 @@ export function Booking({
   const [params, setParams] = useSearchParams();
   const id = reschedule?.doctor.id || follow?.doctor.id || params.get('doctor') || '';
   const setId = (doctor: string) =>
-    setParams({ ...(forPatient ? { patient: forPatient.id } : {}), ...(doctor ? { doctor } : {}) });
+    setParams({
+      ...(forPatient ? { patient: forPatient.id } : {}),
+      ...(doctor ? { doctor } : {}),
+      ...(initialReason !== undefined ? { choose: '1' } : {}),
+    });
   const context = reschedule
     ? '&visitId=' + reschedule.id
     : reception && patient
@@ -44,7 +52,11 @@ export function Booking({
   );
   const [time, setTime] = useState('');
   const [reason, setReason] = useState(
-    follow?.status === 'missed' ? follow.symptoms || '' : follow ? 'Follow-up consultation' : '',
+    follow?.status === 'missed'
+      ? follow.symptoms || ''
+      : follow
+        ? 'Follow-up consultation'
+        : initialReason || '',
   );
   const [key, setKey] = useState(() => crypto.randomUUID());
   const doctor = doctors?.find((d) => d.id === id);
@@ -189,7 +201,10 @@ export function Booking({
                     value={reason}
                     maxLength={1200}
                     rows={3}
-                    onChange={(e) => setReason(e.target.value)}
+                    onChange={(e) => {
+                      setReason(e.target.value);
+                      onReasonChange?.(e.target.value);
+                    }}
                     placeholder="What would you like to discuss? Use synthetic data."
                   />
                 </label>
@@ -225,7 +240,7 @@ export function Booking({
               <p className="spaced">
                 {reschedule
                   ? 'Your original slot stays reserved until the new time is confirmed.'
-                  : 'We’ll hold your slot for 15 minutes while you complete sandbox checkout.'}
+                  : 'We’ll hold your slot for 15 minutes during checkout. No money will be charged.'}
               </p>
               <Problem error={error} />
               <button

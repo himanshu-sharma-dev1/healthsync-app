@@ -1,3 +1,4 @@
+import { Highlight } from './Highlight';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, CalendarDays, Download, History, Pill, Search, Sparkles } from 'lucide-react';
@@ -47,8 +48,10 @@ function MedicineReports({ v }: { v: Visit }) {
   );
 }
 
-export function Record({ v, record: r }: { v: Visit; record: Signed }) {
+export function Record({ v, record: r, query = '' }: { v: Visit; record: Signed; query?: string }) {
   const { run, error, busy } = useAction();
+  const { me, go } = useClinic();
+  const currentPrescription = r.medicines.length > 0 && v.records?.at(-1)?.revision === r.revision;
   return (
     <div className="stack record">
       <small>
@@ -56,10 +59,14 @@ export function Record({ v, record: r }: { v: Visit; record: Signed }) {
         Signed by Dr. {r.signedBy} · {stamp(r.signedAt)} · Revision {r.revision}
       </small>
       {r.source === 'assisted' && <small>Reviewed assisted draft · Signed by Dr. {r.signedBy}</small>}
-      <p className="prose">{r.summary}</p>
+      <p className="prose">
+        <Highlight text={r.summary} query={query} />
+      </p>
       <div>
         <h3>Instructions</h3>
-        <p className="prose">{r.instructions}</p>
+        <p className="prose">
+          <Highlight text={r.instructions} query={query} />
+        </p>
       </div>
       {r.medicines.length > 0 && (
         <div>
@@ -68,8 +75,12 @@ export function Record({ v, record: r }: { v: Visit; record: Signed }) {
             <div className="item" key={i}>
               <Pill />
               <div className="grow">
-                <b>{m.name}</b>
-                <p>{m.instructions}</p>
+                <b>
+                  <Highlight text={m.name} query={query} />
+                </b>
+                <p>
+                  <Highlight text={m.instructions} query={query} />
+                </p>
                 <small>
                   {m.times.join(' · ')} IST · {m.days} days from {when(m.start)}
                 </small>
@@ -85,9 +96,14 @@ export function Record({ v, record: r }: { v: Visit; record: Signed }) {
           <Download />
           Download PDF
         </button>
-        {r.medicines.length > 0 && v.records?.at(-1)?.revision === r.revision && (
+        {currentPrescription && (
           <button className="secondary" disabled={busy} onClick={() => run(() => download(v, r, true))}>
             <Pill /> Download prescription
+          </button>
+        )}
+        {currentPrescription && me.role === 'patient' && (
+          <button className="link" onClick={() => go('medicines?visit=' + v.id)}>
+            View medicine schedule <ArrowUpRight />
           </button>
         )}
       </div>
@@ -134,7 +150,7 @@ export function Records() {
       when(v.date),
       record.summary,
       record.instructions,
-      ...record.medicines.map((m) => m.name),
+      ...record.medicines.flatMap((m) => [m.name, m.instructions]),
     ];
     return haystack.join(' ').toLowerCase().includes(query.trim().toLowerCase());
   });
@@ -214,13 +230,17 @@ export function Records() {
           <Panel key={v.id} className="dated-record">
             <div>
               <VisitStamp v={v} />
-              <h2>{doctor ? v.patient.name : 'Dr. ' + v.doctor.name}</h2>
-              <p>{v.specialty}</p>
+              <h2>
+                <Highlight text={doctor ? v.patient.name : 'Dr. ' + v.doctor.name} query={query} />
+              </h2>
+              <p>
+                <Highlight text={v.specialty} query={query} />
+              </p>
               <button className="link spaced" onClick={() => open(v)}>
                 Open visit <ArrowUpRight />
               </button>
             </div>
-            <Record v={v} record={latest(v)} />
+            <Record v={v} record={latest(v)} query={query} />
           </Panel>
         ))}
         {!visible.length && (
@@ -235,7 +255,7 @@ export function Records() {
                     : 'A visit appears here after your doctor signs the summary.'}
                 </small>
               )}
-              {!filtered && !doctor && config.sandbox && !me.demo && (
+              {!filtered && !doctor && (config.sandbox || config.hasDemo) && !me.demo && (
                 <a
                   className="secondary"
                   target="_blank"
@@ -326,8 +346,12 @@ export function VisitHistory({ v, inRoom = false }: { v: Visit; inRoom?: boolean
             <p className="prose">{note.instructions}</p>
             {note.medicines.map((m, i) => (
               <div className="spaced" key={i}>
-                <b>{m.name}</b>
-                <p>{m.instructions}</p>
+                <b>
+                  <Highlight text={m.name} query={input} />
+                </b>
+                <p>
+                  <Highlight text={m.instructions} query={input} />
+                </p>
                 <small>
                   {m.start} · {m.days} days at {m.times.join(', ')} IST
                 </small>
@@ -393,7 +417,9 @@ export function VisitHistory({ v, inRoom = false }: { v: Visit; inRoom?: boolean
               <small>
                 {when(row.date)} · {row.field} · Revision {row.revision}
               </small>
-              <p className="prose">{row.text}</p>
+              <p className="prose">
+                <Highlight text={row.text} query={input} />
+              </p>
               <button className="link" onClick={() => show(row.id)}>
                 Open source <ArrowUpRight />
               </button>

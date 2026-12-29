@@ -1,0 +1,209 @@
+import { z } from 'zod';
+import { rateLimit } from 'express-rate-limit';
+import { route, clinicDate } from './common.js';
+import { Visit, scope, linkRechecks } from './visits.js';
+import { followUpFor } from './follow-ups.js';
+import { careTasks } from './continuity.js';
+import { model } from './gemini.js';
+
+const checks = {
+  patient: ['upcoming', 'reminders', 'labs', 'pickup', 'rechecks', 'messages', 'payments'],
+  doctor: ['waiting', 'drafts', 'labs', 'rechecks', 'messages', 'pickup'],
+  admin: ['waiting', 'payments', 'rechecks', 'labs', 'pickup'],
+  lab: ['orders', 'processing', 'rejected', 'verified'],
+  pharmacy: ['ready', 'partial', 'held'],
+};
+const labels = {
+  upcoming: 'Confirmed visits',
+  reminders: 'Reminders to log today',
+  waiting: 'Checked in and waiting',
+  drafts: 'Notes to sign',
+  labs: 'Reports to review',
+  pickup: 'Open pharmacy handoffs',
+  rechecks: 'Follow-ups to arrange',
+  payments: 'Payments to check',
+  messages: 'Conversations awaiting a reply',
+  orders: 'New orders',
+  processing: 'Lab work in progress',
+  rejected: 'Rejected orders',
+  verified: 'Awaiting doctor review',
+  ready: 'Ready to fill',
+  partial: 'Partial fills',
+  held: 'Awaiting stock',
+};
+const focusSchema = z.strictObject({
+  focus: z.enum(['shift', 'handoffs', 'outstanding']),
+  mode: z.enum(['local', 'examples']).default('local'),
+});
+
+// Open each source once per briefing, even when a tool is selected again.
+// The model can choose a tool but cannot supply the database scope or a link.
+function openTools(user, sampleOnly) {
+  const { role } = user;
+  let tasks, visits;
+  const list = () =>
+    (visits ??= Visit.find({ ...scope(user), ...(sampleOnly ? { sample: true } : {}) })
+      .select(
+        'date time start patient doctor status checkedInAt draft.revision messages.sender followUp followUpOf outreach doses.id doses.at doses.status paymentMethod paymentStatus refundRequested',
+      )
+      .sort({ start: 1 })
+      .then(async (rows) => {
+        await linkRechecks(rows);
+        return rows;
+      }));
+  const care = () => (tasks ??= careTasks(user, sampleOnly));
+  const fromVisit = (v, path = 'visit/' + v.id) => ({
+    label: (role === 'patient' ? 'Dr. ' + v.doctor.name : v.patient.name) + ' · ' + v.date + ' ' + v.time,
+    path,
+  });
+  const staff = ['lab', 'pharmacy'].includes(role);
+  const fromTask = (t, item, tab) => ({
+    label: (role === 'patient' ? 'Dr. ' + t.doctor : t.patient) + ' · ' + t.status,
+    path: (staff ? 'home' : 'care') + '?view=' + tab + '&item=' + item,
+  });
+  async function run(key) {
+    if (['orders', 'labs', 'processing', 'rejected', 'verified'].includes(key)) {
+      const statuses = {
+        orders: ['ordered'],
+        processing: ['accepted', 'collected', 'processing'],
+        rejected: ['rejected'],
+        verified: ['verified'],
+        labs: role === 'patient' ? ['reviewed'] : ['verified', 'rejected'],
+      };
+      return (await care()).orders
+        .filter((t) => statuses[key].includes(t.status))
+        .map((t) => fromTask(t, t.id, 'labs'));
+    }
+    if (['ready', 'partial', 'held', 'pickup'].includes(key)) {
+      const status = { ready: 'ready', partial: 'partial', held: 'on hold' };
+      return (await care()).medicines
+        .filter((t) => (key === 'pickup' ? t.status !== 'fulfilled' : t.status === status[key]))
+        .map((t) => fromTask(t, t.visitId + '-' + t.index, 'pharmacy'));
+    }
+    const rows = await list();
+    if (key === 'reminders')
+      return rows.flatMap((v) =>
+        v.doses
+          .filter((d) => d.status === 'scheduled' && clinicDate(+d.at) === clinicDate())
+          .map((d) => ({
+            label:
+              'Reminder · ' +
+              d.at.toLocaleTimeString('en-IN', {
+                timeZone: 'Asia/Kolkata',
+                hour: '2-digit',
+                minute: '2-digit',
+              }),
+            path: 'medicines?entry=' + d.id,
+          })),
+      );
+    const predicate = {
+      upcoming: (v) => ['confirmed', 'in-progress'].includes(v.status),
+      waiting: (v) => v.status === 'confirmed' && !!v.checkedInAt,
+      payments: (v) =>
+        v.status === 'reserved' ||
+        (v.paymentMethod === 'desk' &&
+          v.paymentStatus === 'pending' &&
+          !['cancelled', 'missed'].includes(v.status)) ||
+        v.refundRequested,
+      drafts: (v) => !!v.draft,
+      messages: (v) =>
+        v.messages.length > 0 &&
+        v.messages.at(-1).sender !== role &&
+        ['confirmed', 'in-progress', 'completed'].includes(v.status),
+      rechecks: (v) => followUpFor(v)?.status === 'due',
+    }[key];
+    return rows
+      .filter(predicate)
+      .map((v) => fromVisit(v, key === 'messages' ? 'messages?visit=' + v.id : undefined));
+  }
+  return async (key) => {
+    const found = await run(key);
+    return {
+      key,
+      title: key === 'labs' && role === 'patient' ? 'Released results' : labels[key],
+      total: found.length,
+      sources: found.slice(0, 5),
+    };
+  };
+}
+
+async function briefing(user, focus, decide) {
+  const role = user.role;
+  const allowed = checks[role];
+  const started = Date.now();
+  const steps = [];
+  const cards = new Map();
+  const inspect = openTools(user, Boolean(decide));
+  async function read(names) {
+    for (const key of names) {
+      if (!cards.has(key)) cards.set(key, await inspect(key));
+    }
+  }
+  let first,
+    fallback = false;
+  if (decide) {
+    try {
+      const plan = await decide({ role, focus, step: 'plan', allowed, totals: {} });
+      const parsed = z.strictObject({ checks: z.array(z.enum(allowed)).min(1).max(8) }).parse(plan);
+      const chosen = [...new Set(parsed.checks)].slice(0, 3);
+      steps.push({ label: 'Selected read-only tools', keys: chosen });
+      await read(chosen);
+      const totals = Object.fromEntries([...cards].map(([key, c]) => [key, c.total]));
+      steps.push({ label: 'Checked the sample worklists', keys: chosen });
+      const follow = z
+        .strictObject({ first: z.enum(chosen), also: z.enum(allowed) })
+        .parse(await decide({ role, focus, step: 'focus', allowed, totals }));
+      first = follow.first;
+      await read([follow.also]);
+      steps.push({
+        label: 'Compared totals and linked the sources',
+        keys: [...new Set([first, follow.also])],
+      });
+    } catch {
+      fallback = true;
+      steps.push({ label: 'Planner unavailable. Using local checks.', keys: [] });
+    }
+  }
+  if (!decide || fallback) {
+    const shortlist =
+      focus === 'handoffs'
+        ? ['labs', 'pickup', 'rechecks', 'messages']
+        : focus === 'outstanding'
+          ? ['payments', 'held', 'drafts', 'partial', 'rejected']
+          : [];
+    await read([...shortlist.filter((k) => allowed.includes(k)), ...allowed]);
+    steps.push({ label: 'Checked local worklists', keys: allowed });
+  }
+  const rows = [...cards.values()];
+  if (first) rows.sort((a, b) => Number(b.key === first) - Number(a.key === first));
+  return {
+    engine: decide && !fallback ? model : 'local',
+    fallback,
+    sampleOnly: Boolean(decide),
+    focus,
+    cards: rows,
+    steps,
+    at: new Date(),
+    elapsedMs: Date.now() - started,
+  };
+}
+
+export function agentRoutes(api, { sandbox, agentDecide }) {
+  const limit = rateLimit({
+    windowMs: 60000,
+    limit: 12,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: 'Wait a minute before running another briefing.' },
+  });
+  api.post(
+    '/agent/briefing',
+    limit,
+    route(async (req, res) => {
+      const { focus, mode } = focusSchema.parse(req.body);
+      const external =
+        mode === 'examples' && sandbox && req.user.clinicDemo && req.user.role !== 'patient' && agentDecide;
+      res.json(await briefing(req.user, focus, external));
+    }),
+  );
+}

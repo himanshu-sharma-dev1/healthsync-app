@@ -162,8 +162,8 @@ export function Profile() {
               Reminder channel
               <select name="reminderChannel" defaultValue={me.reminderChannel || 'both'}>
                 <option value="in-app">HealthSync inbox only</option>
-                <option value="both">Inbox and sandbox email</option>
-                <option value="mail">Sandbox email only</option>
+                <option value="both">Inbox and test email</option>
+                <option value="mail">Test email only</option>
               </select>
             </label>
             <label>
@@ -189,7 +189,7 @@ export function Profile() {
             Visit and medicine times stay the same.
           </small>
           <small>
-            Booking updates, receipts and team messages remain available. Sandbox emails stay in the private
+            Booking updates, receipts and team messages remain available. Test emails stay in the private
             test mailbox.
           </small>
           <Problem error={error} />
@@ -382,6 +382,8 @@ export function People() {
     All: () => true,
     Doctors: (u) => u.role === 'doctor',
     Patients: (u) => u.role === 'patient',
+    Laboratory: (u) => u.role === 'lab',
+    Pharmacy: (u) => u.role === 'pharmacy',
     'Awaiting approval': (u) => u.role === 'doctor' && !u.isVerified && u.enabled,
     Suspended: (u) => !u.enabled,
   };
@@ -695,7 +697,7 @@ export function Deliveries() {
     <>
       <Heading
         title="Notification center"
-        sub="Sandbox email · The private mailbox accepts test mail. Nothing is delivered externally."
+        sub="Test email · The private mailbox accepts test mail. Nothing is delivered externally."
       />
       <Panel>
         <div className="tabs">

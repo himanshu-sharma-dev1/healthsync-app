@@ -45,7 +45,7 @@ const signal = z.union([
   }),
 ]);
 
-export function rooms(server, api, { sandbox, iceServers = [] }) {
+export function rooms(server, api, { sandbox, iceServers = [], basePath = '' }) {
   const occupants = new Map();
   const otherKey = (id, role) => id + ':' + (role === 'patient' ? 'doctor' : 'patient');
   const media = z.strictObject({ mic: z.boolean(), camera: z.boolean(), sharing: z.boolean() });
@@ -82,6 +82,7 @@ export function rooms(server, api, { sandbox, iceServers = [] }) {
   );
 
   const io = new Server(server, {
+    path: basePath + '/socket.io',
     serveClient: false,
     maxHttpBufferSize: 65000,
     transports: ['websocket'],

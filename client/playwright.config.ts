@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 const microphone = fileURLToPath(new URL('./e2e/fixtures/appointment.wav', import.meta.url));
 export default defineConfig({
-  testDir: './e2e',
+  testDir: process.env.TEST_CHECKOUT_CONTRACT === 'yes' ? './e2e-practice' : './e2e',
   workers: 1,
   retries: 0,
   timeout: 90000,

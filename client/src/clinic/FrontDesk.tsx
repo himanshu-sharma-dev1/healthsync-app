@@ -27,13 +27,14 @@ export function FrontDesk({ config, onLogin }: { config: Config; onLogin: (user:
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const t = useLanguage();
-  const { data: doctors, error } = useData<Listing[]>('/directory', 0, config.sandbox);
-  const directory = pathname === '/doctors' && config.sandbox;
+  const hasDirectory = !!(config.sandbox || config.hasDemo);
+  const { data: doctors, error } = useData<Listing[]>('/directory', 0, hasDirectory);
+  const directory = pathname === '/doctors' && hasDirectory;
   const home = pathname === '/';
   const target = new URLSearchParams(search).get('doctor');
   const portal = new URLSearchParams(search).get('portal');
   const selected = doctors?.find((d) => d.id === target);
-  const find = config.sandbox ? '/doctors' : '/login';
+  const find = hasDirectory ? '/doctors' : '/login';
   useEffect(() => {
     window.scrollTo(0, 0);
     document.title = home
@@ -78,8 +79,14 @@ export function FrontDesk({ config, onLogin }: { config: Config; onLogin: (user:
         <Welcome
           key={pathname + search}
           register={pathname === '/register'}
-          initialRole={!target && (portal === 'admin' || portal === 'doctor') ? portal : 'patient'}
+          initialRole={
+            !target &&
+            (portal === 'admin' || portal === 'doctor' || portal === 'lab' || portal === 'pharmacy')
+              ? portal
+              : 'patient'
+          }
           config={config}
+          explore={!!portal}
           selected={selected}
           onLogin={onLogin}
         />

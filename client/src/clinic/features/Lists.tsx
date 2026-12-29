@@ -1,3 +1,4 @@
+import { Briefing } from './Briefing';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, Bell, Check, ChevronRight, SendHorizontal, Sparkles } from 'lucide-react';
@@ -172,6 +173,9 @@ export function Alerts() {
 }
 const guides = {
   reports: 'View report',
+  start: 'Start a visit',
+  labwork: 'Open lab tests',
+  handoffs: 'Open prescription pickup',
   book: 'Find a doctor',
   profile: 'Reminder preferences',
   appointments: 'Open appointments',
@@ -190,8 +194,13 @@ export function Assistant() {
   const [replies, setReplies] = useState<{ question: string; answer: Reply }[]>([]);
   const { busy, error, run } = useAction();
   const examples = {
+    lab: [],
+    pharmacy: [],
     patient: [
       'My next appointment',
+      'How do I prepare my visit note?',
+      'My lab results',
+      'Prescription pickup',
       'Medication reminders',
       'Last prescription',
       'My latest instructions',
@@ -203,6 +212,8 @@ export function Assistant() {
     ],
     doctor: [
       'My patient queue',
+      'Reports waiting for my review',
+      'Pharmacy handoffs',
       'Which conversations need a reply?',
       'Appointments tomorrow',
       'Unsigned drafts',
@@ -212,6 +223,8 @@ export function Assistant() {
     ],
     admin: [
       'Clinic overview',
+      'Lab handoffs',
+      'Pharmacy handoffs',
       'Unresolved payments',
       'Cancelled appointments',
       'Upcoming appointments',
@@ -227,43 +240,46 @@ export function Assistant() {
     });
   return (
     <>
-      <Heading title="Clinic assistant" sub="Local record search · Read only" />
-      <Panel className="assistant">
-        <span className="tile">
-          <Sparkles />
-        </span>
-        <h2>What would you like to check?</h2>
-        <p>
-          Find visits and open work in your workspace. This assistant can’t diagnose, prescribe or change
-          records.
-        </p>
-        <form
-          className="composer"
-          onSubmit={(e) => {
-            e.preventDefault();
-            ask(question);
-          }}
-        >
-          <input
-            aria-label="Ask a question"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            maxLength={500}
-            placeholder="Ask about your clinic records"
-          />
-          <button className="primary" disabled={busy || !question.trim()} aria-label="Ask assistant">
-            <SendHorizontal />
-          </button>
-        </form>
-        <div className="wrap">
-          {examples[me.role].map((t) => (
-            <button className="secondary" key={t} disabled={busy} onClick={() => ask(t)}>
-              {t}
+      <Heading title="Clinic assistant" sub="Read-only checks with links to your records." />
+      <Briefing />
+      {examples[me.role].length > 0 && (
+        <Panel className="assistant">
+          <span className="tile">
+            <Sparkles />
+          </span>
+          <h2>What would you like to check?</h2>
+          <p>
+            Find visits and open work in your workspace. This assistant can’t diagnose, prescribe or change
+            records.
+          </p>
+          <form
+            className="composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              ask(question);
+            }}
+          >
+            <input
+              aria-label="Ask a question"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              maxLength={500}
+              placeholder="Ask about your clinic records"
+            />
+            <button className="primary" disabled={busy || !question.trim()} aria-label="Ask assistant">
+              <SendHorizontal />
             </button>
-          ))}
-        </div>
-        <Problem error={error} />
-      </Panel>
+          </form>
+          <div className="wrap">
+            {examples[me.role].map((t) => (
+              <button className="secondary" key={t} disabled={busy} onClick={() => ask(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+          <Problem error={error} />
+        </Panel>
+      )}
       {replies.map(({ question: q, answer }, i) => (
         <Panel key={i} title={q}>
           <p role="status">{answer.text}</p>
@@ -271,7 +287,15 @@ export function Assistant() {
           {answer.destination && (
             <button
               className="secondary spaced"
-              onClick={() => go(answer.destination! + (answer.date ? '?date=' + answer.date : ''))}
+              onClick={() =>
+                go(
+                  answer.destination === 'labwork'
+                    ? 'care?view=labs'
+                    : answer.destination === 'handoffs'
+                      ? 'care?view=pharmacy'
+                      : answer.destination! + (answer.date ? '?date=' + answer.date : ''),
+                )
+              }
             >
               {guides[answer.destination]}
               <ArrowUpRight />
@@ -281,7 +305,17 @@ export function Assistant() {
             <button
               className="item"
               key={s.id}
-              onClick={() => go((answer.topic === 'replies' ? 'messages?visit=' : 'visit/') + s.id)}
+              onClick={() =>
+                go(
+                  (answer.topic === 'pickup'
+                    ? 'care?view=pharmacy&item='
+                    : answer.topic === 'labs'
+                      ? 'care?view=labs&item='
+                      : answer.topic === 'replies'
+                        ? 'messages?visit='
+                        : 'visit/') + s.id,
+                )
+              }
             >
               {s.label}
               <ArrowUpRight />

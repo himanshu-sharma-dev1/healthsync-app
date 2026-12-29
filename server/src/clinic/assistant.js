@@ -1,4 +1,5 @@
 import express from 'express';
+import { careTasks } from './continuity.js';
 import { z } from 'zod';
 import { allow, check, route, clinicDate, nextDate } from './common.js';
 import { Visit, scope, loadVisit, audit, view, linkRechecks } from './visits.js';
@@ -32,17 +33,35 @@ const allowed = {
     'followup',
     'instructions',
     'booking',
+    'labs',
+    'pickup',
+    'intake',
     'join',
     'preferences',
     'replies',
   ],
-  doctor: ['upcoming', 'billing', 'records', 'followup', 'drafts', 'activity', 'reports', 'replies'],
-  admin: ['billing', 'cancellations', 'activity', 'upcoming', 'followup', 'reports'],
+  doctor: [
+    'labs',
+    'pickup',
+    'upcoming',
+    'billing',
+    'records',
+    'followup',
+    'drafts',
+    'activity',
+    'reports',
+    'replies',
+  ],
+  admin: ['labs', 'pickup', 'billing', 'cancellations', 'activity', 'upcoming', 'followup', 'reports'],
 };
 const guides = {
+  intake: {
+    destination: 'start',
+    text: 'Start with a note in your own words. You can ask for a local completeness check before choosing a doctor and time.',
+  },
   booking: {
     destination: 'book',
-    text: 'Choose a doctor, select a date and time, then add your reason for visiting. Reserve the slot and complete sandbox checkout within 15 minutes. Check your confirmation before joining.',
+    text: 'Choose a doctor, select a date and time, then add your reason for visiting. Reserve the slot and complete test checkout within 15 minutes. Check your confirmation before joining.',
   },
   join: {
     destination: 'appointments',
@@ -102,13 +121,18 @@ function answer(rows, role, topic, question) {
   // is too broad for questions about one prescription or unresolved payments.
   if (topic === 'billing' && /\b(unresolved|pending|issues?|unconfirmed)\b/i.test(question)) {
     title = 'Unresolved payments';
-    filter = (v) => v.status === 'reserved' && ['failed', 'review', 'pending'].includes(v.paymentStatus);
+    filter = (v) =>
+      (v.status === 'reserved' && ['failed', 'review', 'pending'].includes(v.paymentStatus)) ||
+      (v.paymentMethod === 'desk' &&
+        v.paymentStatus === 'pending' &&
+        !['cancelled', 'missed'].includes(v.status)) ||
+      v.refundRequested;
   } else if (
     topic === 'billing' &&
     /\b(receipts?|pay|paid|refunds?|refunded|how much|fees?)\b/i.test(question)
   ) {
     const refundsOnly = /\b(refunds?|refunded)\b/i.test(question) && !/\b(pay|paid)\b/i.test(question);
-    title = (refundsOnly ? 'Sandbox refunds' : 'Sandbox receipts') + (day ? ' on ' + day + ' IST' : '');
+    title = (refundsOnly ? 'Test refunds' : 'Test receipts') + (day ? ' on ' + day + ' IST' : '');
     const result = receiptSummary(rows, day, refundsOnly);
     matches = result.matches;
     totals = result.summary;
@@ -248,6 +272,39 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
       if (!allowed[req.user.role].includes(topic))
         return res.json(answer([], req.user.role, 'unknown', message));
       if (guides[topic]) return res.json({ topic, sources: [], ...guides[topic] });
+      if (topic === 'labs' || topic === 'pickup') {
+        const data = await careTasks(req.user);
+        const lab = topic === 'labs',
+          patient = req.user.role === 'patient';
+        const items = lab ? data.orders : data.medicines;
+        const isPending = (r) => (lab ? r.status !== 'reviewed' : r.status !== 'fulfilled');
+        const pending = items.filter(isPending);
+        const review = lab && req.user.role === 'doctor' && /review|pending/i.test(message);
+        const requested = review
+          ? items.filter((r) => ['verified', 'rejected'].includes(r.status))
+          : /pending|waiting|not been/i.test(message)
+            ? pending
+            : /released/i.test(message)
+              ? items.filter((r) => !isPending(r))
+              : items;
+        const text =
+          (lab ? 'Lab tests' : 'Prescription pickups') +
+          ' · ' +
+          items.length +
+          ' total, ' +
+          pending.length +
+          ' open. ' +
+          (review
+            ? requested.length + ' need your review.'
+            : patient && lab
+              ? 'Report text appears after doctor review.'
+              : 'Open a source for details.');
+        const sources = requested.slice(0, 8).map((row) => ({
+          id: lab ? row.id : row.visitId + '-' + row.index,
+          label: (patient ? 'Dr. ' + row.doctor : row.patient) + ' · ' + row.date + ' · ' + row.status,
+        }));
+        return res.json({ topic, text, sources, destination: lab ? 'labwork' : 'handoffs' });
+      }
       if (topic === 'reports') {
         const day = requestedDay(message);
         const report = await practiceReport(req.user, {
@@ -281,7 +338,8 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
         return;
       }
       const fields = {
-        billing: 'receipt.number receipt.amount receipt.paidAt receipt.refundedAt',
+        billing:
+          'receipt.number receipt.amount receipt.paidAt receipt.refundedAt paymentMethod refundRequested',
         medicines: 'doses.status doses.at',
         records: 'records.signedAt records.medicines.name',
         instructions: 'records.signedAt records.instructions records.revision',

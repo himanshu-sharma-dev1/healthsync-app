@@ -114,6 +114,8 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
   const { visits, me, go } = useClinic();
   const [params, setParams] = useSearchParams();
   const entry = embedded ? null : params.get('entry');
+  const fromVisit = embedded || entry ? null : params.get('visit');
+  const focused = entry || fromVisit;
   const { busy, error, run, clear } = useAction();
   const [filter, setFilter] = useState('Today');
   const [limit, setLimit] = useState(14);
@@ -141,7 +143,7 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
   const previous = all.filter((d) => dateInClinic(d.at) < today() && d.status === 'scheduled').length;
   const correction = all.find((d) => d.id === editing);
   const show = (next: string) => {
-    if (entry) setParams({}, { replace: true });
+    if (focused) setParams({}, { replace: true });
     setFilter(next);
     setLimit(14);
     clear();
@@ -159,24 +161,26 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
     });
   const list = entry
     ? all.filter((d) => d.id === entry)
-    : filter === 'Today'
-      ? todays
-      : filter === 'Week'
-        ? all.filter((d) => dateInClinic(d.at) === day)
-        : filter === 'History'
-          ? all.filter((d) => d.status !== 'scheduled').reverse()
-          : all.filter((d) => d.status === 'scheduled');
+    : fromVisit
+      ? all.filter((d) => d.visit === fromVisit && d.current)
+      : filter === 'Today'
+        ? todays
+        : filter === 'Week'
+          ? all.filter((d) => dateInClinic(d.at) === day)
+          : filter === 'History'
+            ? all.filter((d) => d.status !== 'scheduled').reverse()
+            : all.filter((d) => d.status === 'scheduled');
   const schedule = (
     <div>
-      {entry && (
+      {focused && (
         <div className="toolbar reminder-focus">
-          <h2>From your reminder</h2>
+          <h2>{entry ? 'From your reminder' : 'This prescription’s schedule'}</h2>
           <button className="link" onClick={() => show('Today')}>
             Show full schedule
           </button>
         </div>
       )}
-      {!entry && todays.length > 0 && (
+      {!focused && todays.length > 0 && (
         <div className="day-progress">
           <div className="wrap">
             <h3>Today · {when(today(), { day: 'numeric', month: 'short' })}</h3>
@@ -190,7 +194,7 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
           </small>
         </div>
       )}
-      {!entry && (
+      {!focused && (
         <div className="tabs dose-tabs">
           {['Today', 'Scheduled', 'Week', 'History'].map((t) => (
             <button key={t} aria-pressed={filter === t} onClick={() => show(t)}>
@@ -199,8 +203,8 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
           ))}
         </div>
       )}
-      {!entry && filter === 'Week' && <Week all={all} day={day} select={select} />}
-      {!entry && filter === 'Today' && previous > 0 && (
+      {!focused && filter === 'Week' && <Week all={all} day={day} select={select} />}
+      {!focused && filter === 'Today' && previous > 0 && (
         <button className="link spaced" onClick={() => show('Scheduled')}>
           Earlier unreported entries · {previous}
         </button>
@@ -212,13 +216,15 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
           title={
             entry
               ? 'This reminder is no longer active'
-              : filter === 'Today'
-                ? 'No medicines scheduled today'
-                : filter === 'Week'
-                  ? 'No doses on this day'
-                  : filter === 'Scheduled'
-                    ? 'No scheduled medicines'
-                    : 'No doses recorded yet'
+              : fromVisit
+                ? 'No reminders on the current prescription'
+                : filter === 'Today'
+                  ? 'No medicines scheduled today'
+                  : filter === 'Week'
+                    ? 'No doses on this day'
+                    : filter === 'Scheduled'
+                      ? 'No scheduled medicines'
+                      : 'No doses recorded yet'
           }
         >
           <small>
@@ -235,7 +241,7 @@ export function Medicines({ embedded = false }: { embedded?: boolean } = {}) {
             <b>{d.name}</b>
             <p>{d.instructions}</p>
             <small>
-              {!entry && filter === 'Week' ? time(d.at) : stamp(d.at)} IST
+              {!focused && filter === 'Week' ? time(d.at) : stamp(d.at)} IST
               {d.remindAt && d.remindAt !== d.at ? ' · Reminder ' + stamp(d.remindAt) : ''}
               {d.reportedAt ? ' · Reported ' + stamp(d.reportedAt) : ''}
               {d.status === 'scheduled' && dateInClinic(d.at) < today()

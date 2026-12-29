@@ -1,5 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
-import { api, appointment, token } from '../api';
+import { api, appointment, token, apiRoot } from '../api';
 
 export type MediaStatus = { mic: boolean; camera: boolean; sharing: boolean };
 
@@ -83,7 +83,12 @@ export class MediaRoom {
       appointmentId: this.id,
     });
     if (this.closed || !this.local) return;
-    const socket = io({ auth: { token: token(), id: this.id }, transports: ['websocket'], forceNew: true });
+    const socket = io({
+      path: apiRoot() + '/socket.io',
+      auth: { token: token(), id: this.id },
+      transports: ['websocket'],
+      forceNew: true,
+    });
     this.state('Joining room');
     this.socket = socket;
     const handler = (e: unknown) => this.fail(e instanceof Error ? e.message : 'Unable to connect media');

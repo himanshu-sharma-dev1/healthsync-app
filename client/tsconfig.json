@@ -13,5 +13,11 @@
     "jsx": "react-jsx",
     "verbatimModuleSyntax": true
   },
-  "include": ["src/clinic/**/*.ts", "src/clinic/**/*.tsx", "e2e/**/*.ts", "playwright.config.ts"]
+  "include": [
+    "src/clinic/**/*.ts",
+    "src/clinic/**/*.tsx",
+    "e2e/**/*.ts",
+    "e2e-practice/**/*.ts",
+    "playwright.config.ts"
+  ]
 }

@@ -55,6 +55,7 @@ test('return visits show linked signed sources, searchable records and exact pat
   await expect(patient.getByText('No matching records')).toBeVisible();
   await patient.getByRole('button', { name: 'Clear filters' }).click();
   await patient.getByLabel('Search signed records').fill('journal');
+  await expect(patient.locator('.dated-record mark').first()).toHaveText('journal');
   await expect(patient.getByRole('button', { name: 'Clear filters' })).toBeVisible();
   await expect(patient.getByText('A fictional evening journal was discussed.')).toBeVisible();
   expect(

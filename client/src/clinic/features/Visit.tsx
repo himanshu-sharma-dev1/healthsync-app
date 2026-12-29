@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CalendarCheck2, FileSignature, Plus, Sparkles, Trash2, Video } from 'lucide-react';
-import { api, appointment, today, useAction, useClinic, useData, when, stamp } from '../api';
+import { api, appointment, roomOpen, today, useAction, useClinic, useData, when, stamp } from '../api';
 import type { Visit, Background, Medicine, Draft } from '../types';
 import { Dialog, Panel, Problem, Timeline, VisitStatus } from '../ui';
 import { FollowUpCard } from './FollowUps';
@@ -8,6 +8,8 @@ import { VisitHeader } from '../portals/Home';
 import { Thread } from './Messages';
 import { Record, VisitHistory } from './History';
 import { Changes, NotePreview } from './NotePreview';
+import { ReviewChecks } from './Briefing';
+import { VisitOrders } from './Care';
 import { Checkout } from './Checkout';
 import { VisitPreparation, Presence, VisitProgress } from './VisitPreparation';
 
@@ -367,6 +369,7 @@ export function Editor({ v, done, inRoom = false }: { v: Visit; done: () => void
             </p>
             {signed && !newer && <Changes before={signed} after={form} />}
             <NotePreview note={form} />
+            {!newer && <ReviewChecks visitId={v.id} revision={form.revision} />}
             {newer ? (
               <Problem error="A newer version is available. Close this preview and compare versions." />
             ) : (
@@ -414,11 +417,12 @@ function BackgroundPanel({ v }: { v: Visit }) {
   );
 }
 export function VisitPage({ v }: { v: Visit }) {
-  const { me, go, edits } = useClinic();
+  const { me, go, edits, config } = useClinic();
   const [writing, setWriting] = useState(!!v.draft || edits.has(v.id));
   const { run, busy, error } = useAction();
   const [missed, setMissed] = useState(false);
-  const canJoin = ['in-progress', 'confirmed'].includes(v.status) && me.role !== 'admin';
+  const scheduled = ['in-progress', 'confirmed'].includes(v.status);
+  const canJoin = roomOpen(v, config) && me.role !== 'admin';
   const signed = v.records?.at(-1);
   return (
     <>
@@ -432,6 +436,15 @@ export function VisitPage({ v }: { v: Visit }) {
               <small>Video consultation · 30 min · #{v.id.slice(-8).toUpperCase()}</small>
               <VisitPreparation v={v} />
               {canJoin && <Presence id={v.id} />}
+              {scheduled && !roomOpen(v, config) && (
+                <p className="hint">
+                  {Date.now() < Date.parse(v.start)
+                    ? 'Check-in opens ' +
+                      stamp(new Date(Date.parse(v.start) - 3600000).toISOString()) +
+                      ' IST. The video room opens at the same time.'
+                    : 'The video window has ended. Contact reception to arrange another time.'}
+                </p>
+              )}
               {v.status === 'reserved' && (
                 <p>
                   {v.paymentStatus === 'review'
@@ -452,7 +465,7 @@ export function VisitPage({ v }: { v: Visit }) {
                 <Dialog title="Mark as missed?" close={() => setMissed(false)}>
                   <p>
                     Confirm the patient did not attend. This closes the video room and keeps the existing
-                    sandbox payment on record.
+                    payment on record.
                   </p>
                   <Problem error={error} />
                   <button
@@ -469,7 +482,7 @@ export function VisitPage({ v }: { v: Visit }) {
                   </button>
                 </Dialog>
               )}
-              {me.role === 'admin' && v.status === 'confirmed' && !v.checkedInAt && (
+              {me.role === 'admin' && roomOpen(v, config) && v.status === 'confirmed' && !v.checkedInAt && (
                 <button
                   className="secondary"
                   disabled={busy}
@@ -548,6 +561,7 @@ export function VisitPage({ v }: { v: Visit }) {
                 ))}
             </Panel>
           )}
+          {['completed', 'in-progress'].includes(v.status) && <VisitOrders v={v} />}
           {v.followUpOf && (
             <Panel title="Previous appointment">
               <button className="link" onClick={() => go('visit/' + v.followUpOf)}>
@@ -556,12 +570,12 @@ export function VisitPage({ v }: { v: Visit }) {
             </Panel>
           )}
           {v.followUp && <FollowUpCard v={v} embedded />}
-          {(canJoin || signed) && <Thread v={v} />}
+          {((scheduled && me.role !== 'admin') || signed) && <Thread v={v} />}
         </div>
         <div className="stack">
           {v.status !== 'reserved' && <Checkout v={v} />}
-          {me.role === 'doctor' && (canJoin || signed) && <VisitHistory v={v} />}
-          {me.role === 'doctor' && (canJoin || signed) && <BackgroundPanel v={v} />}
+          {me.role === 'doctor' && (scheduled || signed) && <VisitHistory v={v} />}
+          {me.role === 'doctor' && (scheduled || signed) && <BackgroundPanel v={v} />}
           <Panel title="Activity">
             <Timeline v={v} />
           </Panel>

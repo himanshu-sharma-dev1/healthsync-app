@@ -5,6 +5,9 @@ import { atClinic, clinicDate, displayUser, nextDate } from './common.js';
 import { plannedDoses, scheduleNext } from './records.js';
 import { nextOpening } from './scheduling.js';
 import { Visit } from './visits.js';
+import { examples } from './identity.js';
+import { newOrder } from './continuity.js';
+import { medicineKey } from './dispensing.js';
 
 const past = [
   {
@@ -97,11 +100,11 @@ function complete(visit, item, today) {
     medicines: [],
     followUp: '',
   };
-  if (item.key === 'review') {
+  if (item.key === 'review' || item.practice) {
     record.followUp = nextDate(today, 6);
     visit.followUp = { date: record.followUp, status: 'due', requestedAt: signedAt };
     record.medicines.push({
-      name: 'Example A',
+      name: item.medicine || 'Example A',
       instructions: 'Practice reminder only. This is not a real medicine.',
       start: nextDate(today, -1),
       times: ['09:00', '21:30'],
@@ -134,16 +137,12 @@ function complete(visit, item, today) {
   );
 }
 
-export async function addSampleVisits() {
-  // Never mix generated charges or bookings into a practice that is already in use.
-  if (await Visit.exists({})) return;
-  const personas = await User.find({ clinicDemo: true, enabled: true, isVerified: true });
+async function originalVisits(personas, today) {
   const find = (name, role) =>
     personas.find((u) => u.role === role && u.email === name + '@clinic.example.test');
   const maya = find('maya', 'patient');
-  if (!maya) return;
+  if (!maya) return [];
   const patient = displayUser(maya);
-  const today = clinicDate();
   const samples = [];
   for (const item of past) {
     const clinician = find(item.doctor, 'doctor');
@@ -180,6 +179,207 @@ export async function addSampleVisits() {
         ),
       );
   }
+  return samples;
+}
+
+function sampleOrder(v, status) {
+  const start = +v.records[0].signedAt;
+  const order = newOrder('Practice panel', v.doctor.name, new Date(start));
+  for (const step of ['accepted', 'collected', 'processing', 'verified', 'reviewed']) {
+    if (order.status === status) break;
+    const at = new Date(start + order.history.length * 60 * 60000);
+    const by = step === 'reviewed' ? v.doctor.name : 'Kavya Singh';
+    order.history.push({ status: step, at, by });
+    order.status = step;
+    order.updatedAt = at;
+    if (step === 'verified')
+      order.reports.push({
+        version: 1,
+        text: 'Sample report A. Fictional reference data for the review screen.',
+        at,
+        by,
+      });
+    if (step === 'reviewed')
+      order.reports[0].review = { at, by, comment: 'Reviewed together during the practice handoff.' };
+  }
+  v.orders.push(order);
+}
+
+const scenarios = [
+  ['daily routine', 'Bring your activity journal to the next visit.'],
+  ['travel plans', 'Add your travel dates to your next message.'],
+  ['sleep diary', 'Bring the diary and your list of questions.'],
+  ['work schedule', 'Choose a follow-up time that fits your shift.'],
+  ['exercise log', 'Share the dates you recorded before the next call.'],
+  ['previous visit paperwork', 'Check the documents attached to this visit.'],
+];
+
+function historySample(patient, doctor, i, today) {
+  const [subject, instructions] = scenarios[i % scenarios.length];
+  const date = nextDate(today, -2 - (i % 6));
+  const sample = paidVisit(
+    patient,
+    doctor,
+    'round-history',
+    date,
+    i < 12 ? '11:30' : '14:00',
+    'I have questions about my ' + subject + '.',
+    atClinic(nextDate(date, -1), '10:00'),
+  );
+  const v = sample.visit;
+  complete(
+    v,
+    {
+      summary:
+        'Reviewed the ' +
+        subject +
+        ' with ' +
+        patient.name.split(' ')[0] +
+        '. We agreed to revisit the notes at the next appointment.',
+      instructions,
+      practice: true,
+      medicine: 'Example ' + String.fromCharCode(65 + (i % 4)),
+    },
+    today,
+  );
+  const ask = 'Can I bring the notes about my ' + subject + ' to the follow-up?';
+  const at = new Date(+v.records[0].signedAt + 600000);
+  v.messages.push({ sender: 'patient', name: patient.name, body: ask, at });
+  if (i % 2 === 1)
+    v.messages.push({
+      sender: 'doctor',
+      name: doctor.firstName + ' ' + doctor.lastName,
+      body: 'Yes, please bring them along. You can also share a document before the visit.',
+      at: new Date(+at + 120000),
+    });
+  sampleOrder(v, ['verified', 'ordered', 'accepted', 'collected', 'processing', 'reviewed'][i % 6]);
+  const med = v.records[0].medicines[0];
+  if (i % 4 !== 0)
+    v.fills.push({
+      key: medicineKey(med),
+      line: 0,
+      revision: 1,
+      requestId: randomUUID(),
+      at,
+      by: 'Neel Roy',
+      ...(i % 4 === 3
+        ? { action: 'hold', reason: 'Awaiting sample stock' }
+        : { action: 'dispense', units: i % 4 === 1 ? 4 : 14 }),
+    });
+  return sample;
+}
+
+function nextSample(patient, doctor, i, today) {
+  const date = nextDate(today, 1 + (i % 5));
+  const sample = paidVisit(
+    patient,
+    doctor,
+    'round-booking',
+    date,
+    i < 12 ? '10:00' : '16:30',
+    'Follow-up on my previous visit.',
+    new Date(Date.now() - (i + 12) * 60000),
+  );
+  const v = sample.visit;
+  if (i === 1 || i === 5) {
+    v.paymentStatus = 'review';
+    v.status = 'reserved';
+    v.attempts[0].scenario = 'delayed';
+    v.receipt = undefined;
+    v.expiresAt = new Date(Date.now() + 900000);
+    v.events[1].action = 'Payment submitted';
+  } else if (i === 2) {
+    v.activeSlot = false;
+    v.paymentStatus = 'refunded';
+    v.status = 'cancelled';
+    v.receipt.refundedAt = new Date();
+    v.events.push(
+      { at: new Date(), action: 'Sandbox refund issued', by: patient },
+      { at: new Date(), action: 'Appointment cancelled', by: patient },
+    );
+  }
+  return sample;
+}
+
+export async function addSampleVisits() {
+  // Only upgrade the original fictional practice. A single ordinary visit disables backfill.
+  if (await Visit.exists({ $or: [{ sample: { $ne: true } }, { requestId: 'sample:round-history' }] }))
+    return;
+  const personas = await User.find({ clinicDemo: true, enabled: true, isVerified: true });
+  const group = (role) =>
+    examples
+      .filter((p) => p.role === role)
+      .map((p) => personas.find((u) => u.email === p.email && u.role === role));
+  const patients = group('patient'),
+    doctors = group('doctor');
+  const today = clinicDate();
+  const samples = (await Visit.exists({})) ? [] : await originalVisits(personas, today);
+  for (const [i, p] of patients.slice(1).entries()) {
+    const doctor = doctors[i % doctors.length];
+    if (!doctor || !p) continue;
+    const patient = displayUser(p);
+    samples.push(historySample(patient, doctor, i, today), nextSample(patient, doctor, i, today));
+    if (i < 10 && doctors[0]) {
+      const time = String(10 + Math.floor(i / 2)).padStart(2, '0') + (i % 2 ? ':30' : ':00');
+      const slot = paidVisit(
+        patient,
+        i < 6 ? doctors[0] : doctor,
+        'round-arrival',
+        today,
+        time,
+        'I have a question about the next appointment.',
+        atClinic(nextDate(today, -1), '12:00'),
+      );
+      const v = slot.visit;
+      if (i === 0 || i === 2 || i === 7) {
+        v.checkedInAt = new Date(Date.now() - (20 - i) * 60000);
+        v.events.push({ action: 'Patient checked in', at: v.checkedInAt, by: patient });
+      }
+      if (i === 0) {
+        v.status = 'in-progress';
+        v.draft = {
+          summary: 'Discussed the activity journal. Awaiting review.',
+          instructions: '',
+          revision: 1,
+          source: 'manual',
+        };
+        v.revision = 1;
+        v.events.push({ action: 'Consultation started', at: new Date(Date.now() - 480000), by: v.doctor });
+      }
+      samples.push(slot);
+    }
+    if (i === 3 || i === 8) {
+      const missed = paidVisit(
+        patient,
+        doctor,
+        'round-missed',
+        nextDate(today, -1),
+        '10:00',
+        'Recheck',
+        atClinic(nextDate(today, -3), '09:00'),
+      );
+      missed.visit.status = 'missed';
+      missed.visit.activeSlot = false;
+      missed.visit.events.push({
+        at: new Date(+missed.visit.start + 3600000),
+        action: 'Missed appointment recorded',
+        by: missed.visit.doctor,
+      });
+      samples.push(missed);
+    }
+  }
+  if (!samples.length) return;
+  // Preserve the signatures and receipts from the first version of the demo.
   await Charge.insertMany(samples.map((s) => s.charge));
   await Visit.insertMany(samples.map((s) => s.visit));
+  const review = await Visit.findOne({
+    sample: true,
+    requestId: 'sample:review',
+    revision: 1,
+    'orders.0': { $exists: false },
+  });
+  if (review) {
+    sampleOrder(review, 'reviewed');
+    await review.save();
+  }
 }

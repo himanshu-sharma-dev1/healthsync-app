@@ -33,7 +33,42 @@ const dose = new Schema(
   },
   { _id: false },
 );
+const review = new Schema({ by: String, at: Date, comment: String }, { _id: false });
+const report = new Schema(
+  { version: Number, text: String, reason: String, by: String, at: Date, review },
+  { _id: false },
+);
+const order = new Schema(
+  {
+    id: String,
+    test: String,
+    status: String,
+    orderedAt: Date,
+    updatedAt: Date,
+    reason: String,
+    reports: [report],
+    history: [new Schema({ status: String, by: String, at: Date, reason: String }, { _id: false })],
+  },
+  { _id: false },
+);
 export const careFields = {
+  fills: [
+    new Schema(
+      {
+        action: String,
+        requestId: String,
+        revision: Number,
+        line: Number,
+        key: String,
+        units: Number,
+        reason: String,
+        by: String,
+        at: Date,
+      },
+      { _id: false },
+    ),
+  ],
+  orders: [order],
   preparation: new Schema(
     { title: String, documentDate: String, reference: String, body: String, filedAt: Date },
     { _id: false },

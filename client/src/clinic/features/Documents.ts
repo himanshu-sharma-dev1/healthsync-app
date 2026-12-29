@@ -61,7 +61,7 @@ export async function download(selected: Visit, requested?: Signed, prescription
       : v.receipt?.refundedAt
         ? 'REFUNDED'
         : 'PAID';
-  doc.setProperties({ title, author: 'HealthSync sandbox' });
+  doc.setProperties({ title, author: 'HealthSync personal project' });
   let y = 0;
   function pageHeader() {
     doc.setFillColor('#111d33').rect(0, 0, 210, 30, 'F');
@@ -158,6 +158,8 @@ export async function download(selected: Visit, requested?: Signed, prescription
     section('Transaction');
     line('Receipt: ' + r.number, true);
     line('Transaction: ' + r.transaction);
+    line('Method: ' + (r.method?.toUpperCase() || 'LOCAL TEST'));
+    if (r.refundReference) line('Refund reference: ' + r.refundReference);
     line('Paid on ' + dated(r.paidAt));
     if (r.serviceDate !== v.date) line('Originally booked for ' + when(r.serviceDate));
     if (r.refundedAt) line('Refunded in full on ' + dated(r.refundedAt), true);
@@ -181,7 +183,7 @@ export async function download(selected: Visit, requested?: Signed, prescription
       .text('Net paid', 23, y + 6)
       .text(inr(r.refundedAt ? 0 : r.amount), 187, y + 6, { align: 'right' });
     y += 24;
-    line('Sandbox transaction. No real funds transferred.');
+    if (r.sandbox) line('Test transaction. No real funds transferred.');
   }
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
@@ -191,7 +193,7 @@ export async function download(selected: Visit, requested?: Signed, prescription
       .setTextColor('#536379')
       .setFont('helvetica', 'normal')
       .setFontSize(9)
-      .text('HEALTHSYNC    /    SYNTHETIC SANDBOX    /    NOT FOR CLINICAL USE', 18, 285)
+      .text('HEALTHSYNC    /    FICTIONAL DATA    /    NOT FOR CLINICAL USE', 18, 285)
       .text('Page ' + i + ' of ' + pages, 192, 285, { align: 'right' });
   }
   const prefix = record ? (prescriptionOnly ? 'prescription-' : 'visit-') + record.revision : 'receipt';

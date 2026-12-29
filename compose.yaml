@@ -1,6 +1,7 @@
 name: healthsync
 services:
   db:
+    container_name: SERV1161
     image: mongo:7.0
     command: ["mongod", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
     restart: unless-stopped
@@ -14,6 +15,7 @@ services:
       timeout: 8s
       retries: 5
   mail:
+    container_name: SERV1162
     image: axllent/mailpit:v1.27.8
     restart: unless-stopped
     networks: [records]
@@ -25,6 +27,8 @@ services:
       timeout: 4s
       retries: 4
   clinic:
+    container_name: SERV1163
+    image: serv1163:1.0.0
     build: .
     restart: unless-stopped
     init: true
@@ -48,6 +52,8 @@ services:
       retries: 5
       start_period: 10s
   assistant:
+    container_name: SERV1164
+    image: serv1164:1.0.0
     build: ./ai-service
     restart: unless-stopped
     networks: [edge]

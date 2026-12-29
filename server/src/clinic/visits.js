@@ -51,6 +51,8 @@ const schema = new Schema(
         {
           number: String,
           transaction: String,
+          method: String,
+          refundReference: String,
           sandbox: Boolean,
           amount: Number,
           currency: String,
@@ -63,6 +65,9 @@ const schema = new Schema(
     },
     checkedInAt: Date,
     expiresAt: Date,
+    paymentMethod: String,
+    refundRequested: Date,
+    checkout: new Schema({ attempt: String, session: String, startedAt: Date }, { _id: false }),
     events: [event],
   },
   { timestamps: true, optimisticConcurrency: true },
@@ -79,6 +84,10 @@ schema.index(
   { unique: true, partialFilterExpression: { activeSlot: true, followUpOf: { $type: 'string' } } },
 );
 schema.index({ nextReminder: 1 });
+schema.index(
+  { 'receipt.method': 1, 'receipt.transaction': 1 },
+  { unique: true, partialFilterExpression: { 'receipt.method': { $type: 'string' } } },
+);
 schema.index({ 'outbox.status': 1, 'outbox.due': 1 });
 schema.index({ 'patient.id': 1, requestId: 1 }, { unique: true });
 export const Visit = mongoose.model('ClinicVisit', schema);
@@ -166,6 +175,8 @@ export function view(visit, user) {
     version: visit.__v,
     checkedInAt: visit.checkedInAt,
     receipt: visit.receipt,
+    paymentMethod: visit.paymentMethod,
+    refundRequested: visit.refundRequested,
     followUp: followUpFor(visit),
     followUpOf: visit.followUpOf,
   };

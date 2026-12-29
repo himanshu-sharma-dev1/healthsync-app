@@ -1,0 +1,183 @@
+import { useState } from 'react';
+import { ArrowUpRight, ChevronRight, ListChecks, LoaderCircle, Sparkles } from 'lucide-react';
+import { api, stamp, title, useAction, useClinic, useData } from '../api';
+import { Panel, Problem } from '../ui';
+
+type Brief = {
+  focus: string;
+  engine: string;
+  fallback: boolean;
+  sampleOnly: boolean;
+  elapsedMs: number;
+  at: string;
+  steps: { label: string; keys: string[] }[];
+  cards: { title: string; key: string; total: number; sources: { label: string; path: string }[] }[];
+};
+const choices = [
+  ['shift', 'Overview'],
+  ['handoffs', 'Handoffs'],
+  ['outstanding', 'Outstanding work'],
+];
+export function Briefing() {
+  const { me, go, config } = useClinic();
+  const [focus, setFocus] = useState('shift');
+  const [useGemini, setGemini] = useState(false);
+  const [result, setResult] = useState<Brief>();
+  const { busy, error, run } = useAction();
+  const cloud = config.sandbox && me.demo && me.role !== 'patient' && config.agentPlanner;
+  const check = () =>
+    run(async () => {
+      setResult(undefined);
+      setResult(
+        await api<Brief>('/agent/briefing', { focus, mode: cloud && useGemini ? 'examples' : 'local' }),
+      );
+    });
+  return (
+    <Panel className="briefing">
+      <div className="brief-intro">
+        <span className="tile">
+          <Sparkles />
+        </span>
+        <div className="grow">
+          <h2>{me.role === 'patient' ? 'My care briefing' : 'Shift briefing'}</h2>
+          <p>Check open work, see what needs attention and jump to the original records.</p>
+        </div>
+        <div className="wrap">
+          <select
+            aria-label="Briefing focus"
+            value={focus}
+            disabled={busy}
+            onChange={(e) => {
+              setFocus(e.target.value);
+              setResult(undefined);
+            }}
+          >
+            {choices.map(([key, text]) => (
+              <option key={key} value={key}>
+                {text}
+              </option>
+            ))}
+          </select>
+          <button className="primary" disabled={busy} onClick={check}>
+            {busy ? <LoaderCircle className="spin" /> : <ListChecks />}
+            {busy ? 'Checking…' : 'Run briefing'}
+          </button>
+        </div>
+      </div>
+      {cloud && (
+        <div className="cloud-choice">
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={useGemini}
+              onChange={(e) => {
+                setGemini(e.target.checked);
+                setResult(undefined);
+              }}
+            />
+            Use Gemini 3.5 Flash-Lite for fictional samples only
+          </label>
+          <small>
+            For adult staff exploring the project. Only the role, selected focus, queue names and sample
+            counts go to Google. Leave this off for a local check that includes new visits.
+          </small>
+        </div>
+      )}
+      <Problem error={error} />
+      {busy && (
+        <p role="status" className="spaced">
+          Checking read-only worklists. No changes will be made.
+        </p>
+      )}
+      {result && (
+        <div className="brief-result" aria-live="polite">
+          <div className="wrap">
+            <b className="engine-label">{result.engine === 'local' ? 'Local checks' : result.engine}</b>
+            <small>
+              {result.sampleOnly ? 'Fictional samples only' : 'Your workspace'} · {stamp(result.at)} ·{' '}
+              {(result.elapsedMs / 1000).toFixed(2)}s
+            </small>
+          </div>
+          {result.fallback && (
+            <p>
+              Gemini was unavailable or returned an invalid step. Showing local checks for the example
+              cases.
+            </p>
+          )}
+          <div className="brief-cards">
+            {result.cards.map((c) => (
+              <div key={c.key}>
+                <strong>{c.total}</strong>
+                <h3>{c.title}</h3>
+                {c.sources.slice(0, 5).map((s, i) => (
+                  <button key={i} className="link" onClick={() => go(s.path)}>
+                    {s.label}
+                    <ArrowUpRight />
+                  </button>
+                ))}
+                {c.total > c.sources.length && <small>Showing the first {c.sources.length} matches.</small>}
+              </div>
+            ))}
+          </div>
+          <details>
+            <summary>How this was checked</summary>
+            {result.steps.map((step, i) => (
+              <div className="brief-step" key={i}>
+                <b>{step.label}</b>
+                <small>
+                  {step.keys
+                    .map((k) => result.cards.find((c) => c.key === k)?.title || title(k))
+                    .join(' · ')}
+                </small>
+              </div>
+            ))}
+            <small>
+              All counts and links come from local records. The assistant has read-only access and can’t
+              make care decisions.
+            </small>
+          </details>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+type Review = { revision: number; findings: { kind: string; text: string; sourceId?: string }[] };
+export function ReviewChecks({ visitId, revision }: { visitId: string; revision: number }) {
+  const { data, error, isFetching } = useData<Review>(
+    '/agent/visit/' + visitId + '/review?version=' + revision,
+    0,
+  );
+  const { go } = useClinic();
+  return (
+    <div className="review-checks">
+      <h3>
+        <ListChecks /> Prescription & note checks
+      </h3>
+      {isFetching ? (
+        <p>Checking this version…</p>
+      ) : error || data?.revision !== revision ? (
+        <Problem error="Checks unavailable for this version. Review the current record manually." />
+      ) : data.findings.length ? (
+        data.findings.map((r, i) => (
+          <div key={i} className="finding">
+            <mark>{r.text}</mark>
+            {r.sourceId && (
+              <button type="button" className="link" onClick={() => go('visit/' + r.sourceId)}>
+                Open signed visit
+                <ChevronRight />
+              </button>
+            )}
+          </div>
+        ))
+      ) : (
+        <p>No issues found by the limited checks.</p>
+      )}
+      <small>
+        Checks exact allergy names, overlapping reminder times and missing fields. It does not evaluate
+        dosing, interactions or clinical safety. Review the source before signing.
+      </small>
+    </div>
+  );
+}

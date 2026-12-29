@@ -841,7 +841,9 @@ test(
     await act(doctor, id, 'draft', prior).expect(200);
     await act(doctor, id, 'sign', { revision: 2 }).expect(200);
     await act(doctor, id, 'draft', { ...prior, summary: 'Journal draft only', revision: 2 }).expect(200);
-    const { id: otherId } = (await api.get('/api/doctors').set(patient).expect(200)).body[1];
+    const { id: otherId } = (await api.get('/api/auth/me').set(otherDoctor).expect(200)).body;
+    const directory = (await api.get('/api/doctors').set(patient).expect(200)).body;
+    assert.ok(directory.some((d) => d.id === otherId && d.name === 'Ishaan Mehta'));
     const extra = (
       await book(patient, { ...(await selection(patient, 42)), doctorId: otherId }).expect(201)
     ).body.appointment;

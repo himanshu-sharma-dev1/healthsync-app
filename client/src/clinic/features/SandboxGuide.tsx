@@ -6,12 +6,7 @@ import type { Role } from '../types';
 
 const guides: Record<Role, [string, string, string, string][]> = {
   patient: [
-    [
-      'Book a visit',
-      'Choose one of the three demo doctors, reserve a time and try sandbox checkout.',
-      'Find a doctor',
-      'book',
-    ],
+    ['Book a visit', 'Choose a doctor, reserve a time and try a test payment.', 'Find a doctor', 'book'],
     [
       'Prepare and join',
       'Add a fictional reason for the visit, check in and join video. In the other tab, sign in as the same doctor.',
@@ -45,10 +40,26 @@ const guides: Record<Role, [string, string, string, string][]> = {
       'follow-ups',
     ],
   ],
+  lab: [
+    [
+      'Process an order',
+      'Choose a pending order, record collection, then enter and verify the example result.',
+      'Open worklist',
+      'home',
+    ],
+  ],
+  pharmacy: [
+    [
+      'Review a prescription',
+      'Record a partial handoff or mark an item as waiting for stock.',
+      'View prescriptions',
+      'home',
+    ],
+  ],
   admin: [
     [
       'Book at reception',
-      'Find or register a fictional patient, select a slot and collect the sandbox payment.',
+      'Find or register a fictional patient, select a slot and collect a test payment.',
       'Reception',
       'reception',
     ],
@@ -71,7 +82,7 @@ export function SandboxGuide() {
   const [show, setShow] = useState(false);
   if (!config.sandbox || !me.demo) return null;
   const next = upcoming(visits)[0];
-  const portals: Role[] = ['patient', 'doctor', 'admin'];
+  const portals: Role[] = ['patient', 'doctor', 'admin', 'lab', 'pharmacy'];
   return (
     <>
       <button className="link demo-help" onClick={() => setShow(true)}>
@@ -81,7 +92,9 @@ export function SandboxGuide() {
       {show && (
         <Dialog title="Try a visit together" close={() => setShow(false)}>
           <div className="stack demo-steps">
-            <p>Use fictional details. The three workspaces share bookings. No real money changes hands.</p>
+            <p>
+              Use fictional details. The five roles share a fictional clinic. No real money changes hands.
+            </p>
             {next && (
               <button className="guide-next" onClick={() => open(next)}>
                 <b>{me.role === 'patient' ? 'Dr. ' + next.doctor.name : next.patient.name}</b>

@@ -24,7 +24,7 @@ function calendar(v: Visit) {
     'DTEND:' + utc(start + 30 * 60000),
     'CLASS:PRIVATE',
     'SUMMARY:HealthSync video visit',
-    'DESCRIPTION:Open the HealthSync portal to join. This is a sandbox appointment.',
+    'DESCRIPTION:Open the HealthSync portal to join. Personal project.',
     'URL:' + location.origin + '/patient/visit/' + v.id,
     'END:VEVENT',
     'END:VCALENDAR',
@@ -136,7 +136,7 @@ export function VisitProgress({ v }: { v: Visit }) {
           <h3>{v.status === 'expired' ? 'The payment window ended' : 'This appointment was cancelled'}</h3>
           <p>
             {v.paymentStatus === 'refunded'
-              ? 'The full sandbox refund is on the receipt.'
+              ? 'The full test refund is on the receipt.'
               : 'The time slot has been released.'}
           </p>
         </div>
@@ -158,8 +158,11 @@ export function VisitProgress({ v }: { v: Visit }) {
         : v.status === 'in-progress'
           ? 2
           : 3;
+  const dueAtDesk = v.paymentMethod === 'desk' && v.paymentStatus === 'pending';
+  const finished = (step: number) =>
+    step === 0 ? v.paymentStatus === 'paid' : step < stage || v.status === 'completed';
   const steps = [
-    'Payment',
+    dueAtDesk ? 'Due at desk' : 'Payment',
     'Check-in',
     'Consultation',
     me.role === 'admin' ? 'Completion' : 'Visit record',
@@ -170,9 +173,9 @@ export function VisitProgress({ v }: { v: Visit }) {
         <li
           key={label}
           aria-current={i === stage ? 'step' : undefined}
-          className={i < stage || v.status === 'completed' ? 'finished' : ''}
+          className={finished(i) ? 'finished' : ''}
         >
-          <span aria-hidden="true">{i < stage || v.status === 'completed' ? '✓' : i + 1}</span>
+          <span aria-hidden="true">{finished(i) ? '✓' : i + 1}</span>
           <small>{label}</small>
         </li>
       ))}

@@ -38,6 +38,13 @@ class AssistantTests(unittest.TestCase):
             ("patient", "Should I double my dose?", "unknown"),
             ("patient", "What is the dosage for a headache?", "unknown"),
             ("patient", "Can you predict the weather?", "unknown"),
+            ("patient", "What are my lab results?", "labs"),
+            ("doctor", "Reports waiting for my review", "labs"),
+            ("admin", "Lab handoffs", "labs"),
+            ("patient", "Prescription pickup", "pickup"),
+            ("patient", "What does my lab result mean?", "unknown"),
+            ("patient", "Should I change my medication?", "unknown"),
+            ("patient", "How do I prepare my visit note?", "intake"),
         ]
         for role, question, expected in cases:
             with self.subTest(question=question):

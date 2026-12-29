@@ -1,4 +1,4 @@
-export type Role = 'patient' | 'doctor' | 'admin';
+export type Role = 'patient' | 'doctor' | 'admin' | 'lab' | 'pharmacy';
 export type Person = { id: string; name: string; role: Role };
 export type Hours = { opens: string; closes: string; days: number[]; leave: string[] };
 export type Background = { allergies: string[]; conditions: string[]; medicalHistory: string };
@@ -22,7 +22,16 @@ export type User = Person &
 export type Listing = Person & { specialty: string; experience: number; language: string; fee: number };
 export type Doctor = Listing & { hours: Hours };
 export type Account = User & { enabled: boolean; isVerified: boolean };
-export type Config = { sandbox: boolean; requiresAccess: boolean; zone: string };
+export type Config = {
+  sandbox: boolean;
+  hasDemo?: boolean;
+  agentPlanner?: boolean;
+  requiresAccess: boolean;
+  zone: string;
+  testPayments?: boolean;
+  onlinePayment?: boolean;
+  profiles?: { role: Role; name: string; specialty?: string }[];
+};
 export type Medicine = { name: string; instructions: string; start: string; days: number; times: string[] };
 export type Draft = {
   summary: string;
@@ -53,6 +62,8 @@ export type Receipt = {
   serviceDate: string;
   refundedAt?: string;
   transaction: string;
+  method?: 'cash' | 'card' | 'upi' | 'razorpay';
+  refundReference?: string;
   sandbox: boolean;
 };
 export type Visit = {
@@ -71,6 +82,8 @@ export type Visit = {
   amount: number;
   paymentStatus: 'paid' | 'pending' | 'failed' | 'review' | 'refunded';
   receipt?: Receipt;
+  paymentMethod?: 'desk' | 'razorpay';
+  refundRequested?: string;
   status: 'reserved' | 'confirmed' | 'in-progress' | 'completed' | 'cancelled' | 'missed' | 'expired';
   events: { action: string; by: Person; at: string; detail?: string }[];
   symptoms?: string;

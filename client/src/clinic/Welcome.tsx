@@ -1,7 +1,16 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, Check, HeartPulse, ShieldCheck, Stethoscope, LockKeyhole } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  HeartPulse,
+  ShieldCheck,
+  Stethoscope,
+  LockKeyhole,
+  FlaskConical,
+  Pill,
+} from 'lucide-react';
 import { api, saveSession, useAction } from './api';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Avatar, Problem } from './ui';
 import { useLanguage } from './Preferences';
 import illustration from '../assets/images/hero_illustration_1768411058198.png';
@@ -27,26 +36,38 @@ function roleChoices(t: (en: string, hi: string) => string) {
       ShieldCheck,
       t('Manage the clinic and payments', 'क्लिनिक और भुगतान का प्रबंधन'),
     ],
+    [
+      'lab',
+      t('Laboratory', 'प्रयोगशाला'),
+      FlaskConical,
+      t('Collect samples and verify reports', 'नमूने और रिपोर्ट'),
+    ],
+    ['pharmacy', t('Pharmacy', 'फार्मेसी'), Pill, t('Track prescription pickup', 'दवाएँ दें')],
   ] as const;
 }
 export function Welcome({
   config,
   register,
   initialRole,
+  explore,
   selected,
   onLogin,
 }: {
   config: Config;
   register: boolean;
   initialRole: Role;
+  explore?: boolean;
   selected?: Listing;
   onLogin: (u: User) => void;
 }) {
   const t = useLanguage();
   const roles = roleChoices(t);
+  const navigate = useNavigate();
   const [recover, setRecover] = useState(false);
   const [role, setRole] = useState<Role>(initialRole);
-  const [tab, setTab] = useState(register ? 'Register' : config.sandbox ? 'Sandbox' : 'Sign in');
+  const [tab, setTab] = useState(
+    register ? 'Register' : config.sandbox || (config.hasDemo && explore) ? 'Sandbox' : 'Sign in',
+  );
   const { run, busy, error, clear } = useAction();
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -55,18 +76,27 @@ export function Welcome({
     const access = String(fields.access || '').trim();
     delete fields.access;
     run(async () => {
+      const demo = path === 'demo' && Boolean(config.hasDemo);
+      const root = demo ? '/demo' : '';
+      const list =
+        demo && selected ? await api<Listing[]>('/directory', undefined, 'GET', undefined, root) : [];
       const { token, user } = await api<{ user: User; token: string }>(
         '/auth/' + path,
         path === 'demo' ? { role, index: Number(fields.index || 0) } : fields,
         'POST',
         access,
+        root,
       );
-      saveSession(token);
+      saveSession(token, demo);
+      if (demo && selected) {
+        const match = list.find((d) => d.name === selected.name && d.specialty === selected.specialty);
+        navigate(match ? '/login?doctor=' + match.id : '/login', { replace: true });
+      }
       onLogin(user);
     });
   }
   const labels: Record<string, string> = {
-    Sandbox: t('Sandbox', 'डेमो'),
+    Sandbox: t('Explore clinic', 'डेमो'),
     'Sign in': t('Sign in', 'लॉग इन'),
     Register: t('Register', 'पंजीकरण'),
   };
@@ -96,15 +126,23 @@ export function Welcome({
                   : t('Welcome back', 'फिर से स्वागत है')}
             </h2>
             <p>
-              {config.sandbox
+              {tab === 'Sandbox'
                 ? t(
-                    'Private demo · Use fictional information only.',
+                    'Explore fictional cases. Open each role in a separate tab.',
                     'निजी डेमो · केवल काल्पनिक जानकारी का उपयोग करें।',
                   )
-                : t('Sign in with your clinic account.', 'अपने क्लिनिक खाते से लॉग इन करें।')}
+                : t(
+                    'Use your clinic account or explore a fictional case.',
+                    'अपने क्लिनिक खाते से लॉग इन करें।',
+                  )}
             </p>
             <div className="tabs">
-              {[...(config.sandbox ? ['Sandbox'] : []), 'Sign in', 'Register'].map((key) => (
+              {[
+                ...(config.sandbox ? ['Sandbox'] : []),
+                'Sign in',
+                ...(config.hasDemo ? ['Sandbox'] : []),
+                'Register',
+              ].map((key) => (
                 <button
                   key={key}
                   aria-pressed={key === tab}
@@ -149,23 +187,28 @@ export function Welcome({
                           <Icon />
                         </span>
                         <span className="grow">
-                          <b>
-                            {label}
-                            {t(' portal', ' पोर्टल')}
-                          </b>
+                          <b>{key === 'lab' ? t('Lab', 'जाँच') : label}</b>
                           <small>{help}</small>
                         </span>
                         <span className="radio">{role === key && <Check size={14} />}</span>
                       </button>
                     ))}
                   </div>
-                  {role === 'doctor' && (
+                  {(role === 'doctor' || role === 'patient') && (
                     <label>
-                      {t('Demo clinician', 'डेमो डॉक्टर')}
-                      <select name="index">
-                        <option value="0">Dr. Aditi Rao</option>
-                        <option value="1">Dr. Ishaan Mehta</option>
-                        <option value="2">Dr. Leela Nair</option>
+                      {role === 'doctor'
+                        ? t('Demo clinician', 'डेमो डॉक्टर')
+                        : t('Demo patient', 'डेमो मरीज़')}
+                      <select name="index" key={role}>
+                        {config.profiles
+                          ?.filter((p) => p.role === role)
+                          .map((p, i) => (
+                            <option value={i} key={p.name}>
+                              {role === 'doctor' ? 'Dr. ' : ''}
+                              {p.name}
+                              {p.specialty ? ' · ' + p.specialty : ''}
+                            </option>
+                          ))}
                       </select>
                     </label>
                   )}
@@ -218,7 +261,9 @@ export function Welcome({
                 {busy
                   ? 'Opening…'
                   : tab === 'Sandbox'
-                    ? t('Open sandbox', 'डेमो खोलें')
+                    ? config.hasDemo
+                      ? t('Open workspace', 'कार्यस्थान खोलें')
+                      : t('Open sandbox', 'डेमो खोलें')
                     : tab === 'Register'
                       ? t('Create account', 'खाता बनाएँ')
                       : t('Sign in', 'लॉग इन')}
@@ -233,8 +278,8 @@ export function Welcome({
             <small className="footnote">
               <LockKeyhole size={14} />
               {tab === 'Sandbox'
-                ? t('Open a separate tab for each role.', 'हर भूमिका अलग टैब में खोलें।')
-                : 'Patient, doctor and administrator workspaces are separate.'}
+                ? t('Use fictional information only.', 'हर भूमिका अलग टैब में खोलें।')
+                : 'Individual accounts keep separate records from the example clinic.'}
             </small>
           </>
         )}
@@ -251,7 +296,7 @@ function Reset({ done }: { done: () => void }) {
       <h2>Reset password</h2>
       <p>
         Registered accounts only. Reset codes go to the clinic’s private test mailbox and expire in 15
-        minutes. Contact the sandbox operator for your code.
+        minutes. Contact the clinic operator for your code.
       </p>
       {step === 2 ? (
         <p role="status">Password updated. You can now sign in.</p>

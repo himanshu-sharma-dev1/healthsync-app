@@ -53,12 +53,42 @@ const profile = z
     { path: ['quietHours'] },
   );
 
-const examples = [
+export const examples = [
   ['patient', 'Maya', 'Shah'],
   ['doctor', 'Aditi', 'Rao', 'General medicine', 650, 12, 'English, Hindi'],
   ['doctor', 'Ishaan', 'Mehta', 'Dermatology', 800, 9, 'English, Hindi, Marathi'],
   ['doctor', 'Leela', 'Nair', 'Paediatrics', 700, 11, 'English, Malayalam'],
   ['admin', 'Vikram', 'Das'],
+  ['lab', 'Kavya', 'Singh'],
+  ['pharmacy', 'Neel', 'Roy'],
+  ['doctor', 'Anika', 'Kapoor', 'Cardiology', 1100, 14, 'English, Hindi'],
+  ['doctor', 'Dev', 'Menon', 'Orthopaedics', 950, 10, 'English, Tamil, Malayalam'],
+  ['doctor', 'Farah', 'Ali', 'Ophthalmology', 850, 8, 'English, Urdu, Hindi'],
+  ['doctor', 'Kunal', 'Sen', 'ENT', 700, 7, 'English, Bengali'],
+  ['doctor', 'Meera', 'Iyer', 'Nutrition', 550, 6, 'English, Tamil'],
+  ['doctor', 'Nikhil', 'Joshi', 'Neurology', 1200, 16, 'English, Marathi'],
+  ['doctor', 'Rhea', 'Bose', 'Family medicine', 650, 11, 'English, Bengali, Hindi'],
+  ['doctor', 'Samar', 'Khan', 'Physiotherapy', 600, 9, 'English, Hindi'],
+  ['doctor', 'Tara', 'Reddy', 'General medicine', 750, 13, 'English, Telugu'],
+  ...[
+    'Arjun Sethi',
+    'Diya Batra',
+    'Kabir Verma',
+    'Nina Thomas',
+    'Rohan Jain',
+    'Siya Patel',
+    'Vivaan Gupta',
+    'Zoya Mir',
+    'Amrita Bose',
+    'Imran Aziz',
+    'Priya Kumar',
+    'Yash Pandey',
+    'Ira Dutta',
+    'Harsh Joshi',
+    'Reva Suri',
+    'Manav Rao',
+    'Naina Das',
+  ].map((name) => ['patient', ...name.split(' ')]),
 ].map(([role, firstName, lastName, specialty, consultationFee, experience, language]) => ({
   role,
   firstName,
@@ -70,18 +100,33 @@ const examples = [
   email: firstName.toLowerCase() + '@clinic.example.test',
 }));
 
-export async function initIdentity(sandbox) {
+export async function initIdentity(sandbox, practiceAccounts) {
   await Promise.all([User.init(), Session.init(), Reset.init()]);
-  if (!sandbox) return;
-  for (const example of examples) {
-    if (await User.exists({ email: example.email })) continue;
-    await User.create({
-      ...example,
-      password: randomBytes(32).toString('hex'),
-      isVerified: true,
-      clinicDemo: true,
-    });
+  if (!sandbox) {
+    if (!practiceAccounts) return;
+    const existing = new Set(await User.distinct('email'));
+    for (const example of examples) {
+      const key = example.firstName.toLowerCase();
+      const email = key + '@practice.example.test';
+      if (existing.has(email) || !Object.hasOwn(practiceAccounts, key)) continue;
+      const password = z.string().min(16).max(72).parse(practiceAccounts[key]);
+      await User.create({ ...example, email, password, isVerified: true, clinicDemo: false });
+    }
+    return;
   }
+  const existing = new Set(await User.distinct('email', { email: { $in: examples.map((e) => e.email) } }));
+  await Promise.all(
+    examples
+      .filter((e) => !existing.has(e.email))
+      .map((example) =>
+        User.create({
+          ...example,
+          password: randomBytes(32).toString('hex'),
+          isVerified: true,
+          clinicDemo: true,
+        }),
+      ),
+  );
 }
 
 export function myProfile(user) {
@@ -129,7 +174,10 @@ async function issue(res, user, status = 200) {
   res.status(status).json({ token, user: myProfile(user) });
 }
 
-export function identityRoutes(api, { sandbox, accessCode, send }) {
+export function identityRoutes(
+  api,
+  { sandbox, accessCode, send, hasDemo = false, agentDecide, razorpay, testPayments = false },
+) {
   const limit = rateLimit({
     windowMs: 60000,
     limit: 60,
@@ -138,7 +186,23 @@ export function identityRoutes(api, { sandbox, accessCode, send }) {
     message: { message: 'Too many requests. Try again in a minute.' },
   });
   api.get('/config', (req, res) =>
-    res.json({ sandbox, zone: 'Asia/Kolkata', requiresAccess: !!accessCode }),
+    res.json({
+      sandbox,
+      hasDemo,
+      agentPlanner: !!(sandbox && agentDecide),
+      onlinePayment: !!razorpay,
+      testPayments: sandbox || testPayments,
+      zone: 'Asia/Kolkata',
+      requiresAccess: !!accessCode,
+      profiles:
+        sandbox || hasDemo
+          ? examples.map(({ role, firstName, lastName, specialty }) => ({
+              role,
+              name: firstName + ' ' + lastName,
+              specialty,
+            }))
+          : [],
+    }),
   );
   api.use(['/auth/demo', '/auth/register'], limit, (req, res, next) => {
     check(
@@ -153,7 +217,10 @@ export function identityRoutes(api, { sandbox, accessCode, send }) {
     route(async (req, res) => {
       check(sandbox, 404, 'Sandbox is disabled');
       const { role, index } = z
-        .object({ role: z.enum(['patient', 'doctor', 'admin']), index: z.number().int().min(0).default(0) })
+        .object({
+          role: z.enum(['patient', 'doctor', 'admin', 'lab', 'pharmacy']),
+          index: z.number().int().min(0).default(0),
+        })
         .parse(req.body);
       const example = examples.filter((e) => e.role === role)[index];
       check(example, 404, 'Example unavailable');
@@ -202,7 +269,7 @@ export function identityRoutes(api, { sandbox, accessCode, send }) {
         }
       }
       res.json({
-        message: 'Eligible accounts use the private sandbox mailbox. No external email is sent.',
+        message: 'Eligible accounts use the private test mailbox. No external email is sent.',
       });
     }),
   );
@@ -230,8 +297,17 @@ export function identityRoutes(api, { sandbox, accessCode, send }) {
     '/directory',
     route(async (req, res) => {
       // Only fictional clinicians are visible before sign-in.
-      if (!sandbox) return res.json([]);
-      const demo = await User.find({ role: 'doctor', clinicDemo: true, isVerified: true, enabled: true })
+      if (!sandbox && !hasDemo) return res.json([]);
+      const directory = sandbox
+        ? { clinicDemo: true }
+        : {
+            email: {
+              $in: examples
+                .filter((p) => p.role === 'doctor')
+                .map((p) => p.firstName.toLowerCase() + '@practice.example.test'),
+            },
+          };
+      const demo = await User.find({ role: 'doctor', ...directory, isVerified: true, enabled: true })
         .select('firstName lastName role specialty experience language consultationFee')
         .sort({ firstName: 1 });
       res.json(

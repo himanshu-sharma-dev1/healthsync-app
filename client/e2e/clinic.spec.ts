@@ -219,6 +219,8 @@ test('patient and doctor share an appointment with an independently scoped admin
   await patient.reload();
   await expect(patient.getByText('Sample A')).toHaveCount(0);
   await doctor.getByText('Review and sign').click();
+  await expect(doctor.getByRole('heading', { name: 'Prescription & note checks' })).toBeVisible();
+  await expect(doctor.locator('.review-checks mark').first()).toContainText('Confirm the history');
   await doctor.getByText('Sign and release').click();
   await expect(doctor.getByText('Signed record')).toBeVisible();
   await expect(doctor.getByText(/Reviewed assisted draft/)).toBeVisible();
@@ -234,6 +236,16 @@ test('patient and doctor share an appointment with an independently scoped admin
   expect(pdfContents).toContain('Sample A');
   expect(pdfContents).toContain('Signed by Dr. Aditi Rao');
   expect(pdfContents).toContain('Demonstration only');
+  await patient.getByRole('button', { name: 'View medicine schedule' }).click();
+  await expect(patient.getByText('This prescription’s schedule')).toBeVisible();
+  await expect(patient.locator('.item.dose')).toHaveCount(2);
+  await patient.reload();
+  await expect(patient.locator('.item.dose')).toHaveCount(2);
+  await patient.getByRole('button', { name: 'Show full schedule' }).click();
+  await expect(patient.getByText('This prescription’s schedule')).toHaveCount(0);
+  await patient.getByRole('link', { name: 'Dashboard', exact: true }).click();
+  await patient.getByRole('button', { name: 'Review care plan' }).click();
+  await expect(patient.getByText('Signed record', { exact: true })).toBeVisible();
   await expect.poll(() => Date.now(), { timeout: 10000 }).toBeGreaterThanOrEqual(doseAt);
   await patient.getByRole('link', { name: 'Medicines' }).click();
   await patient.getByRole('button', { name: 'Week', exact: true }).click();
