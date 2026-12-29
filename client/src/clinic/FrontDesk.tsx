@@ -15,7 +15,7 @@ import {
 import { useData } from './api';
 import { Avatar, Logo, Problem } from './ui';
 import { DisplayControls, useLanguage } from './Preferences';
-import { Directory } from './features/Booking';
+import { Directory } from './features/Directory';
 import { Welcome } from './Welcome';
 import type { Config, Listing, User } from './types';
 import consult from '../assets/images/hero_illustration_1768411058198.png';
@@ -72,7 +72,7 @@ export function FrontDesk({ config, onLogin }: { config: Config; onLogin: (user:
         <Landing find={find} doctor={doctors?.[0]} sandbox={config.sandbox} />
       ) : directory ? (
         <main className="shell directory">
-          <Directory doctors={doctors} onSelect={(id) => navigate('/login?doctor=' + id)} preview />
+          <Directory doctors={doctors} onSelect={(id) => navigate('/login?doctor=' + id)} />
           <Problem error={error?.message} />
         </main>
       ) : (

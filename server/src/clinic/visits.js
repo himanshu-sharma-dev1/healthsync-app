@@ -160,6 +160,8 @@ export function view(visit, user) {
   } = visit;
   const row = {
     id,
+    // Only the person who submitted this reservation needs to match a lost reply.
+    ...(!visit.sample && user.id && events[0]?.by?.id === user.id && { bookingReference: visit.requestId }),
     ...(visit.sample && { sample: true }),
     patient,
     doctor,

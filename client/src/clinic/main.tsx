@@ -13,7 +13,6 @@ import { Preferences } from './Preferences';
 import { AdminHome, DoctorHome, PatientHome } from './portals/Home';
 import { Booking } from './features/Booking';
 import { Reception } from './portals/Reception';
-import { Reports } from './portals/Reports';
 import { FollowUps } from './features/FollowUps';
 import { Patients } from './features/Patients';
 import { Alerts, Appointments, Assistant } from './features/Lists';
@@ -28,6 +27,7 @@ import './style.css';
 import './workspace.css';
 
 const Call = lazy(() => import('./features/Call').then((m) => ({ default: m.Call })));
+const Reports = lazy(() => import('./portals/Reports').then((m) => ({ default: m.Reports })));
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 function Content({ section, id }: { section: string; id?: string }) {
   const { me, visits, config } = useClinic();
@@ -83,7 +83,11 @@ function Content({ section, id }: { section: string; id?: string }) {
     case 'reception':
       return <Reception />;
     case 'reports':
-      return <Reports />;
+      return (
+        <Suspense fallback={<p>Loading reports…</p>}>
+          <Reports />
+        </Suspense>
+      );
     case 'patients':
       return <Patients />;
     case 'appointments':
@@ -127,16 +131,17 @@ function Workspace({ me, config, leave }: { me: User; config: Config; leave: () 
   // Tab memory only. Switching between the room and the visit must not erase work.
   const [edits] = useState(() => new Map<string, Draft>());
   const [messageDrafts] = useState(() => new Map<string, string>());
+  const [visitNote, setVisitNote] = useState('');
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (edits.size) {
+      if (edits.size || visitNote.trim()) {
         event.preventDefault();
         event.returnValue = true;
       }
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [edits]);
+  }, [edits, visitNote]);
   const navigate = useNavigate();
   const go = (path: string) => navigate('/' + me.role + '/' + path);
   const inConversation = ['call', 'messages', 'visit'].includes(section);
@@ -166,6 +171,8 @@ function Workspace({ me, config, leave }: { me: User; config: Config; leave: () 
         me,
         edits,
         messageDrafts,
+        visitNote,
+        setVisitNote,
         visits: visits.data || [],
         retryVisits: visits.isRefetchError
           ? () => void visits.refetch({ cancelRefetch: false })

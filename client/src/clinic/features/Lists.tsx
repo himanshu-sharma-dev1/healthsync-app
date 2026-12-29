@@ -1,4 +1,5 @@
 import { Briefing } from './Briefing';
+import { OpeningChoices, type Opening } from './OpeningAssistant';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, Bell, Check, ChevronRight, SendHorizontal, Sparkles } from 'lucide-react';
@@ -184,6 +185,7 @@ type Reply = {
   topic: string;
   text: string;
   quote?: string;
+  openings?: Opening[];
   date?: string;
   destination?: keyof typeof guides;
   sources: { id: string; label: string }[];
@@ -198,6 +200,7 @@ export function Assistant() {
     pharmacy: [],
     patient: [
       'My next appointment',
+      'Who has openings tomorrow afternoon?',
       'How do I prepare my visit note?',
       'My lab results',
       'Prescription pickup',
@@ -286,6 +289,13 @@ export function Assistant() {
         <Panel key={i} title={q}>
           <p role="status">{answer.text}</p>
           {answer.quote && <blockquote className="follow-info prose">{answer.quote}</blockquote>}
+          {answer.openings && answer.date && (
+            <OpeningChoices
+              rows={answer.openings}
+              date={answer.date}
+              select={(doctor, time, date) => go('book?' + new URLSearchParams({ doctor, date, time }))}
+            />
+          )}
           {answer.destination && (
             <button
               className="secondary spaced"

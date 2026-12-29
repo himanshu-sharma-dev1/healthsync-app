@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, type Dispatch, type SetStateAction } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Alert, Config, Draft, User, Visit } from './types';
 
@@ -81,6 +81,8 @@ export const Clinic = createContext<{
   config: Config;
   edits: Map<string, Draft>;
   messageDrafts: Map<string, string>;
+  visitNote: string;
+  setVisitNote: Dispatch<SetStateAction<string>>;
   alerts: Alert[];
   go: (path: string) => void;
   open: (v: Visit) => void;

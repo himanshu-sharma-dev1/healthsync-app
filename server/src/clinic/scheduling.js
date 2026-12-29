@@ -45,10 +45,13 @@ async function getDoctor(id) {
   check(doc, 404, 'Doctor unavailable');
   return doc;
 }
-function schedule(doctor, date) {
-  const { opens, closes, days, leave } = doctor.hours;
+function bookingDate(date) {
   const today = clinicDate();
   check(date >= today && date <= nextDate(today, 90), 400, 'Choose a date within 90 days');
+}
+function schedule(doctor, date) {
+  const { opens, closes, days, leave } = doctor.hours;
+  bookingDate(date);
   if (!days.includes(new Date(date).getUTCDay()) || leave.includes(date)) return [];
   const slots = [];
   for (let i = 0; i < 48; i++) {
@@ -71,18 +74,54 @@ export async function nextOpening(doctor, date, overlap) {
   }
   return null;
 }
+const lapsedHold = (now) => ({
+  status: 'reserved',
+  expiresAt: { $lte: now },
+  paymentStatus: { $in: ['pending', 'failed'] },
+});
+
+// A directory search and a single-doctor check use the same two calendars.
+// Ignore lapsed holds even between cleanup ticks without writing from the assistant.
+async function appointmentsForDay(doctors, date, patientId) {
+  const taken = await Visit.find({
+    date,
+    activeSlot: true,
+    $nor: [lapsedHold(new Date())],
+    $or: [{ 'doctor.id': { $in: doctors.map((d) => d.id) } }, { 'patient.id': patientId }],
+  })
+    .select('doctor.id patient.id time -_id')
+    .lean();
+  const patientBusy = new Set();
+  const doctorBusy = new Set();
+  for (const visit of taken) {
+    if (visit.patient.id === patientId) patientBusy.add(visit.time);
+    doctorBusy.add(visit.doctor.id + '/' + visit.time);
+  }
+  return doctors.map((doctor) => ({
+    doctor,
+    slots: schedule(doctor, date).filter(
+      (time) => !patientBusy.has(time) && !doctorBusy.has(doctor.id + '/' + time),
+    ),
+  }));
+}
+
+export async function directoryOpenings(date, patientId) {
+  bookingDate(date);
+  const doctors = await User.find({ role: 'doctor', enabled: true, isVerified: true })
+    .select('firstName lastName specialty language consultationFee hours')
+    .sort({ firstName: 1 });
+  return appointmentsForDay(doctors, date, patientId);
+}
+
 export async function expireReservations() {
   const now = new Date();
-  await Visit.updateMany(
-    { status: 'reserved', expiresAt: { $lte: now }, paymentStatus: { $in: ['pending', 'failed'] } },
-    {
-      $set: { status: 'expired', activeSlot: false },
-      $inc: { __v: 1 },
-      $push: {
-        events: { at: now, action: 'Reservation expired', by: { name: 'HealthSync', role: 'system' } },
-      },
+  await Visit.updateMany(lapsedHold(now), {
+    $set: { status: 'expired', activeSlot: false },
+    $inc: { __v: 1 },
+    $push: {
+      events: { at: now, action: 'Reservation expired', by: { name: 'HealthSync', role: 'system' } },
     },
-  );
+  });
 }
 function replay(res, previous, signature, user) {
   check(
@@ -100,6 +139,22 @@ export function schedulingRoutes(api, { sandbox }) {
         firstName: 1,
       });
       res.json(doctors.map(publicDoctor));
+    }),
+  );
+  api.get(
+    '/directory/openings',
+    allow('patient', 'admin'),
+    route(async (req, res) => {
+      const date = dateOnly.parse(req.query.date);
+      const reception = req.user.role === 'admin';
+      check(
+        reception || req.query.patientId === undefined,
+        403,
+        'Only reception may select another patient',
+      );
+      const patient = reception ? await receptionPatient(req.query.patientId) : req.user;
+      const day = await directoryOpenings(date, patient.id);
+      res.json(day.map(({ doctor, slots }) => ({ doctorId: doctor.id, slots })));
     }),
   );
   api.get(
@@ -121,13 +176,11 @@ export function schedulingRoutes(api, { sandbox }) {
         patientId = current.patient.id;
       }
       await expireReservations();
-      const slots = schedule(doctor, date);
+      const [{ slots: available }] = await appointmentsForDay([doctor], date, patientId);
       const overlap = {
         activeSlot: true,
         $or: [{ 'doctor.id': doctor.id }, { 'patient.id': patientId }],
       };
-      const busy = await Visit.distinct('time', { ...overlap, date });
-      const available = slots.filter((time) => !busy.includes(time));
       res.json({
         date,
         slots: available,

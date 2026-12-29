@@ -1,0 +1,208 @@
+.workspace .opening-day,
+.opening-actions,
+.opening-profile,
+.opening-results .split b,
+.opening-options small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workspace .opening-day {
+  padding: 4px;
+  border: var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.opening-day button,
+.opening-day input {
+  background: none;
+  font-size: 13px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 10px;
+}
+.opening-day button[aria-pressed='true'] {
+  color: white;
+  background: var(--gradient);
+}
+.opening-day input {
+  width: 150px;
+  padding-inline: 8px;
+  font-weight: 600;
+}
+.opening-filters {
+  display: grid;
+  grid-template-columns: minmax(205px, 1fr) 210px 200px;
+  gap: 12px;
+}
+.opening-filters .search input,
+.opening-filters select {
+  background: var(--surface);
+  height: 46px;
+  padding-block: 8px;
+}
+.opening-filters .search svg {
+  top: 13px;
+}
+.opening-results {
+  display: grid;
+  gap: 13px;
+}
+.opening-results > .split > .wrap svg,
+.opening-results > .split > .link svg,
+.opening-options small svg,
+.opening-actions svg,
+.opening-profile svg {
+  color: var(--brand);
+  width: 16px;
+  height: 16px;
+}
+.opening-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(336px, 42%);
+  gap: 24px;
+  padding: 20px 24px;
+  border: var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  align-items: center;
+}
+.opening-profile {
+  gap: 16px;
+}
+.opening-profile h2 {
+  font-size: 17px;
+  margin-bottom: 2px;
+}
+.opening-profile h2 svg {
+  vertical-align: -2px;
+}
+.opening-profile strong {
+  color: var(--brand);
+  font-size: 13px;
+}
+.opening-profile small {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+}
+.opening-options {
+  display: grid;
+  gap: 8px;
+}
+.opening-options strong {
+  font-size: 16px;
+}
+.opening-actions button:not(.link) {
+  background: var(--soft);
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--brand) 27%, var(--line));
+  border-radius: 10px;
+}
+.opening-actions .link {
+  margin-left: auto;
+  font-size: 13px;
+  gap: 4px;
+}
+.opening-actions button:not(.link):hover,
+.opening-day button[aria-pressed='false']:hover {
+  background: var(--tint);
+}
+@media (max-width: 1120px) {
+  .opening-row {
+    padding: 17px;
+    gap: 13px;
+  }
+  .opening-profile {
+    gap: 10px;
+  }
+  .opening-filters {
+    grid-template-columns: minmax(200px, 1fr) 185px 175px;
+  }
+}
+@media (max-width: 760px) {
+  .opening-row {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+  .opening-filters {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .opening-filters .search {
+    grid-column: 1/-1;
+  }
+  .opening-filters select {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .opening-options {
+    border-top: var(--border);
+    padding-top: 10px;
+  }
+  .opening-actions {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .opening-actions button:not(.link) {
+    padding: 10px;
+  }
+  .workspace .opening-day {
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+  .opening-day button {
+    padding-inline: 9px;
+  }
+  .opening-profile h2 {
+    font-size: 16px;
+  }
+}
+@media (max-width: 405px) {
+  .opening-actions button:not(.link) {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .opening-actions .link {
+    font-size: 12px;
+  }
+  .opening-day input {
+    width: 136px;
+  }
+}
+.opening-results > .split > .link {
+  flex-shrink: 0;
+}
+.opening-results > .split > .wrap {
+  gap: 5px 12px;
+}
+.time-choice small {
+  display: block;
+}
+.time-choice > b {
+  font-variant-numeric: tabular-nums;
+  color: var(--brand);
+}
+@media (max-width: 400px) {
+  .workspace .opening-day {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .workspace .opening-day button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  .workspace .opening-day input {
+    width: 126px;
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  .time-choice {
+    gap: 6px;
+    padding-inline: 2px;
+  }
+}

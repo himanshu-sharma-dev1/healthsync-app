@@ -4,6 +4,23 @@ from assistant import choose, prepare_note
 
 
 class AssistantTests(unittest.TestCase):
+    def test_checks_for_openings_are_distinct_from_existing_visits(self):
+        for question in (
+            "Which doctors are available tomorrow afternoon?",
+            "Who has openings tomorrow?",
+            "Is Dr. Rao free tomorrow after 3 pm?",
+            "Find a slot with Aditi Rao on 2027-03-01",
+            "Available appointments today",
+            "Any Hindi speaking doctors available today?",
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(choose("patient", question), "openings")
+                self.assertNotEqual(choose("admin", question), "openings")
+                self.assertNotEqual(choose("doctor", question), "openings")
+        self.assertEqual(choose("patient", "Who is my doctor tomorrow?"), "upcoming")
+        self.assertEqual(choose("patient", "How do I book an appointment?"), "booking")
+        self.assertEqual(choose("patient", "Should I change my dose before tomorrow's appointment?"), "unknown")
+
     def test_routes_to_permitted_sources(self):
         cases = [
             ("patient", "When can I see my doctor next?", "upcoming"),

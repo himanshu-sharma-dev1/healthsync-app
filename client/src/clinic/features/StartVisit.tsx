@@ -41,10 +41,9 @@ function Journey({ stage }: { stage: number }) {
 }
 export function StartVisit() {
   const [params, setParams] = useSearchParams();
-  const [text, setText] = useState('');
+  const { go, visitNote: text, setVisitNote: setText } = useClinic();
   const [review, setReview] = useState<Intake>();
   const { run, busy, error, clear } = useAction();
-  const { go } = useClinic();
   const editor = useRef<HTMLTextAreaElement>(null);
   const [prompt, choose] = useState<Omit<Item, 'quote'>>();
   const [reply, answer] = useState('');
@@ -76,12 +75,18 @@ export function StartVisit() {
               ? 'Your note will go to the doctor when you reserve a time.'
               : 'Add a reason before reserving your time.'}
           </span>
-          <button className="link" onClick={() => setParams({})}>
+          <button
+            className="link"
+            onClick={() => {
+              resetReview();
+              setParams({});
+            }}
+          >
             <ChevronLeft />
             Edit note
           </button>
         </div>
-        <Booking initialReason={text} onReasonChange={(value) => setText(value)} />
+        <Booking fromIntake />
       </>
     );
   return (
@@ -114,7 +119,7 @@ export function StartVisit() {
           />
           <div className="split">
             <small>
-              <ShieldCheck /> Stays in this tab until review or booking
+              <ShieldCheck /> Unsent notes clear on reload or sign-out
             </small>
             <small>{text.length} / 1200</small>
           </div>
@@ -136,11 +141,27 @@ export function StartVisit() {
             <button
               className="primary"
               disabled={!text.trim() || busy}
-              onClick={() => setParams({ choose: '1' })}
+              onClick={() => {
+                resetReview();
+                setParams({ choose: '1' });
+              }}
             >
               Choose a doctor
               <ArrowRight />
             </button>
+            {text && (
+              <button
+                className="link"
+                disabled={busy}
+                onClick={() => {
+                  setText('');
+                  resetReview();
+                  editor.current?.focus();
+                }}
+              >
+                Clear note
+              </button>
+            )}
           </div>
           <Problem error={error} />
         </Panel>

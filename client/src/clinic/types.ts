@@ -71,6 +71,7 @@ export type Receipt = {
 };
 export type Visit = {
   id: string;
+  bookingReference?: string;
   sample?: boolean;
   version: number;
   doctor: Person;

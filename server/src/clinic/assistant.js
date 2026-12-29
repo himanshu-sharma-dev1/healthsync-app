@@ -5,6 +5,7 @@ import { allow, check, route, clinicDate, nextDate } from './common.js';
 import { Visit, scope, loadVisit, audit, view, linkRechecks } from './visits.js';
 import { followUpFor } from './follow-ups.js';
 import { medicationAnswer } from './medication-answer.js';
+import { openingAnswer } from './opening-answer.js';
 import { practiceReport } from './reports.js';
 
 const tools = {
@@ -30,6 +31,7 @@ const allowed = {
     'followup',
     'instructions',
     'booking',
+    'openings',
     'labs',
     'pickup',
     'intake',
@@ -280,10 +282,21 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
   api.post(
     '/ai/chat',
     route(async (req, res) => {
-      const { message } = z.object({ message: z.string().trim().min(1).max(500) }).parse(req.body);
+      const { message, focus } = z
+        .object({ message: z.string().trim().min(1).max(500), focus: z.literal('openings').optional() })
+        .parse(req.body);
+      if (focus) check(req.user.role === 'patient', 403, 'Only patients can ask about their openings');
       const { topic } = await send('/choose', { question: message, role: req.user.role });
+      if (focus && topic !== focus)
+        return res.json({
+          topic: 'unknown',
+          openings: [],
+          sources: [],
+          text: 'This search checks appointment times only. Try “Who is available tomorrow?” or use the directory.',
+        });
       if (!allowed[req.user.role].includes(topic))
         return res.json(answer([], req.user.role, 'unknown', message));
+      if (topic === 'openings') return res.json(await openingAnswer(req.user.id, message));
       if (guides[topic]) return res.json({ topic, sources: [], ...guides[topic] });
       if (topic === 'labs' || topic === 'pickup') {
         const data = await careTasks(req.user);

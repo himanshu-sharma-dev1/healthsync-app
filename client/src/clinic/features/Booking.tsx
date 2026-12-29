@@ -1,84 +1,126 @@
 import { useEffect, useState } from 'react';
-import {
-  BadgeCheck,
-  CalendarPlus,
-  ChevronLeft,
-  Clock,
-  Search,
-  Video,
-  Languages,
-  BriefcaseMedical,
-} from 'lucide-react';
+import { CalendarPlus, Check, ChevronLeft, Clock, Video } from 'lucide-react';
 import { api, appointment, money, today, useAction, useClinic, useData, when } from '../api';
 import { useSearchParams } from 'react-router-dom';
-import { useLanguage } from '../Preferences';
-import type { Doctor, Visit, Listing, Person } from '../types';
+import { Directory, initialFilters } from './Directory';
+import type { Doctor, Visit, Person } from '../types';
 import { Avatar, Empty, Heading, Panel, Problem } from '../ui';
 
 export function Booking({
   reschedule,
   follow,
   forPatient,
-  initialReason,
-  onReasonChange,
+  fromIntake = false,
 }: {
   reschedule?: Visit;
   follow?: Visit;
   forPatient?: Person;
-  initialReason?: string;
-  onReasonChange?: (text: string) => void;
+  fromIntake?: boolean;
 }) {
-  const { open, go, me } = useClinic();
+  const { open, go, me, visitNote, setVisitNote, visits, retryVisits } = useClinic();
   const reception = me.role === 'admin';
   const patient = forPatient || follow?.patient || reschedule?.patient;
   const { data: doctors, error: loadError } = useData<Doctor[]>('/doctors');
   const [params, setParams] = useSearchParams();
   const id = reschedule?.doctor.id || follow?.doctor.id || params.get('doctor') || '';
-  const setId = (doctor: string) =>
-    setParams({
-      ...(forPatient ? { patient: forPatient.id } : {}),
-      ...(doctor ? { doctor } : {}),
-      ...(initialReason !== undefined ? { choose: '1' } : {}),
-    });
   const context = reschedule
     ? '&visitId=' + reschedule.id
     : reception && patient
       ? '&patientId=' + patient.id
       : '';
-  const [date, setDate] = useState(
-    follow?.followUp?.date && follow.followUp.date >= today() && follow.followUp.date <= today(90)
-      ? follow.followUp.date
-      : today(1),
+  const [filters, setFilters] = useState(initialFilters);
+  const preferredDay = follow?.followUp?.date;
+  const defaultDay =
+    preferredDay && preferredDay >= today() && preferredDay <= today(90) ? preferredDay : today(1);
+  const requestedDay = params.get('date') ?? defaultDay;
+  const date =
+    /^\d{4}-\d{2}-\d{2}$/.test(requestedDay) &&
+    Number.isFinite(Date.parse(requestedDay)) &&
+    new Date(requestedDay).toISOString().slice(0, 10) === requestedDay
+      ? requestedDay
+      : '';
+  const preferredTime = params.get('time') || '';
+  const time = date && /^([01][0-9]|2[0-3]):(00|30)$/.test(preferredTime) ? preferredTime : '';
+  const [followReason, setFollowReason] = useState(
+    follow?.status === 'missed' ? follow.symptoms || '' : 'Follow-up consultation',
   );
-  const [time, setTime] = useState('');
-  const [reason, setReason] = useState(
-    follow?.status === 'missed'
-      ? follow.symptoms || ''
-      : follow
-        ? 'Follow-up consultation'
-        : initialReason || '',
-  );
+  const reason = follow ? followReason : visitNote;
+  const setReason = follow ? setFollowReason : setVisitNote;
   const [key, setKey] = useState(() => crypto.randomUUID());
   const doctor = doctors?.find((d) => d.id === id);
   const {
     data: available,
     error: slotError,
     isLoading,
+    isFetching,
   } = useData<{ slots: string[]; nextAvailable?: { date: string; time: string } | null }>(
     '/doctors/' + id + '/availability?date=' + date + context,
     12000,
-    !!id && !!date,
+    !!id && !!date && date >= today() && date <= today(90),
   );
   const { run, busy, error, clear } = useAction();
   useEffect(() => {
     setKey(crypto.randomUUID());
   }, [date, time, reason, id]);
-  const slots = available?.slots || [];
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [id]);
+  // A successful hold may outlive its response. Match the refreshed list by
+  // this request, never by a doctor's name or a time someone else could take.
+  const saved =
+    !reschedule &&
+    error &&
+    visits.find((v) => v.bookingReference === key && v.patient.id === (reception ? patient?.id : me.id));
+  useEffect(() => {
+    if (!saved) return;
+    if (!reception && !follow) setVisitNote((current) => (current === reason ? '' : current));
+    open(saved);
+  }, [saved, open, reception, follow, setVisitNote, reason]);
+  if (!reschedule && error && retryVisits)
+    return (
+      <Panel title="Check your reservation">
+        <p>
+          We couldn’t confirm whether your time was saved. Reconnect and check before choosing another time.
+        </p>
+        <button className="primary spaced" disabled={busy} onClick={retryVisits}>
+          Check reservation
+        </button>
+      </Panel>
+    );
+  const slots = !slotError && date >= today() && date <= today(90) ? available?.slots || [] : [];
+  const choose = (day: string, at = '', doctor = id) => {
+    clear();
+    setParams(
+      {
+        ...(forPatient ? { patient: forPatient.id } : {}),
+        ...(doctor && !reschedule && !follow ? { doctor } : {}),
+        ...(fromIntake ? { choose: '1' } : {}),
+        date: day,
+        ...(at ? { time: at } : {}),
+      },
+      { replace: doctor === id },
+    );
+  };
   return (
     <>
       <Problem error={loadError?.message} />
       {!id ? (
-        <Directory doctors={doctors} onSelect={setId} />
+        <>
+          {!fromIntake && !reception && visitNote.trim() && (
+            <div className="intake-saved">
+              <Check />
+              <span className="grow">Your note is ready to review before booking.</span>
+              <button className="link" onClick={() => go('start')}>
+                Edit note
+              </button>
+            </div>
+          )}
+          <Directory
+            doctors={doctors}
+            onSelect={(doctor, at, day = date) => choose(day, at, doctor)}
+            calendar={{ date, context, filters, setFilters, onDate: (day) => choose(day) }}
+          />
+        </>
       ) : doctor ? (
         <>
           <Heading
@@ -99,11 +141,7 @@ export function Booking({
                 className="link"
                 onClick={() => {
                   if (reschedule || follow) open((reschedule || follow)!);
-                  else {
-                    setId('');
-                    setTime('');
-                    clear();
-                  }
+                  else choose(date, '', '');
                 }}
               >
                 <ChevronLeft />
@@ -123,45 +161,28 @@ export function Booking({
                   min={today()}
                   max={today(90)}
                   value={date}
-                  onChange={(e) => {
-                    clear();
-                    setTime('');
-                    setDate(e.target.value);
-                  }}
+                  onChange={(e) => choose(e.target.value)}
                 />
               </label>
               <div className="date-strip">
                 {Array.from({ length: 7 }, (_, i) => today(i)).map((day) => (
-                  <button
-                    key={day}
-                    aria-pressed={date === day}
-                    onClick={() => {
-                      clear();
-                      setTime('');
-                      setDate(day);
-                    }}
-                  >
+                  <button key={day} aria-pressed={date === day} onClick={() => choose(day)}>
                     <small>{when(day, { weekday: 'short' })}</small>
                     {day.slice(-2)}
                   </button>
                 ))}
               </div>
               <h3>Available times</h3>
-              {isLoading ? (
+              {date && (date < today() || date > today(90)) ? (
+                <Problem error="Choose a date within the next 90 days." />
+              ) : isLoading ? (
                 <p>Checking availability…</p>
               ) : slotError ? (
                 <Problem error={slotError.message} />
               ) : slots.length ? (
                 <div className="slots">
                   {slots.map((t) => (
-                    <button
-                      key={t}
-                      aria-pressed={t === time}
-                      onClick={() => {
-                        clear();
-                        setTime(t);
-                      }}
-                    >
+                    <button key={t} aria-pressed={t === time} onClick={() => choose(date, t)}>
                       {t}
                     </button>
                   ))}
@@ -173,9 +194,7 @@ export function Booking({
                     className="secondary"
                     onClick={() => {
                       const next = available.nextAvailable!;
-                      clear();
-                      setDate(next.date);
-                      setTime(next.time);
+                      choose(next.date, next.time);
                     }}
                   >
                     <CalendarPlus />
@@ -189,22 +208,26 @@ export function Booking({
                     : 'Choose a date to check availability.'}
                 </p>
               )}
-              {time && available && !slots.includes(time) && (
-                <p role="status" className="spaced">
-                  That slot just became unavailable. Select a new time.
-                </p>
-              )}
+              {time &&
+                !busy &&
+                !saved &&
+                available &&
+                !slotError &&
+                !isFetching &&
+                !slots.includes(time) && (
+                  <p role="status" className="spaced">
+                    That slot just became unavailable. Select a new time.
+                  </p>
+                )}
               {!reschedule && !reception && (
                 <label className="spaced">
                   Reason for visit
                   <textarea
+                    disabled={busy}
                     value={reason}
                     maxLength={1200}
                     rows={3}
-                    onChange={(e) => {
-                      setReason(e.target.value);
-                      onReasonChange?.(e.target.value);
-                    }}
+                    onChange={(e) => setReason(e.target.value)}
                     placeholder="What would you like to discuss? Use synthetic data."
                   />
                 </label>
@@ -245,7 +268,12 @@ export function Booking({
               <Problem error={error} />
               <button
                 className="primary wide spaced"
-                disabled={busy || !slots.includes(time) || (!reschedule && !reception && !reason.trim())}
+                disabled={
+                  busy ||
+                  isFetching ||
+                  !slots.includes(time) ||
+                  (!reschedule && !reception && !reason.trim())
+                }
                 onClick={() =>
                   run(async () => {
                     if (reschedule)
@@ -261,6 +289,8 @@ export function Booking({
                         requestId: key,
                         followUpOf: follow?.id,
                       });
+                      if (!reception && !follow)
+                        setVisitNote((current) => (current === reason ? '' : current));
                       open(result.appointment);
                     }
                   })
@@ -278,118 +308,6 @@ export function Booking({
           </button>
         </Empty>
       ) : null}
-    </>
-  );
-}
-
-export function Directory({
-  doctors,
-  onSelect,
-  preview = false,
-}: {
-  doctors?: Listing[];
-  onSelect: (id: string) => void;
-  preview?: boolean;
-}) {
-  const t = useLanguage();
-  const [search, setSearch] = useState('');
-  const [specialty, setSpecialty] = useState('');
-  const filtered = doctors?.filter(
-    (d) =>
-      (!specialty || d.specialty === specialty) &&
-      (d.name + ' ' + d.specialty + ' ' + d.language).toLowerCase().includes(search.trim().toLowerCase()),
-  );
-  const specialties = [...new Set(doctors?.map((d) => d.specialty))];
-  return (
-    <>
-      <div className="directory-heading">
-        <h1 className="gradient-text">{t('Find a doctor', 'डॉक्टर खोजें')}</h1>
-        <p>
-          {preview
-            ? t(
-                'Explore our demo clinicians. Sign in to see appointment times.',
-                'डेमो डॉक्टर चुनें। उपलब्ध समय देखने के लिए लॉग इन करें।',
-              )
-            : t(
-                '30-minute video visits · All times in IST',
-                '30 मिनट का वीडियो परामर्श बुक करें। सभी समय IST में हैं।',
-              )}
-        </p>
-      </div>
-      <div className="filters">
-        <div className="search">
-          <Search />
-          <input
-            type="search"
-            aria-label="Search doctors"
-            placeholder={t('Name, specialty or language', 'नाम, विशेषज्ञता या भाषा से खोजें')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <select aria-label="Specialty" value={specialty} onChange={(e) => setSpecialty(e.target.value)}>
-          <option value="">{t('All specialties', 'सभी विशेषताएँ')}</option>
-          {specialties.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
-      </div>
-      <div className="cards directory-cards">
-        {filtered?.map((d) => (
-          <Panel key={d.id} className="doctor-card">
-            <div className="doctor-art">
-              <Avatar name={d.name} size={96} />
-              <span title="Clinic approved">
-                <BadgeCheck />
-              </span>
-            </div>
-            <div className="doctor-info">
-              <h2>Dr. {d.name}</h2>
-              <p>{d.specialty}</p>
-              <div className="summary-line">
-                <BriefcaseMedical />
-                {d.experience} {t('years of experience', 'वर्ष का अनुभव')}
-              </div>
-              <div className="summary-line">
-                <Languages />
-                {d.language}
-              </div>
-              <div className="rule" />
-              <div className="split">
-                <small>{t('Consultation fee', 'परामर्श शुल्क')}</small>
-                <strong>{money(d.fee)}</strong>
-              </div>
-              <button
-                className="primary wide"
-                aria-label={'Choose ' + d.name}
-                onClick={() => onSelect(d.id)}
-              >
-                <CalendarPlus />
-                {t('Book appointment', 'अपॉइंटमेंट बुक करें')}
-              </button>
-            </div>
-          </Panel>
-        ))}
-      </div>
-      {!doctors ? (
-        <p>{t('Loading doctors…', 'डॉक्टर लोड हो रहे हैं…')}</p>
-      ) : (
-        filtered?.length === 0 && (
-          <Empty title={t('No matching doctors', 'कोई डॉक्टर नहीं मिला')}>
-            {(search || specialty) && (
-              <button
-                className="secondary"
-                onClick={() => {
-                  setSearch('');
-                  setSpecialty('');
-                }}
-              >
-                {t('Clear filters', 'फ़िल्टर हटाएँ')}
-              </button>
-            )}
-          </Empty>
-        )
-      )}
     </>
   );
 }

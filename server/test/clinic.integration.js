@@ -77,6 +77,7 @@ test('one reservation wins, retries are stable, and each portal sees the correct
   assert.equal(visit.amount, 65000);
   assert.equal(visit.specialty, 'General medicine');
   assert.equal(visit.paymentStatus, 'pending');
+  assert.equal((await visits(patients[i]))[0].bookingReference, slot.requestId);
   assert.equal((await book(patients[i], slot).expect(200)).body.appointment.id, visit.id);
   await book(patients[i], { ...slot, symptoms: 'Changed' }).expect(409);
   assert.equal((await visits(patients[1 - i])).length, 0);
@@ -86,9 +87,11 @@ test('one reservation wins, retries are stable, and each portal sees the correct
     signIn('admin'),
   ]);
   assert.equal((await visits(doctor))[0].id, visit.id);
+  assert.equal((await visits(doctor))[0].bookingReference, undefined);
   assert.equal((await visits(other)).length, 0);
   const [row] = await visits(admin);
   assert.equal(row.id, visit.id);
+  assert.equal(row.bookingReference, undefined);
   assert.equal(row.symptoms, undefined);
   assert.equal(row.clinical, undefined);
   await api
@@ -1038,3 +1041,104 @@ test('correcting a note retains a snooze and the original recheck even after its
   assert.equal(fresh.doses.length, 1);
   assert.notEqual(fresh.doses[0].id, entry.id);
 });
+
+test('directory times respect both calendars and reveal only openings to the patient or reception', async () => {
+  const [patient, other, admin, doctor] = await Promise.all([
+    register(),
+    register(),
+    signIn('admin'),
+    signIn('doctor'),
+  ]);
+  const day = nextDate(clinicDate(), 71);
+  const openings = (actor, query = {}) =>
+    api
+      .get('/api/directory/openings')
+      .set(actor)
+      .query({ date: day, ...query });
+  const before = (await openings(patient).expect(200)).body;
+  const [a, b] = before;
+  const time = a.slots.find((t) => b.slots.includes(t));
+  assert.ok(time);
+  const {
+    body: { appointment },
+  } = await book(patient, {
+    doctorId: a.doctorId,
+    date: day,
+    time,
+    symptoms: 'Private fictional note',
+    requestId: randomUUID(),
+  }).expect(201);
+  const own = (await openings(patient).expect(200)).body;
+  const theirs = (await openings(other).expect(200)).body;
+  for (const entry of own) {
+    assert.deepEqual(Object.keys(entry).sort(), ['doctorId', 'slots']);
+    assert.ok(!entry.slots.includes(time));
+    const response = await api
+      .get('/api/doctors/' + entry.doctorId + '/availability')
+      .set(patient)
+      .query({ date: day })
+      .expect(200);
+    assert.deepEqual(response.body.slots, entry.slots);
+  }
+  assert.ok(!theirs.find((r) => r.doctorId === a.doctorId).slots.includes(time));
+  assert.ok(theirs.find((r) => r.doctorId === b.doctorId).slots.includes(time));
+  const patientId = appointment.patient.id;
+  assert.deepEqual((await openings(admin, { patientId }).expect(200)).body, own);
+  await openings(other, { patientId }).expect(403);
+  await openings(admin, { patientId: a.doctorId }).expect(404);
+  await openings(admin).expect(400);
+  await openings(doctor).expect(403);
+  await openings(patient, { date: nextDate(clinicDate(), 91) }).expect(400);
+  await openings(patient, { date: '2027-02-30' }).expect(400);
+  await api
+    .patch('/api/appointments/' + appointment.id + '/cancel')
+    .set(patient)
+    .expect(200);
+  assert.deepEqual((await openings(patient).expect(200)).body, before);
+});
+
+test(
+  'patient assistant offers real times and never holds a slot or guesses a different request',
+  { skip: !process.env.TEST_ASSISTANT },
+  async () => {
+    const patient = await register();
+    const date = nextDate(clinicDate(), 75);
+    const message = 'Find a slot with Aditi Rao on ' + date;
+    const ask = async (question, actor = patient) =>
+      (await api.post('/api/ai/chat').set(actor).send({ message: question }).expect(200)).body;
+    const first = await ask(message);
+    assert.equal(first.topic, 'openings');
+    assert.equal(first.date, date);
+    assert.equal(first.destination, 'book');
+    assert.equal(first.openings.length, 1);
+    const [slot] = first.openings;
+    assert.deepEqual(slot, {
+      doctorId: slot.doctorId,
+      name: 'Aditi Rao',
+      specialty: 'General medicine',
+      fee: 65000,
+      time: '09:00',
+    });
+    assert.equal((await visits(patient)).length, 0);
+    const other = (await api.get('/api/doctors').set(patient)).body.find((d) => d.id !== slot.doctorId);
+    await book(patient, {
+      date,
+      time: slot.time,
+      doctorId: other.id,
+      requestId: randomUUID(),
+      symptoms: 'Other visit',
+    }).expect(201);
+    assert.equal((await ask(message)).openings[0].time, '09:30');
+    assert.deepEqual((await ask(message + ' at 09:00')).openings, []);
+    assert.equal((await ask('Is Dr. Rao free on ' + date + ' after 3 pm?')).openings[0].time, '15:30');
+    const afternoon = await ask('Which doctors are available tomorrow afternoon?');
+    assert.equal(afternoon.date, nextDate(clinicDate(), 1));
+    assert.ok(afternoon.openings.length > 0 && afternoon.openings.length <= 4);
+    assert.ok(afternoon.openings.every((o) => o.time >= '12:00' && o.time < '17:00'));
+    assert.deepEqual((await ask('Is Dr. Nobody available tomorrow?')).openings, []);
+    assert.deepEqual((await ask('Who has openings next Friday?')).openings, []);
+    assert.deepEqual((await ask('Is Dr. Rao free tomorrow after 3?')).openings, []);
+    assert.equal((await ask(message, await signIn('doctor'))).openings, undefined);
+    assert.equal((await visits(patient)).length, 1);
+  },
+);
