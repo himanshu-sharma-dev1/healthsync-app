@@ -394,7 +394,6 @@ mark {
 .review-checks h3,
 .intake-saved,
 .brief-intro,
-.clinical-links,
 .brief-step,
 .order-form,
 .intake-card small {
@@ -521,40 +520,6 @@ mark {
   background: #88f2d9;
   color: #074955;
   border-color: #88f2d9;
-}
-.clinical-links {
-  gap: 14px;
-  flex-wrap: wrap;
-}
-.clinical-links > button {
-  flex: 1 1 180px;
-  padding: 14px 17px;
-  border-radius: 13px;
-  border: var(--border);
-  color: var(--brand);
-  background: var(--soft);
-  text-align: left;
-}
-.clinical-links > button:hover {
-  border-color: var(--brand);
-}
-.clinical-links > button > span {
-  flex: 1;
-  color: var(--ink);
-  font-size: 13px;
-}
-.clinical-links button:last-child {
-  background: linear-gradient(114deg, #113653, #056977);
-  color: #adfff8;
-}
-.clinical-links button:last-child b {
-  color: white;
-}
-.clinical-links button:last-child small {
-  color: #cdecf5;
-}
-.clinical-links button svg:last-child {
-  width: 16px;
 }
 
 /* Intake, assistant and verification worklists */
@@ -1172,12 +1137,6 @@ mark {
   .workspace .home-tabs {
     flex-wrap: wrap;
   }
-  .clinical-links {
-    gap: 8px;
-  }
-  .clinical-links > button {
-    padding: 10px;
-  }
 }
 @media (max-width: 760px) {
   .workspace {
@@ -1277,28 +1236,6 @@ mark {
   }
   .care-journey li:not([aria-current]):not(.done) b {
     font-weight: 500;
-  }
-  .clinical-links {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .clinical-links > button:last-child {
-    grid-column: 1/-1;
-  }
-  .clinical-links > button {
-    gap: 8px;
-    padding: 12px;
-  }
-  .clinical-links button:not(:last-child) svg:last-child {
-    display: none;
-  }
-  .clinical-links button > span b {
-    font-size: 12px;
-  }
-  .clinical-links button > span small {
-    font-size: 11.5px;
-    line-height: 1.4;
-    margin-top: 3px;
   }
   .care-grid {
     grid-template-columns: minmax(0, 1fr);

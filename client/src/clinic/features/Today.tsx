@@ -1,16 +1,15 @@
 import {
   ArrowRight,
-  ArrowUpRight,
   CalendarClock,
   Check,
   FlaskConical,
   HeartPulse,
   PackageCheck,
-  Sparkles,
   Video,
 } from 'lucide-react';
 import { roomOpen, stamp, today, upcoming, useClinic, useData } from '../api';
 import { useLanguage } from '../Preferences';
+import { Panel, Shortcut } from '../ui';
 import type { Worklist } from './Care';
 import consult from '../../assets/images/video_call_feature_1768411109016.png';
 
@@ -120,46 +119,26 @@ export function NextVisit() {
 }
 
 export function ClinicalLinks() {
-  const { me, go } = useClinic();
-  const { data } = useData<Worklist>('/care', 15000);
+  const { me } = useClinic();
+  const { data, error } = useData<Worklist>('/care', 15000);
   const orders = data?.orders.filter((o) => ['verified', 'rejected'].includes(o.status));
   const pickups = data?.medicines.filter((o) => o.status !== 'fulfilled');
-  const admin = me.role === 'admin';
+  const first = pickups?.[0];
   return (
-    <div className="clinical-links">
-      <button onClick={() => go('care?view=labs' + (orders?.length ? '&item=' + orders[0].id : ''))}>
-        <FlaskConical />
-        <span>
-          <b>
-            {orders?.length ?? '…'} {admin ? 'lab exceptions' : 'results to review'}
-          </b>
-          <small>Verified or returned</small>
-        </span>
-        <ArrowUpRight />
-      </button>
-      <button
-        onClick={() =>
-          go(
-            'care?view=pharmacy' +
-              (pickups?.length ? '&item=' + pickups[0].visitId + '-' + pickups[0].index : ''),
-          )
-        }
-      >
-        <PackageCheck />
-        <span>
-          <b>{pickups?.length ?? '…'} open pickups</b>
-          <small>Prescription handoffs</small>
-        </span>
-        <ArrowUpRight />
-      </button>
-      <button onClick={() => go('assistant')}>
-        <Sparkles />
-        <span>
-          <b>Shift briefing</b>
-          <small>Check open work</small>
-        </span>
-        <ArrowRight />
-      </button>
-    </div>
+    <Panel title="Tests & pickup">
+      {error && <small role="status">Counts unavailable. Open a list to check again.</small>}
+      <Shortcut
+        icon={FlaskConical}
+        label={(orders?.length ?? '—') + (me.role === 'admin' ? ' lab exceptions' : ' results to review')}
+        detail="Verified or returned"
+        to={'care?view=labs' + (orders?.length ? '&item=' + orders[0].id : '')}
+      />
+      <Shortcut
+        icon={PackageCheck}
+        label={(pickups?.length ?? '—') + ' open pickups'}
+        detail="Prescription handoffs"
+        to={'care?view=pharmacy' + (first ? '&item=' + first.visitId + '-' + first.index : '')}
+      />
+    </Panel>
   );
 }

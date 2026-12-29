@@ -157,6 +157,9 @@
   padding: 7px;
   min-height: 34px;
 }
+.search + .queue {
+  margin-top: 12px;
+}
 .queue {
   display: flex;
   flex-direction: column;

@@ -50,16 +50,14 @@ test('patient and doctor share an appointment with an independently scoped admin
   await patient.getByRole('button', { name: 'Check in', exact: true }).click();
   await expect(patient.getByText('Checked in', { exact: true })).toBeVisible();
   await openPortal(doctor, 'Doctor');
-  await expect(doctor.getByText('Checked in', { exact: true })).toBeVisible();
-  await doctor
-    .getByRole('button', { name: /Maya Shah/ })
-    .first()
-    .click();
+  const arrival = doctor.locator('.queue-info').filter({ hasText: 'Maya Shah' });
+  await expect(arrival.getByText('Checked in', { exact: true })).toBeVisible();
+  await arrival.click();
   await expect(doctor.getByText('Synthetic outpatient review')).toBeVisible();
   await openPortal(admin, 'Admin');
   await admin
+    .getByRole('region', { name: 'Front desk queue' })
     .getByRole('button', { name: /Maya Shah/ })
-    .first()
     .click();
   await expect(admin.getByText('Payment verified').first()).toBeVisible();
   await expect(admin.getByText('Synthetic outpatient review')).toHaveCount(0);

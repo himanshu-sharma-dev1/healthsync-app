@@ -1,4 +1,5 @@
 import { NextVisit, ClinicalLinks } from '../features/Today';
+import { FrontDeskQueue, useQueueSearch } from '../features/QueueSearch';
 import { needsReply } from '../features/Messages';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -92,6 +93,7 @@ function Queue({ rows }: { rows: Visit[] }) {
   const { me, open, go, config } = useClinic();
   const patient = me.role === 'patient';
   const [order, setOrder] = useState(patient ? 'first' : 'ready');
+  const search = useQueueSearch(rows);
   const [filter, setFilter] = useState('All');
   const t = useLanguage();
   const presence = useData<string[]>(
@@ -108,7 +110,7 @@ function Queue({ rows }: { rows: Visit[] }) {
   };
   const rank = (v: Visit) =>
     v.status === 'in-progress' ? 0 : inRoom(v) ? 1 : v.checkedInAt ? 2 : v.status === 'confirmed' ? 3 : 4;
-  const visible = rows.filter(filters[filter]).sort((a, b) => {
+  const visible = search.results.filter(filters[filter]).sort((a, b) => {
     if (order === 'ready')
       return rank(a) - rank(b) || (a.checkedInAt || a.start).localeCompare(b.checkedInAt || b.start);
     return a.start.localeCompare(b.start) * (order === 'last' ? -1 : 1);
@@ -131,11 +133,13 @@ function Queue({ rows }: { rows: Visit[] }) {
         <div className="queue-filters">
           {Object.entries(filters).map(([name, include]) => (
             <button key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}>
-              {name} <b>{name === 'In room' && presence.error ? '—' : rows.filter(include).length}</b>
+              {name}{' '}
+              <b>{name === 'In room' && presence.error ? '—' : search.results.filter(include).length}</b>
             </button>
           ))}
         </div>
       )}
+      {!patient && (rows.length > 0 || search.active) && search.input}
       {presence.error && <small>Room status is unavailable. Open the appointment to check again.</small>}
       {rows.length === 0 ? (
         <div className="calendar-empty">
@@ -162,7 +166,13 @@ function Queue({ rows }: { rows: Visit[] }) {
           {!visible.length && (
             <div className="queue-empty">
               <p>No appointments in this group.</p>
-              <button className="link" onClick={() => setFilter('All')}>
+              <button
+                className="link"
+                onClick={() => {
+                  setFilter('All');
+                  search.clear();
+                }}
+              >
                 Show all appointments
               </button>
             </div>
@@ -462,7 +472,6 @@ export function DoctorHome() {
           </button>
         </div>
       </Heading>
-      <ClinicalLinks />
       <Stats
         items={[
           [
@@ -543,12 +552,13 @@ export function DoctorHome() {
               to="messages"
             />
             <Shortcut
-              label={t('Clinical assistant', 'सहायक')}
+              label={t('Shift briefing', 'शिफ्ट का सारांश')}
               icon={Sparkles}
               detail="Find visits and open work"
               to="assistant"
             />
           </Panel>
+          <ClinicalLinks />
           <Panel title={t('Practice hours', 'उपलब्धता')} action={<More to="schedule">Edit</More>}>
             <div className="summary-line">
               <Clock3 />
@@ -595,7 +605,6 @@ export function AdminHome() {
           </button>
         </div>
       </Heading>
-      <ClinicalLinks />
       <Stats
         items={[
           ['Open visits', appointments.length, CalendarDays, () => go('appointments')],
@@ -611,31 +620,7 @@ export function AdminHome() {
       />
       <div className="grid">
         <div className="stack">
-          <Panel>
-            <Shortcut
-              label="What needs attention?"
-              detail="Check follow-ups, delivery issues and payments"
-              to="assistant?focus=outstanding"
-              icon={Sparkles}
-            />
-            <Shortcut
-              label="Follow-up queue"
-              icon={CalendarCheck2}
-              detail={
-                follow.length +
-                ' open · ' +
-                follow.filter((v) => v.followUp?.outreach.state === 'requested').length +
-                ' requests for help'
-              }
-              to="follow-ups"
-            />
-            <Shortcut
-              label="Clinic reports"
-              icon={ChartNoAxesColumn}
-              detail="Visits, check-in waits and cash flow"
-              to="reports"
-            />
-          </Panel>
+          <FrontDeskQueue visits={appointments} />
           {review.length > 0 && (
             <Panel title="Payment review">
               <VisitList rows={review} />
@@ -643,8 +628,10 @@ export function AdminHome() {
           )}
           <Panel title="Upcoming visits" action={<More to="appointments" />}>
             <VisitList
-              rows={appointments.filter((v) => v.paymentStatus !== 'review').slice(0, 8)}
-              empty="No other open visits"
+              rows={appointments
+                .filter((v) => v.paymentStatus !== 'review' && !v.checkedInAt && v.status !== 'in-progress')
+                .slice(0, 8)}
+              empty="No other upcoming visits"
             />
           </Panel>
           <Panel title="Activity by doctor">
@@ -671,23 +658,51 @@ export function AdminHome() {
               })}
           </Panel>
         </div>
-        <Panel title="Latest activity" action={<More to="audit" />}>
-          <div className="timeline">
-            {visits
-              .flatMap((v) => v.events.map((e) => ({ ...e, visit: v })))
-              .sort((a, b) => b.at.localeCompare(a.at))
-              .slice(0, 8)
-              .map((e, i) => (
-                <div key={i}>
-                  <b>{e.action}</b>
-                  <small>
-                    {e.by.name} · {stamp(e.at)}
-                  </small>
-                </div>
-              ))}
-            {!visits.length && <Empty title="No visits recorded yet" />}
-          </div>
-        </Panel>
+        <div className="stack">
+          <Panel>
+            <Shortcut
+              label="What needs attention?"
+              detail="Check follow-ups, delivery issues and payments"
+              to="assistant?focus=outstanding"
+              icon={Sparkles}
+            />
+            <Shortcut
+              label="Follow-up queue"
+              icon={CalendarCheck2}
+              detail={
+                follow.length +
+                ' open · ' +
+                follow.filter((v) => v.followUp?.outreach.state === 'requested').length +
+                ' requests for help'
+              }
+              to="follow-ups"
+            />
+            <Shortcut
+              label="Clinic reports"
+              icon={ChartNoAxesColumn}
+              detail="Visits, check-in waits and cash flow"
+              to="reports"
+            />
+          </Panel>
+          <ClinicalLinks />
+          <Panel title="Latest activity" action={<More to="audit" />}>
+            <div className="timeline">
+              {visits
+                .flatMap((v) => v.events.map((e) => ({ ...e, visit: v })))
+                .sort((a, b) => b.at.localeCompare(a.at))
+                .slice(0, 8)
+                .map((e, i) => (
+                  <div key={i}>
+                    <b>{e.action}</b>
+                    <small>
+                      {e.by.name} · {stamp(e.at)}
+                    </small>
+                  </div>
+                ))}
+              {!visits.length && <Empty title="No visits recorded yet" />}
+            </div>
+          </Panel>
+        </div>
       </div>
     </>
   );
