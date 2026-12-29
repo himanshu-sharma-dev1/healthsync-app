@@ -93,3 +93,25 @@ test('doctor orders, lab verifies, doctor releases, pharmacy tracks the signed b
   await expect(patient.getByText('3 of 3 units handed over')).toBeVisible();
   for (const p of [doctor, lab, pharmacy, patient]) await p.close();
 });
+test('intake suggestions add only the words the patient reviewed and carry them into booking', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 820 });
+  await loginDemo(page, 'Patient');
+  await page.goto('/patient/start');
+  const textarea = page.getByLabel('What would you like to discuss?');
+  const original = 'I noticed a change yesterday.';
+  await textarea.fill(original);
+  await page.getByRole('button', { name: 'Review my note' }).click();
+  await page.getByRole('button', { name: 'Are you taking any medicines?' }).click();
+  await page.getByLabel('Are you taking any medicines?').fill('No example medicines.');
+  await expect(textarea).toHaveValue(original);
+  await page.getByRole('button', { name: 'Add to my note' }).click();
+  const expected = original + '\nMedicines — No example medicines.';
+  await expect(textarea).toHaveValue(expected);
+  await page.getByRole('button', { name: 'Review my note' }).click();
+  await expect(page.locator('.review-sheet mark').last()).toContainText('No example medicines');
+  await page.getByRole('button', { name: 'Choose a doctor' }).click();
+  await page.getByRole('button', { name: 'Choose Aditi Rao' }).click();
+  await expect(page.getByLabel('Reason for visit')).toHaveValue(expected);
+});

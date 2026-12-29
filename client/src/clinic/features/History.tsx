@@ -387,7 +387,15 @@ function RelatedNotes({ initial }: { initial: string }) {
   );
 }
 
-export function VisitHistory({ v, inRoom = false }: { v: Visit; inRoom?: boolean }) {
+export function VisitHistory({
+  v,
+  inRoom = false,
+  briefShown = false,
+}: {
+  v: Visit;
+  inRoom?: boolean;
+  briefShown?: boolean;
+}) {
   const { visits, go } = useClinic();
   const navigate = useNavigate();
   const { busy, error, run, clear } = useAction();
@@ -444,7 +452,7 @@ export function VisitHistory({ v, inRoom = false }: { v: Visit; inRoom?: boolean
           </p>
         </div>
         <div>
-          <p className="prose">{note.summary}</p>
+          {!briefShown && <p className="prose">{note.summary}</p>}
           <details className="brief-details">
             <summary>Instructions and prescriptions</summary>
             <p className="prose">{note.instructions}</p>

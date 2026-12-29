@@ -1,3 +1,4 @@
+import { ConsultationBrief } from './ConsultationBrief';
 import { DrugReference } from './DrugReference';
 import { useState } from 'react';
 import { CalendarCheck2, FileSignature, Plus, Sparkles, Trash2, Video } from 'lucide-react';
@@ -576,8 +577,9 @@ export function VisitPage({ v }: { v: Visit }) {
         </div>
         <div className="stack">
           {v.status !== 'reserved' && <Checkout v={v} />}
-          {me.role === 'doctor' && (scheduled || signed) && <VisitHistory v={v} />}
-          {me.role === 'doctor' && (scheduled || signed) && <BackgroundPanel v={v} />}
+          {me.role === 'doctor' && scheduled && <ConsultationBrief v={v} />}
+          {me.role === 'doctor' && (scheduled || signed) && <VisitHistory v={v} briefShown={scheduled} />}
+          {me.role === 'doctor' && signed && <BackgroundPanel v={v} />}
           <Panel title="Activity">
             <Timeline v={v} />
           </Panel>

@@ -1342,3 +1342,25 @@ mark {
   min-width: 0;
   max-width: 100%;
 }
+.consult-brief .panel-head {
+  flex-wrap: wrap;
+}
+.consult-brief .brief-profile {
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--soft);
+}
+.consult-brief details {
+  margin-top: 6px;
+}
+.consult-brief .link {
+  margin-top: 6px;
+  text-align: left;
+}
+.consult-brief .stack > div + div {
+  border-top: var(--border);
+  padding-top: 12px;
+}
+.consult-brief details p {
+  margin-top: 8px;
+}

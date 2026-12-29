@@ -46,6 +46,23 @@ export function StartVisit() {
   const { run, busy, error, clear } = useAction();
   const { go } = useClinic();
   const editor = useRef<HTMLTextAreaElement>(null);
+  const [prompt, choose] = useState<Omit<Item, 'quote'>>();
+  const [reply, answer] = useState('');
+  const labels: Record<string, string> = {
+    timing: 'Started',
+    changes: 'Changes',
+    concern: 'Main concern',
+    medication: 'Medicines',
+    history: 'Relevant history',
+    question: 'Question',
+  };
+  const amended = prompt ? text.trim() + '\n' + labels[prompt.key] + ' — ' + reply.trim() : text;
+  const resetReview = () => {
+    choose(undefined);
+    answer('');
+    setReview(undefined);
+    clear();
+  };
   const t = useLanguage();
   const selecting = params.has('doctor') || params.has('choose');
   if (selecting)
@@ -92,8 +109,7 @@ export function StartVisit() {
             placeholder="For example, I noticed a change yesterday. I’d like to ask about…"
             onChange={(e) => {
               setText(e.target.value);
-              setReview(undefined);
-              clear();
+              resetReview();
             }}
           />
           <div className="split">
@@ -136,11 +152,16 @@ export function StartVisit() {
           <div aria-live="polite" className="stack">
             {review ? (
               <>
-                {review.details.map((r) => (
-                  <div key={r.key}>
-                    <b>{r.label}</b>
+                {[...new Set(review.details.map((d) => d.quote))].map((quote) => (
+                  <div key={quote}>
+                    <b>
+                      {review.details
+                        .filter((d) => d.quote === quote)
+                        .map((d) => labels[d.key])
+                        .join(' · ')}
+                    </b>
                     <p>
-                      <mark>{r.quote}</mark>
+                      <mark>{quote}</mark>
                     </p>
                   </div>
                 ))}
@@ -151,9 +172,10 @@ export function StartVisit() {
                       <button
                         className="link"
                         key={r.key}
+                        aria-pressed={prompt?.key === r.key}
                         onClick={() => {
-                          editor.current?.focus();
-                          editor.current?.setSelectionRange(text.length, text.length);
+                          choose(r);
+                          answer('');
                         }}
                       >
                         {r.label}
@@ -161,17 +183,53 @@ export function StartVisit() {
                     ))}
                   </div>
                 )}
+                {prompt && (
+                  <div className="stack">
+                    <label>
+                      {prompt.label}
+                      <textarea
+                        autoFocus
+                        key={prompt.key}
+                        rows={3}
+                        value={reply}
+                        maxLength={480}
+                        onChange={(e) => answer(e.target.value)}
+                        placeholder="Add only what you want to share"
+                      />
+                    </label>
+                    {amended.length > 1200 && <Problem error="Shorten the note to 1,200 characters." />}
+                    <div className="wrap">
+                      <button
+                        disabled={!reply.trim() || amended.length > 1200}
+                        className="secondary"
+                        onClick={() => {
+                          setText(amended);
+                          resetReview();
+                          editor.current?.focus();
+                        }}
+                      >
+                        Add to my note
+                      </button>
+                      <button
+                        className="link"
+                        onClick={() => {
+                          choose(undefined);
+                          answer('');
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {!review.missing.length && (
-                  <p>
-                    Your note includes a timeline, a change and a question. Check the wording before you
-                    continue.
-                  </p>
+                  <p>Check the highlighted wording before you continue. You can edit the original note.</p>
                 )}
               </>
             ) : (
               <p>
-                Review your note to highlight the timeline and any questions you’ve included. The assistant
-                will point out details you might want to add.
+                Review your note to highlight timing, changes, medicines, history and questions for your
+                visit. You choose which details to add.
               </p>
             )}
             <small>

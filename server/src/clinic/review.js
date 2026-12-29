@@ -1,20 +1,36 @@
 import { z } from 'zod';
 import User from '../models/User.js';
 import { allow, check, route, nextDate, clinicDate } from './common.js';
-import { loadVisit, Visit, scope } from './visits.js';
+import { loadVisit, Visit, scope, linkRechecks } from './visits.js';
+import { followUpFor } from './follow-ups.js';
 
 // Keep the original words. These are prompts for completing an intake,
 // never urgency scores, treatment suggestions or a diagnosis.
 const prompts = [
   [
+    'concern',
+    'What is your main concern?',
+    /\b(main concern|noticed|symptoms?|feel(?:ing)?|concern(?:ed)?|trouble|pain|bothering|experiencing)\b|परेशानी|लक्षण|दर्द/iu,
+  ],
+  [
     'timing',
     'When did it start?',
-    /\b(yesterday|today|last (?:night|week|month)|since|(?:\d+|one|two|three|four|five|six|seven|a few)\s*(?:minutes?|hours?|days?|weeks?|months?|years?))\b|कल|आज|दिन|घंटे/iu,
+    /\b(started|yesterday|today|last (?:night|week|month)|since|(?:\d+|one|two|three|four|five|six|seven|a few)\s*(?:minutes?|hours?|days?|weeks?|months?|years?))\b|कल|आज|दिन|घंटे/iu,
   ],
   [
     'changes',
     'What has changed since then?',
-    /\b(changed?|better|worse|improv\w*|wors\w*|same|unchanged|increas\w*|decreas\w*)\b|बदल|बढ़|घट/iu,
+    /\b(changes?|changed|better|worse|improv\w*|wors\w*|same|unchanged|increas\w*|decreas\w*)\b|बदल|बढ़|घट/iu,
+  ],
+  [
+    'medication',
+    'Are you taking any medicines?',
+    /\b(medicines?|medications?|tablets?|prescriptions?|currently taking|i take)\b|दवा/iu,
+  ],
+  [
+    'history',
+    'Is there relevant history or an allergy to mention?',
+    /\b(history|previously|past visits?|allerg\w*|prior|diagnosed)\b|एलर्जी|इतिहास/iu,
   ],
   [
     'question',
@@ -95,7 +111,64 @@ async function review(user, id) {
     add('review-result', 'A verified report for this visit still needs your review.');
   return { engine: 'local', revision: note.revision, findings };
 }
+// Present facts from this doctor's timeline. Unreleased corrections, other
+// clinicians' visits and old signed revisions have no role in this view.
+async function prepare(user, id) {
+  const v = await loadVisit(user, id);
+  check(
+    ['confirmed', 'in-progress'].includes(v.status),
+    409,
+    'Open the signed record for a completed visit.',
+  );
+  const earlier = await Visit.find({
+    ...scope(user),
+    'patient.id': v.patient.id,
+    start: { $lt: v.start },
+    status: 'completed',
+    'records.0': { $exists: true },
+  })
+    .select('date doctor.name records orders.id orders.test orders.status followUp outreach status')
+    .slice('records', -1)
+    .sort({ start: -1 });
+  await linkRechecks(earlier);
+  const asOf = clinicDate();
+  const prior = earlier[0];
+  const latest = prior && {
+    id: prior.id,
+    date: prior.date,
+    revision: prior.records[0].revision,
+    summary: prior.records[0].summary,
+    instructions: prior.records[0].instructions,
+  };
+  const schedules = earlier.flatMap((row) =>
+    row.records[0].medicines
+      .filter((m) => m.start <= asOf && end(m) >= asOf)
+      .map((m) => ({
+        visitId: row.id,
+        date: row.date,
+        name: m.name,
+        start: m.start,
+        end: end(m),
+        times: m.times,
+      })),
+  );
+  const pending = [v, ...earlier].flatMap((row) =>
+    row.orders
+      .filter((o) => o.status !== 'reviewed')
+      .map((o) => ({ visitId: row.id, order: o.id, test: o.test, status: o.status })),
+  );
+  const followUps = earlier.flatMap((row) => {
+    const task = followUpFor(row);
+    return task?.status === 'due' ? [{ visitId: row.id, date: task.date }] : [];
+  });
+  return { engine: 'local', asOf, latest, schedules, pending, followUps, intake: intake(v.symptoms || '') };
+}
 export function reviewRoutes(api) {
+  api.get(
+    '/agent/visit/:id/brief',
+    allow('doctor'),
+    route(async (req, res) => res.json(await prepare(req.user, req.params.id))),
+  );
   api.post(
     '/agent/intake',
     allow('patient'),

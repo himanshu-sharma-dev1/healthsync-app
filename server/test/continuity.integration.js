@@ -282,3 +282,56 @@ test('intake review quotes what the visitor wrote, asks for missing details, and
   await post(doctor, 'agent/intake', { text: input }).expect(403);
   await post(patient, 'agent/intake', { text: ' ' }).expect(400);
 });
+test('a local visit brief connects the intake to the latest signed schedules and unresolved orders without showing a private working copy', async () => {
+  const earlier = await encounter(15);
+  const { doctor, patient } = earlier;
+  const order = await post(doctor, 'care/' + earlier.id + '/orders', { test: 'Sample handoff 29' }).expect(
+    201,
+  );
+  const med = {
+    name: 'Sample named A',
+    instructions: 'Fictional directions',
+    times: ['15:00'],
+    start: clinicDate(),
+    days: 5,
+  };
+  const draft = {
+    summary: 'A signed earlier note',
+    instructions: 'Fictional instructions',
+    followUp: nextDate(clinicDate(), 21),
+    medicines: [med],
+  };
+  await post(doctor, earlier.path + '/draft', { ...draft, revision: 0 }).expect(200);
+  await post(doctor, earlier.path + '/sign', { revision: 1 }).expect(200);
+  await post(doctor, earlier.path + '/draft', {
+    ...draft,
+    revision: 1,
+    summary: 'Unpublished earlier draft',
+  }).expect(200);
+  const current = await encounter(16);
+  const brief = 'agent/visit/' + current.id + '/brief';
+  for (const actor of [patient, await login('admin'), await login('lab')])
+    await get(actor, brief).expect(403);
+  await get(await login('doctor', 1), brief).expect(404);
+  const { body } = await get(doctor, brief).expect(200);
+  assert.equal(body.engine, 'local');
+  assert.equal(body.latest.id, earlier.id);
+  assert.equal(body.latest.summary, draft.summary);
+  assert.equal(body.latest.revision, 1);
+  assert.ok(body.schedules.some((s) => s.visitId === earlier.id && s.name === med.name));
+  assert.ok(body.pending.some((s) => s.order === order.body.id && s.status === 'ordered'));
+  assert.ok(body.followUps.some((s) => s.visitId === earlier.id && s.date === draft.followUp));
+  assert.doesNotMatch(JSON.stringify(body), /Unpublished|payment|transcript|phone|mail|messages|password/i);
+});
+test('the intake assistant keeps medication and history quotes separate and recognises a missing question', async () => {
+  const patient = await login('patient');
+  const text =
+    'I have noticed a sample symptom since yesterday. I take a fictional medication. I have a history of fictional visits. It feels the same.';
+  const { body } = await post(patient, 'agent/intake', { text }).expect(200);
+  for (const key of ['concern', 'timing', 'medication', 'history', 'changes'])
+    assert.ok(
+      body.details.some((d) => d.key === key && text.includes(d.quote)),
+      key,
+    );
+  assert.ok(body.missing.some((r) => r.key === 'question'));
+});

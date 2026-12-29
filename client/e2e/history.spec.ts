@@ -29,6 +29,10 @@ test('return visits show linked signed sources, searchable records and exact pat
   await loginDemo(doctor, 'Doctor');
   await doctor.goto('/doctor/visit/' + next.id);
   await expect(doctor.getByRole('heading', { name: 'Previous visits' })).toBeVisible();
+  await expect(doctor.locator('.consult-brief')).toContainText(
+    'A fictional evening journal was discussed.',
+  );
+  await expect(doctor.locator('.consult-brief')).toContainText('Patient-reported allergies');
   await doctor.getByRole('button', { name: 'Start consultation' }).click();
   await doctor.getByLabel('Visit summary').fill('Working copy from the later visit');
   await doctor.getByLabel('Search signed history').fill('What did we discuss about the evening journal?');
