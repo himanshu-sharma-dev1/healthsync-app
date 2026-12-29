@@ -1,3 +1,4 @@
+import { Aftercare } from './Aftercare';
 import { ConsultationBrief } from './ConsultationBrief';
 import { DrugReference } from './DrugReference';
 import { useState } from 'react';
@@ -428,126 +429,131 @@ export function VisitPage({ v }: { v: Visit }) {
   const canJoin = roomOpen(v, config) && me.role !== 'admin';
   const signed = v.records?.at(-1);
   const confirmed = me.role === 'patient' && v.status === 'confirmed' && !v.checkedInAt;
+  const patientPlan = me.role === 'patient' && signed;
+  const appointmentPanel = (
+    <Panel
+      title={confirmed ? 'Appointment confirmed' : 'Appointment'}
+      action={
+        confirmed && v.receipt ? (
+          <a className="link" href="#visit-receipt">
+            View receipt
+          </a>
+        ) : (
+          <VisitStatus v={v} />
+        )
+      }
+    >
+      <div className="stack">
+        <small>Video consultation · 30 min · #{v.id.slice(-8).toUpperCase()}</small>
+        {me.role !== 'patient' && <VisitPreparation v={v} />}
+        {me.role === 'doctor' && scheduled && (
+          <a className="link brief-jump" href="#consultation-brief">
+            Review consultation brief
+          </a>
+        )}
+        {canJoin && <Presence id={v.id} />}
+        {scheduled && !roomOpen(v, config) && (
+          <p className="hint">
+            {Date.now() < Date.parse(v.start)
+              ? 'Check-in opens ' +
+                stamp(new Date(Date.parse(v.start) - 3600000).toISOString()) +
+                ' IST. The video room opens at the same time.'
+              : 'The video window has ended. Contact reception to arrange another time.'}
+          </p>
+        )}
+        {v.status === 'reserved' && (
+          <p>{v.paymentStatus === 'review' ? 'Payment under review.' : 'Awaiting payment confirmation.'}</p>
+        )}
+        {v.checkedInAt && <small>Patient checked in at {stamp(v.checkedInAt)} IST</small>}
+        {v.status === 'confirmed' &&
+          me.role !== 'patient' &&
+          !v.checkedInAt &&
+          Date.parse(v.start) + 1800000 <= Date.now() && (
+            <button className="link danger" onClick={() => setMissed(true)}>
+              Mark as missed
+            </button>
+          )}
+        {missed && (
+          <Dialog title="Mark as missed?" close={() => setMissed(false)}>
+            <p>
+              Confirm the patient did not attend. This closes the video room and keeps the existing payment
+              on record.
+            </p>
+            <Problem error={error} />
+            <button
+              className="primary destructive spaced"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await api(appointment(v.id, 'missed'), {});
+                  setMissed(false);
+                })
+              }
+            >
+              Confirm missed visit
+            </button>
+          </Dialog>
+        )}
+        {me.role === 'admin' && roomOpen(v, config) && v.status === 'confirmed' && !v.checkedInAt && (
+          <button
+            className="secondary"
+            disabled={busy}
+            onClick={() => run(() => api(appointment(v.id, 'check-in'), {}))}
+          >
+            <CalendarCheck2 />
+            Check in
+          </button>
+        )}
+        {canJoin && (
+          <div className="wrap">
+            {me.role === 'patient' && v.status === 'confirmed' && !v.checkedInAt && (
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => run(() => api(appointment(v.id, 'check-in'), {}))}
+              >
+                <CalendarCheck2 />
+                Check in
+              </button>
+            )}
+            <button className="primary" onClick={() => go('call/' + v.id)}>
+              <Video />
+              Join video
+            </button>
+            {me.role === 'doctor' && v.status === 'confirmed' && (
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    await api(appointment(v.id, 'start'), {});
+                    setWriting(true);
+                  })
+                }
+              >
+                Start consultation
+              </button>
+            )}
+          </div>
+        )}
+        {me.role === 'patient' && <VisitPreparation v={v} />}
+        {me.role === 'doctor' && !writing && ['completed', 'in-progress'].includes(v.status) && (
+          <button className="secondary" onClick={() => setWriting(true)}>
+            {v.draft ? 'Open draft' : signed ? 'Amend record' : 'Write note'}
+          </button>
+        )}
+      </div>
+      {!missed && <Problem error={error} />}
+    </Panel>
+  );
   return (
     <>
       <VisitHeader v={v} />
-      <VisitProgress v={v} />
+      {patientPlan ? <Aftercare v={v} note={patientPlan} /> : <VisitProgress v={v} />}
       <div className="grid">
         <div className="stack">
           {v.status === 'reserved' && <Checkout v={v} />}
-          <Panel
-            title={confirmed ? 'Appointment confirmed' : 'Appointment'}
-            action={
-              confirmed && v.receipt ? (
-                <a className="link" href="#visit-receipt">
-                  View receipt
-                </a>
-              ) : (
-                <VisitStatus v={v} />
-              )
-            }
-          >
-            <div className="stack">
-              <small>Video consultation · 30 min · #{v.id.slice(-8).toUpperCase()}</small>
-              {me.role !== 'patient' && <VisitPreparation v={v} />}
-              {canJoin && <Presence id={v.id} />}
-              {scheduled && !roomOpen(v, config) && (
-                <p className="hint">
-                  {Date.now() < Date.parse(v.start)
-                    ? 'Check-in opens ' +
-                      stamp(new Date(Date.parse(v.start) - 3600000).toISOString()) +
-                      ' IST. The video room opens at the same time.'
-                    : 'The video window has ended. Contact reception to arrange another time.'}
-                </p>
-              )}
-              {v.status === 'reserved' && (
-                <p>
-                  {v.paymentStatus === 'review'
-                    ? 'Payment under review.'
-                    : 'Awaiting payment confirmation.'}
-                </p>
-              )}
-              {v.checkedInAt && <small>Patient checked in at {stamp(v.checkedInAt)} IST</small>}
-              {v.status === 'confirmed' &&
-                me.role !== 'patient' &&
-                !v.checkedInAt &&
-                Date.parse(v.start) + 1800000 <= Date.now() && (
-                  <button className="link danger" onClick={() => setMissed(true)}>
-                    Mark as missed
-                  </button>
-                )}
-              {missed && (
-                <Dialog title="Mark as missed?" close={() => setMissed(false)}>
-                  <p>
-                    Confirm the patient did not attend. This closes the video room and keeps the existing
-                    payment on record.
-                  </p>
-                  <Problem error={error} />
-                  <button
-                    className="primary destructive spaced"
-                    disabled={busy}
-                    onClick={() =>
-                      run(async () => {
-                        await api(appointment(v.id, 'missed'), {});
-                        setMissed(false);
-                      })
-                    }
-                  >
-                    Confirm missed visit
-                  </button>
-                </Dialog>
-              )}
-              {me.role === 'admin' && roomOpen(v, config) && v.status === 'confirmed' && !v.checkedInAt && (
-                <button
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() => run(() => api(appointment(v.id, 'check-in'), {}))}
-                >
-                  <CalendarCheck2 />
-                  Check in
-                </button>
-              )}
-              {canJoin && (
-                <div className="wrap">
-                  {me.role === 'patient' && v.status === 'confirmed' && !v.checkedInAt && (
-                    <button
-                      className="secondary"
-                      disabled={busy}
-                      onClick={() => run(() => api(appointment(v.id, 'check-in'), {}))}
-                    >
-                      <CalendarCheck2 />
-                      Check in
-                    </button>
-                  )}
-                  <button className="primary" onClick={() => go('call/' + v.id)}>
-                    <Video />
-                    Join video
-                  </button>
-                  {me.role === 'doctor' && v.status === 'confirmed' && (
-                    <button
-                      className="secondary"
-                      disabled={busy}
-                      onClick={() =>
-                        run(async () => {
-                          await api(appointment(v.id, 'start'), {});
-                          setWriting(true);
-                        })
-                      }
-                    >
-                      Start consultation
-                    </button>
-                  )}
-                </div>
-              )}
-              {me.role === 'patient' && <VisitPreparation v={v} />}
-              {me.role === 'doctor' && !writing && ['completed', 'in-progress'].includes(v.status) && (
-                <button className="secondary" onClick={() => setWriting(true)}>
-                  {v.draft ? 'Open draft' : signed ? 'Amend record' : 'Write note'}
-                </button>
-              )}
-            </div>
-            {!missed && <Problem error={error} />}
-          </Panel>
+          {!patientPlan && appointmentPanel}
           {me.role === 'doctor' && writing && ['in-progress', 'completed'].includes(v.status) && (
             <Editor v={v} done={() => setWriting(false)} />
           )}
@@ -565,7 +571,7 @@ export function VisitPage({ v }: { v: Visit }) {
           )}
           {signed && (
             <Panel title="Signed record">
-              <Record v={v} record={signed} />
+              <Record v={v} record={signed} planLinks={!!patientPlan} />
               {v
                 .records!.slice(0, -1)
                 .reverse()
@@ -577,6 +583,11 @@ export function VisitPage({ v }: { v: Visit }) {
                 ))}
             </Panel>
           )}
+          {v.followUp && (
+            <div id="plan-followup">
+              <FollowUpCard v={v} embedded />
+            </div>
+          )}
           {['completed', 'in-progress'].includes(v.status) && <VisitOrders v={v} />}
           {v.followUpOf && (
             <Panel title="Previous appointment">
@@ -585,12 +596,16 @@ export function VisitPage({ v }: { v: Visit }) {
               </button>
             </Panel>
           )}
-          {v.followUp && <FollowUpCard v={v} embedded />}
           {((scheduled && me.role !== 'admin') || signed) && <Thread v={v} />}
         </div>
         <div className="stack">
+          {me.role === 'doctor' && scheduled && (
+            <div id="consultation-brief">
+              <ConsultationBrief v={v} />
+            </div>
+          )}
+          {patientPlan && appointmentPanel}
           {v.status !== 'reserved' && <Checkout v={v} />}
-          {me.role === 'doctor' && scheduled && <ConsultationBrief v={v} />}
           {me.role === 'doctor' && (scheduled || signed) && <VisitHistory v={v} briefShown={scheduled} />}
           {me.role === 'doctor' && signed && <BackgroundPanel v={v} />}
           <Panel title="Activity">

@@ -49,7 +49,17 @@ function MedicineReports({ v }: { v: Visit }) {
   );
 }
 
-export function Record({ v, record: r, query = '' }: { v: Visit; record: Signed; query?: string }) {
+export function Record({
+  v,
+  record: r,
+  query = '',
+  planLinks = false,
+}: {
+  v: Visit;
+  record: Signed;
+  query?: string;
+  planLinks?: boolean;
+}) {
   const { run, error, busy } = useAction();
   const { me, go } = useClinic();
   const currentPrescription = r.medicines.length > 0 && v.records?.at(-1)?.revision === r.revision;
@@ -60,17 +70,17 @@ export function Record({ v, record: r, query = '' }: { v: Visit; record: Signed;
         Signed by Dr. {r.signedBy} · {stamp(r.signedAt)} · Revision {r.revision}
       </small>
       {r.source === 'assisted' && <small>Reviewed assisted draft · Signed by Dr. {r.signedBy}</small>}
-      <p className="prose">
+      <p className="prose" id={planLinks ? 'plan-summary' : undefined}>
         <Highlight text={r.summary} query={query} />
       </p>
-      <div>
+      <div id={planLinks ? 'plan-instructions' : undefined}>
         <h3>Instructions</h3>
         <p className="prose">
           <Highlight text={r.instructions} query={query} />
         </p>
       </div>
       {r.medicines.length > 0 && (
-        <div>
+        <div id={planLinks ? 'plan-prescription' : undefined}>
           <h3>Prescription</h3>
           {r.medicines.map((m, i) => (
             <div className="item" key={i}>

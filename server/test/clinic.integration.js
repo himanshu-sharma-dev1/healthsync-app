@@ -1142,3 +1142,78 @@ test(
     assert.equal((await visits(patient)).length, 1);
   },
 );
+
+test(
+  'a visit question stays with the patient, signed revision, self-reports and linked recheck',
+  { skip: !process.env.TEST_ASSISTANT },
+  async () => {
+    const { patient, id } = await reserve(79);
+    const [doctor, admin, other] = await Promise.all([signIn('doctor'), signIn('admin'), register()]);
+    const ask = (user, message, revision = 1) => act(user, id, 'ask', { message, revision });
+    const question = 'What did my doctor prescribe?';
+    await ask(patient, question).expect(409);
+    await pay(patient, id);
+    await act(doctor, id, 'start').expect(200);
+    const date = nextDate(clinicDate(), 4);
+    const note = {
+      summary: 'Review the sample journal',
+      instructions: 'Bring the fictional journal.',
+      followUp: date,
+      medicines: [
+        {
+          name: 'Example AM',
+          instructions: 'Synthetic reminder',
+          times: ['09:00'],
+          start: nextDate(clinicDate(), 1),
+          days: 2,
+        },
+      ],
+    };
+    await act(doctor, id, 'draft', { ...note, revision: 0 }).expect(200);
+    await ask(patient, question).expect(409);
+    await act(doctor, id, 'sign', { revision: 1 }).expect(200);
+    await ask(other, question).expect(404);
+    await ask(doctor, question).expect(403);
+    await ask(admin, question).expect(403);
+    const result = async (message, rev = 1) => (await ask(patient, message, rev).expect(200)).body;
+    const prescription = await result(question);
+    assert.equal(prescription.visitId, id);
+    assert.equal(prescription.revision, 1);
+    assert.equal(prescription.section, 'prescription');
+    assert.equal(prescription.quote, 'Example AM');
+    assert.equal((await result('What were my instructions?')).quote, note.instructions);
+    assert.equal((await result('Show my visit summary')).quote, note.summary);
+    assert.match((await result('When is my follow-up?')).text, /No time is booked/);
+    assert.equal((await result('Which medicines did I mark as taken today?')).entries.length, 0);
+    for (const message of [
+      'Should I change my dose?',
+      'My receipts',
+      'Is Dr. Rao free tomorrow after 3 pm?',
+    ]) {
+      const response = await result(message);
+      assert.equal(response.section, 'unsupported');
+      assert.equal(response.quote, undefined);
+      assert.equal(response.entries, undefined);
+    }
+    await act(doctor, id, 'draft', {
+      ...note,
+      revision: 1,
+      instructions: 'Unreleased',
+      medicines: [],
+    }).expect(200);
+    assert.equal((await result('What were my instructions?')).quote, note.instructions);
+    await act(doctor, id, 'sign', { revision: 2 }).expect(200);
+    await ask(patient, question, 1).expect(409);
+    assert.equal((await result(question, 2)).quote, undefined);
+    const slot = await selection(patient, 4);
+    const {
+      body: { appointment: next },
+    } = await book(patient, { ...slot, followUpOf: id }).expect(201);
+    assert.match((await result('When is my follow-up?', 2)).text, /reserved/i);
+    await pay(patient, next.id);
+    const linked = await result('When is my follow-up?', 2);
+    assert.match(linked.text, /scheduled/i);
+    assert.ok(linked.text.includes(date) && linked.text.includes(slot.time));
+    assert.equal((await visits(patient)).length, 2);
+  },
+);

@@ -242,6 +242,46 @@ function answer(rows, role, topic, question) {
   return { text, topic, sources };
 }
 
+// This lookup is scoped before choosing an answer. Never fall back to another
+// visit, an earlier prescription, the private draft or the general assistant.
+function visitAnswer(visit, note, topic, message) {
+  if (topic === 'instructions')
+    return { section: 'instructions', text: 'Instructions as signed', quote: note.instructions };
+  if (topic === 'records') {
+    if (/\b(?:prescriptions?|prescribed?|medicines?)\b/i.test(message)) {
+      const names = note.medicines.map((m) => m.name);
+      return names.length
+        ? {
+            section: 'prescription',
+            text: 'Names on this signed prescription. Open the record for the directions.',
+            quote: names.join('\n'),
+          }
+        : { section: 'summary', text: 'No medicines are listed on this signed record.' };
+    }
+    return { section: 'summary', text: 'Visit summary as signed', quote: note.summary };
+  }
+  if (topic === 'followup') {
+    const task = followUpFor(visit);
+    let text = 'No follow-up is listed on this signed record.';
+    if (task?.bookedDate)
+      text = 'Follow-up ' + task.status + ' · ' + task.bookedDate + ' at ' + task.bookedTime + ' IST.';
+    else if (task) {
+      text = 'Requested for ' + task.date + '. No time is booked.';
+      if (task.outreach.state === 'requested') text += ' Reception has your request for help.';
+      if (['declined', 'closed'].includes(task.status)) text += ' Booking help is ' + task.status + '.';
+    }
+    return { section: task ? 'followup' : 'summary', text };
+  }
+  if (topic === 'medicines') {
+    const { text, sources } = medicationAnswer([visit], message, requestedDay(message));
+    return { section: 'log', text, entries: sources };
+  }
+  return {
+    section: 'unsupported',
+    text: 'I can show the signed record, medicine log or follow-up for this visit. Please ask your doctor about treatment decisions.',
+  };
+}
+
 export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
   const metrics = { requests: 0, failures: 0, lastMs: null };
   async function send(path, body) {
@@ -277,6 +317,24 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
         }
       }
       res.json({ available, ...(req.user.role === 'admin' ? metrics : {}) });
+    }),
+  );
+  api.post(
+    '/appointments/:id/ask',
+    allow('patient'),
+    route(async (req, res) => {
+      const { message, revision } = z
+        .strictObject({ message: z.string().trim().min(1).max(500), revision: z.number().int().positive() })
+        .parse(req.body);
+      const visit = await loadVisit(req.user, req.params.id);
+      const note = visit.records.at(-1);
+      check(
+        visit.status === 'completed' && note && note.revision === revision,
+        409,
+        'Open the latest signed record and ask again.',
+      );
+      const { topic } = await send('/choose', { question: message, role: req.user.role });
+      res.json({ visitId: visit.id, revision, ...visitAnswer(visit, note, topic, message) });
     }),
   );
   api.post(
