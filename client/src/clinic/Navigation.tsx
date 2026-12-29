@@ -39,23 +39,22 @@ const follow: Node = ['follow-ups', 'Follow-ups', 'फ़ॉलो-अप', Cale
 const messages: Node = ['messages', 'Messages', 'संदेश', MessagesSquare];
 const billing: Node = ['billing', 'Payments', 'भुगतान', ReceiptText];
 const password: Node = ['account', 'My account', 'मेरी प्रोफ़ाइल', KeyRound];
-const dashboard: Node = ['home', 'Dashboard', 'डैशबोर्ड', House];
+const profile: Node = ['profile', 'My profile', 'प्रोफ़ाइल', UserRound];
 const access: Record<Role, Group[]> = {
   patient: [
+    ['Home', 'होम', [['home', 'Home', 'होम', House]]],
     [
-      'My visits',
-      'मेरी मुलाकातें',
+      'Find care',
+      'इलाज खोजें',
       [
-        dashboard,
         ['start', 'Start a visit', 'परामर्श शुरू करें', HeartPulse],
         ['book', 'Find doctors', 'डॉक्टर खोजें', Stethoscope],
-        appointments,
-        messages,
       ],
     ],
+    ['My visits', 'मुलाकातें', [appointments, messages]],
     [
-      'Care plan',
-      'देखभाल',
+      'My health',
+      'स्वास्थ्य',
       [
         ['records', 'My records', 'रिकॉर्ड', FileText],
         ['medicines', 'Medicines', 'दवाएँ', Pill],
@@ -63,57 +62,52 @@ const access: Record<Role, Group[]> = {
         follow,
       ],
     ],
-    ['Account', 'खाता', [billing, ['profile', 'My profile', 'प्रोफ़ाइल', UserRound]]],
+    ['Payments', 'भुगतान', [billing]],
   ],
   doctor: [
+    ['Today', 'आज', [['home', 'Today', 'आज', House]]],
     [
-      'Practice',
-      'क्लिनिक',
-      [dashboard, appointments, messages, ['schedule', 'Practice hours', 'उपलब्धता', Clock3]],
-    ],
-    [
-      'Patient care',
-      'देखभाल',
+      'Patients',
+      'मरीज़',
       [
+        ['patients', 'Patients', 'मरीज़', Users],
         ['records', 'Clinical records', 'रिकॉर्ड', ClipboardList],
+      ],
+    ],
+    ['Consultations', 'परामर्श', [appointments, messages]],
+    [
+      'Reviews',
+      'समीक्षा',
+      [
         ['care', 'Orders & results', 'जाँच और रिपोर्ट', FlaskConical],
         follow,
+        ['reports', 'Practice reports', 'रिपोर्ट', ChartNoAxesColumn],
       ],
     ],
     [
-      'Activity',
-      'गतिविधि',
+      'Schedule',
+      'समय',
       [
+        ['schedule', 'Practice hours', 'उपलब्धता', Clock3],
         ['billing', 'Earnings', 'भुगतान', ReceiptText],
-        ['reports', 'Practice reports', 'रिपोर्ट', ChartNoAxesColumn],
       ],
     ],
   ],
   admin: [
+    ['Overview', 'डैशबोर्ड', [['home', 'Overview', 'डैशबोर्ड', House]]],
     [
       'Front desk',
-      'स्वागत कक्ष',
-      [
-        ['home', 'Overview', 'डैशबोर्ड', House],
-        ['reception', 'Reception', 'स्वागत कक्ष', CalendarPlus],
-        appointments,
-        follow,
-        billing,
-      ],
+      'स्वागत',
+      [['reception', 'Reception', 'स्वागत कक्ष', CalendarPlus], appointments, follow],
     ],
+    ['People', 'लोग', [['users', 'People', 'लोग', Users]]],
+    ['Billing', 'बिलिंग', [billing]],
     [
       'Operations',
       'संचालन',
       [
         ['care', 'Care handoffs', 'जाँच और दवा', FlaskConical],
         ['deliveries', 'Notification center', 'सूचनाएँ', Bell],
-        ['users', 'People', 'लोग', Users],
-      ],
-    ],
-    [
-      'Reports',
-      'रिपोर्ट',
-      [
         ['reports', 'Clinic reports', 'रिपोर्ट', ChartNoAxesColumn],
         ['audit', 'Operations log', 'ऑडिट लॉग', Activity],
       ],
@@ -130,7 +124,9 @@ const assistantNames: Record<Role, string> = {
   pharmacy: 'Pharmacy assistant',
 };
 export const hasSection = (role: Role, section: string) =>
-  section === 'assistant' || access[role].some((g) => g[2].some((l) => l[0] === section));
+  section === 'assistant' ||
+  (role === 'patient' && section === 'profile') ||
+  access[role].some((g) => g[2].some((l) => l[0] === section));
 
 export function Navigation({ section, leave }: { section: string; leave: () => void }) {
   const { me, config, edits, alerts, go } = useClinic();
@@ -141,8 +137,9 @@ export function Navigation({ section, leave }: { section: string; leave: () => v
   const home = '/' + me.role + '/';
   const current = ['visit', 'move', 'follow', 'call'].includes(section) ? 'appointments' : section;
   const groups = access[me.role];
+  const area = groups.find((g) => g[2].some((node) => node[0] === current));
   const assistant = t(assistantNames[me.role], 'सहायक');
-  const label = groups.flatMap((g) => g[2]).find((l) => l[0] === current);
+  const label = area?.[2].find((l) => l[0] === current) ?? (section === 'profile' ? profile : undefined);
   const staff = ['lab', 'pharmacy'].includes(me.role);
   const close = () => {
     setMenu(false);
@@ -196,6 +193,12 @@ export function Navigation({ section, leave }: { section: string; leave: () => v
               }
             </strong>
             <ChevronRight />
+            {me.role === 'patient' && section !== 'home' && (
+              <>
+                <Link to={home + 'home'}>{t('Dashboard', 'डैशबोर्ड')}</Link>
+                <ChevronRight />
+              </>
+            )}
             {section === 'assistant' ? assistant : label ? t(label[1], label[2]) : title(section || 'Home')}
           </div>
           <div className="tools">
@@ -216,7 +219,20 @@ export function Navigation({ section, leave }: { section: string; leave: () => v
                 {alerts.some((a) => !a.read) && <i className="dot" />}
               </button>
             )}
-            <div className="signed-person">
+            <Link
+              className="signed-person"
+              to={
+                home +
+                (me.role === 'patient'
+                  ? 'profile'
+                  : me.role === 'doctor'
+                    ? 'schedule'
+                    : me.role === 'admin'
+                      ? 'users'
+                      : 'account')
+              }
+              aria-label={me.role === 'patient' ? t(profile[1], profile[2]) : 'Account settings'}
+            >
               <Avatar name={me.name} size={35} />
               <span>
                 <b>
@@ -227,7 +243,7 @@ export function Navigation({ section, leave }: { section: string; leave: () => v
                   {title(me.role)} · {config.sandbox ? 'Example clinic' : 'Personal clinic'}
                 </small>
               </span>
-            </div>
+            </Link>
             <button className="icon sign-out" title="Sign out" aria-label="Sign out" onClick={signOut}>
               <LogOut />
             </button>
@@ -250,17 +266,43 @@ export function Navigation({ section, leave }: { section: string; leave: () => v
           <Avatar name={me.name} />
           <div className="grow">
             <b>{me.name}</b>
-            <small>{title(me.role)}</small>
+            {me.role === 'patient' ? (
+              <Link className="mobile-profile" onClick={() => setMenu(false)} to={home + profile[0]}>
+                {t(profile[1], profile[2])}
+              </Link>
+            ) : (
+              <small>{title(me.role)}</small>
+            )}
           </div>
           <LanguageControl />
         </div>
         <nav aria-label="Main">
-          {groups.map(([en, hi, pages]) => (
-            <div key={en} className="rail-group">
-              <p>{t(en, hi)}</p>
-              {pages.map(link)}
-            </div>
-          ))}
+          {groups.map((group) => {
+            const [en, hi, pages] = group;
+            const [first, ...rest] = pages;
+            const Icon = first[3];
+            if (staff)
+              return (
+                <div className="rail-group" key={en}>
+                  <p>{t(en, hi)}</p>
+                  {pages.map(link)}
+                </div>
+              );
+            const children = en === first[1] ? rest : pages;
+            return (
+              <div key={en} className={'rail-group clinic-area' + (group === area ? ' active-area' : '')}>
+                {en === first[1] ? (
+                  link(first)
+                ) : (
+                  <Link to={home + first[0]} className="area-title" onClick={() => setMenu(false)}>
+                    <Icon />
+                    <span>{t(en, hi)}</span>
+                  </Link>
+                )}
+                {!!children.length && <div className="area-pages">{children.map(link)}</div>}
+              </div>
+            );
+          })}
           <Link
             className="agent-shortcut"
             to={home + 'assistant'}
@@ -276,6 +318,27 @@ export function Navigation({ section, leave }: { section: string; leave: () => v
           {config.sandbox ? 'Fictional records' : 'Personal project'} · IST
         </small>
       </aside>
+      {!staff && !menu && section !== 'call' && (
+        <>
+          {area && area[2].length > 1 && section === current && (
+            <nav aria-label={t(area[0], area[1])} className="area-strip">
+              {area[2].map(link)}
+            </nav>
+          )}
+          <nav className="mobile-dock" aria-label="Quick navigation">
+            {groups.map((group) => {
+              const [en, hi, items] = group;
+              const [path, , , Icon] = items[0];
+              return (
+                <Link key={path} to={home + path} aria-current={group === area ? 'page' : undefined}>
+                  <Icon />
+                  <span>{t(en === 'Consultations' ? 'Visits' : en, hi)}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </>
+      )}
     </>
   );
 }

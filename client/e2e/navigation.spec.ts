@@ -101,3 +101,58 @@ test('sandbox guide opens another role in its own signed-out tab and leaves the 
   await page.reload();
   await expect(page.getByRole('searchbox', { name: 'Search doctors' })).toBeVisible();
 });
+test('five destinations connect the patient journey and doctor directory without a More menu', async ({
+  page,
+  request,
+}) => {
+  const { sampleVisit, loginDemo } = await import('./support');
+  const sample = await sampleVisit(request, 'Navika', 48, '11:30');
+  await sample.sign();
+  await page.setViewportSize({ width: 375, height: 820 });
+  await loginDemo(page, 'Patient');
+  const tabs = page.getByRole('navigation', { name: 'Quick navigation' });
+  await expect(tabs.getByRole('link')).toHaveText([
+    'Home',
+    'Find care',
+    'My visits',
+    'My health',
+    'Payments',
+  ]);
+  await tabs.getByRole('link', { name: 'Find care' }).click();
+  await expect(page.getByRole('heading', { name: 'Start a visit' })).toBeVisible();
+  await tabs.getByRole('link', { name: 'My health' }).click();
+  await expect(page.getByRole('heading', { name: 'My records' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'My health' })
+    .getByRole('link', { name: 'Medicines' })
+    .click();
+  await expect(page).toHaveURL('/patient/medicines');
+  await fits(page);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await loginDemo(page, 'Doctor');
+  await expect(tabs.getByRole('link')).toHaveCount(5);
+  await tabs.getByRole('link', { name: 'Patients' }).click();
+  await page.getByLabel('Search my patients').fill('Navika');
+  await expect(page.getByText('Navika Kapoor', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Signed history' }).click();
+  await expect(page.getByLabel('Patient records')).toHaveValue(sample.visit.patient.id);
+  await expect(page.getByText('Fictional signed summary')).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await loginDemo(page, 'Admin');
+  await expect(tabs.getByRole('link')).toHaveText([
+    'Overview',
+    'Front desk',
+    'People',
+    'Billing',
+    'Operations',
+  ]);
+  await tabs.getByRole('link', { name: 'People' }).click();
+  await expect(page).toHaveURL('/admin/users');
+  await fits(page);
+  await page.setViewportSize({ width: 1366, height: 850 });
+  const rail = page.getByRole('navigation', { name: 'Main', exact: true });
+  await rail.getByRole('link', { name: 'Front desk', exact: true }).click();
+  await expect(page).toHaveURL('/admin/reception');
+  await rail.getByRole('link', { name: 'Billing', exact: true }).click();
+  await expect(page).toHaveURL('/admin/billing');
+});

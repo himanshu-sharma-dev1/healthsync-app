@@ -15,6 +15,7 @@ import { Booking } from './features/Booking';
 import { Reception } from './portals/Reception';
 import { Reports } from './portals/Reports';
 import { FollowUps } from './features/FollowUps';
+import { Patients } from './features/Patients';
 import { Alerts, Appointments, Assistant } from './features/Lists';
 import { Messages } from './features/Messages';
 import { Records } from './features/History';
@@ -83,6 +84,8 @@ function Content({ section, id }: { section: string; id?: string }) {
       return <Reception />;
     case 'reports':
       return <Reports />;
+    case 'patients':
+      return <Patients />;
     case 'appointments':
       return <Appointments />;
     case 'billing':

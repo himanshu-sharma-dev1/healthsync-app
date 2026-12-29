@@ -1395,3 +1395,202 @@ mark {
 .brief-cards button.link svg {
   flex-shrink: 0;
 }
+/* A stable set of destinations per role. Keep related tasks together. */
+.rail nav:has(.clinic-area) {
+  gap: 10px;
+}
+.clinic-area {
+  gap: 1px;
+}
+.rail .clinic-area > a,
+.area-title {
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 670;
+  min-height: 38px;
+  gap: 12px;
+  padding: 8px 12px;
+  line-height: 1.4;
+}
+.area-title svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.85;
+  color: var(--muted);
+}
+.active-area .area-title,
+.active-area .area-title svg {
+  color: var(--brand);
+}
+.area-pages {
+  display: grid;
+  gap: 1px;
+  margin: 0 0 0 20px;
+  padding-left: 9px;
+  border-left: 1px solid var(--line);
+}
+.rail .area-pages a {
+  min-height: 33px;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.rail .area-pages a[aria-current] {
+  color: var(--brand);
+}
+.rail nav .area-pages svg {
+  display: none;
+}
+.rail .agent-shortcut {
+  margin-top: 8px;
+}
+.crumb a {
+  color: var(--muted);
+  font-weight: 540;
+}
+.crumb a:hover,
+.signed-person:hover,
+.mobile-profile {
+  color: var(--brand);
+}
+.signed-person {
+  justify-content: flex-start;
+  text-align: left;
+}
+.signed-person > span {
+  min-width: 0;
+  max-width: 215px;
+  overflow-wrap: anywhere;
+}
+.mobile-profile {
+  min-height: 26px;
+  justify-content: flex-start;
+  font-size: 13px;
+}
+.mobile-dock,
+.area-strip {
+  display: none;
+}
+.person-row > .grow {
+  min-width: min(195px, 100%);
+}
+.person-row > .wrap {
+  margin-inline-start: auto;
+}
+@media (min-width: 1061px) and (max-height: 775px) {
+  .rail nav:has(.clinic-area) {
+    gap: 6px;
+  }
+  .rail .clinic-area > a,
+  .area-title {
+    padding-block: 5px;
+    min-height: 34px;
+  }
+  .rail .area-pages a {
+    padding-block: 4px;
+    min-height: 30px;
+  }
+}
+@media (max-width: 1060px) {
+  .rail .area-pages a {
+    min-height: 39px;
+    font-size: 14px;
+  }
+  .rail nav:has(.clinic-area) {
+    gap: 9px;
+  }
+  .rail .clinic-area > a,
+  .area-title {
+    font-size: 15px;
+  }
+  .mobile-dock {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    background: var(--surface);
+    border-top: var(--border);
+    box-shadow: 0 -7px 23px #12374809;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 15;
+    padding: 6px 5px calc(6px + env(safe-area-inset-bottom));
+  }
+  .mobile-dock a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 50px;
+    padding-inline: 1px;
+    border-radius: 11px;
+    white-space: normal;
+    line-height: 1.1;
+    font-size: clamp(9px, 2.65vw, 12px);
+    text-align: center;
+    letter-spacing: -0.02em;
+    color: var(--muted);
+    font-weight: 560;
+  }
+  .mobile-dock svg {
+    width: 20px;
+    height: 20px;
+  }
+  .mobile-dock a[aria-current] {
+    background: var(--tint);
+    color: var(--brand);
+    font-weight: 720;
+  }
+  .workspace:has(.mobile-dock) > main.shell {
+    padding-bottom: calc(93px + env(safe-area-inset-bottom));
+  }
+  .workspace:has(.mobile-dock) main :where(button, input, select, a, textarea) {
+    scroll-margin-bottom: 90px;
+  }
+  .area-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 7px var(--inset);
+    background: var(--surface);
+    border-bottom: var(--border);
+  }
+  .area-strip a {
+    display: flex;
+    flex: 1 0 auto;
+    white-space: normal;
+    min-height: 32px;
+    padding: 6px 9px;
+    font-size: 12px;
+    line-height: 1.3;
+    border-radius: 8px;
+    color: var(--muted);
+  }
+  .area-strip a svg {
+    display: none;
+  }
+  .area-strip a[aria-current] {
+    background: var(--tint);
+    color: var(--brand);
+    font-weight: 650;
+  }
+  .person-row > .wrap {
+    width: 100%;
+  }
+}
+@media (max-width: 450px) {
+  .area-strip:has(a:nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .area-strip a {
+    padding-inline: 5px;
+  }
+}
+@media (max-height: 530px) and (max-width: 1060px) {
+  .workspace:has(:is(textarea, input):focus) .mobile-dock {
+    display: none;
+  }
+}
