@@ -22,6 +22,9 @@ EXAMPLES = {
         "payment activity",
         "payment issues",
         "unresolved payments",
+        "which payments are outstanding",
+        "do I owe any money",
+        "where are my invoices",
         "consultation fees",
         "transaction history",
         "how much did I pay",
@@ -36,9 +39,19 @@ EXAMPLES = {
         "my medicine reminders",
         "medication log",
         "missed reminders",
+        "which medicines did I mark taken today",
+        "what recorded medicines did I take",
+        "what have I logged as taken",
+        "what did I skip yesterday",
+        "which reminders did I skip",
+        "medicines marked skipped",
+        "which pills were marked taken today",
     ],
     "records": [
         "last prescription",
+        "prescription at my last consultation",
+        "what was prescribed at my last visit",
+        "which medicines were prescribed",
         "visit summary",
         "signed consultation notes",
         "my medical records",
@@ -64,6 +77,7 @@ EXAMPLES = {
         "prescription pickup",
         "pharmacy handoffs",
         "medicine pickup status",
+        "is my medication ready for collection",
         "which prescriptions have not been collected",
     ],
     "intake": [
@@ -94,6 +108,7 @@ EXAMPLES = {
         "follow-up visits",
         "rechecks due",
         "follow up appointments",
+        "when is my next follow-up",
         "follow up requests",
         "who needs booking help",
         "missed visits needing rebooking",
@@ -222,7 +237,15 @@ IDF = {word: 1 + math.log(len(SAMPLES) / count) for word, count in FREQUENCY.ite
 
 
 def choose(role, question):
-    if UNSUPPORTED.search(question):
+    # A question about an existing signature can retrieve the original text.
+    question = re.sub(
+        r"\bwhat did (?:my |the )?(?:doctor|clinician) prescribe\b",
+        "prescription", question, flags=re.IGNORECASE,
+    )
+    if UNSUPPORTED.search(question) or re.search(
+        r"\b(?:stop|start|change|increase|decrease|replace|take)\s+(?:taking\s+)?(?:my |this |the |these )?(?:medicines?|medications?|pills?|tablets?)\b",
+        question, flags=re.IGNORECASE,
+    ):
         return "unknown"
     words = tokens(question)
     if not words:
@@ -239,11 +262,10 @@ def choose(role, question):
     return topic if score >= 0.43 and topic in ALLOWED[role] else "unknown"
 
 
-def rank_sources(question, excerpts):
-    """Return source positions only. The clinic supplies signed text from those positions."""
+def lookup_words(question):
     if UNSUPPORTED.search(question):
-        return []
-    words = tokens(question) - {
+        return set()
+    return tokens(question) - {
         "we",
         "discuss",
         "discussed",
@@ -269,6 +291,11 @@ def rank_sources(question, excerpts):
         "look",
         "up",
     }
+
+
+def rank_sources(question, excerpts):
+    """Return source positions only. The clinic supplies signed text from those positions."""
+    words = lookup_words(question)
     if not words:
         return []
     corpus = [tokens(line) for line in excerpts]

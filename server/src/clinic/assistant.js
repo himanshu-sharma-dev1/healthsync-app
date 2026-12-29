@@ -4,15 +4,12 @@ import { z } from 'zod';
 import { allow, check, route, clinicDate, nextDate } from './common.js';
 import { Visit, scope, loadVisit, audit, view, linkRechecks } from './visits.js';
 import { followUpFor } from './follow-ups.js';
+import { medicationAnswer } from './medication-answer.js';
 import { practiceReport } from './reports.js';
 
 const tools = {
   upcoming: ['Upcoming appointments', (v) => ['reserved', 'confirmed', 'in-progress'].includes(v.status)],
   billing: ['Payment activity', (v) => v.paymentStatus !== 'pending'],
-  medicines: [
-    'Medication reminders',
-    (v) => v.doses.some((d) => d.status === 'scheduled' && clinicDate(d.at.getTime()) === clinicDate()),
-  ],
   records: ['Signed visit records', (v) => v.records.length > 0],
   instructions: ['Latest signed instructions', (v) => !!v.records.at(-1)?.instructions],
   followup: ['Follow-ups still due', (v) => followUpFor(v)?.status === 'due'],
@@ -113,13 +110,17 @@ function answer(rows, role, topic, question) {
       sources: [],
       topic: 'unknown',
     };
-  let [title, filter] = tools[topic];
   const day = requestedDay(question);
+  if (topic === 'medicines') return medicationAnswer(rows, question, day);
+  let [title, filter] = tools[topic];
   let totals = '';
   let matches;
   // Apply explicit qualifiers inside the permitted lookup. A matched topic alone
   // is too broad for questions about one prescription or unresolved payments.
-  if (topic === 'billing' && /\b(unresolved|pending|issues?|unconfirmed)\b/i.test(question)) {
+  if (
+    topic === 'billing' &&
+    /\b(unresolved|pending|issues?|unconfirmed|outstanding|owe)\b/i.test(question)
+  ) {
     title = 'Unresolved payments';
     filter = (v) =>
       (v.status === 'reserved' && ['failed', 'review', 'pending'].includes(v.paymentStatus)) ||
@@ -137,7 +138,10 @@ function answer(rows, role, topic, question) {
     matches = result.matches;
     totals = result.summary;
   }
-  if (topic === 'records' && /\bprescriptions?\b/i.test(question)) {
+  const prescriptions = topic === 'records' && /\b(?:prescriptions?|prescribed?)\b/i.test(question);
+  const lastVisit =
+    prescriptions && /\b(?:last|latest) (?:visit|consultation|appointment)\b/i.test(question);
+  if (prescriptions && !lastVisit) {
     title = 'Signed prescriptions';
     filter = (v) => v.records.at(-1)?.medicines?.length > 0;
   }
@@ -188,16 +192,8 @@ function answer(rows, role, topic, question) {
   if (found.length && topic === 'cancellations')
     text +=
       ' The event history identifies who cancelled each visit. Reasons cannot be inferred from those events.';
-  if (found.length && topic === 'medicines') {
-    const today = found
-      .flatMap((v) => v.doses)
-      .filter((d) => d.status === 'scheduled' && clinicDate(d.at.getTime()) === clinicDate())
-      .sort((a, b) => a.at - b.at);
-    text +=
-      ' ' +
-      today.length +
-      ' scheduled today without a report. Open Medicines for your signed instructions.';
-  }
+  if (found.length && topic === 'followup' && /\bnext\b/i.test(question))
+    text += ' Earliest outstanding date: ' + followUpFor(found[0]).date + ' IST.';
   if (found.length && topic === 'upcoming')
     text += ' Earliest listed time: ' + found[0].date + ' at ' + found[0].time + ' IST.';
   const sources = found.slice(0, 8).map((v) => ({
@@ -213,6 +209,23 @@ function answer(rows, role, topic, question) {
           : v.status,
     ].join(' · '),
   }));
+  if (role === 'patient' && prescriptions && found.length === 1) {
+    const note = found[0].records.at(-1);
+    if (!note.medicines.length)
+      return { topic, sources, text: 'No medicine was listed at the latest signed visit.' };
+    return {
+      topic,
+      sources,
+      text:
+        (lastVisit ? 'Latest signed visit.' : text) +
+        ' Names as signed by Dr. ' +
+        found[0].doctor.name +
+        ' · Revision ' +
+        note.revision +
+        '. Open the record for the original directions.',
+      quote: note.medicines.map((m) => m.name).join('\n'),
+    };
+  }
   if (topic === 'instructions') {
     const record = found[0]?.records.at(-1);
     return {
@@ -340,8 +353,8 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
       const fields = {
         billing:
           'receipt.number receipt.amount receipt.paidAt receipt.refundedAt paymentMethod refundRequested',
-        medicines: 'doses.status doses.at',
-        records: 'records.signedAt records.medicines.name',
+        medicines: 'doses.status doses.at doses.id doses.name',
+        records: 'records.signedAt records.revision records.medicines.name',
         instructions: 'records.signedAt records.instructions records.revision',
         drafts: 'draft.revision',
         replies: 'messages.sender messages.at',
@@ -354,44 +367,60 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
       res.json(answer(rows, req.user.role, topic, message));
     }),
   );
+  const prompt = z.strictObject({ question: z.string().trim().min(1).max(300) });
+  async function history(user, question, limits = {}) {
+    const previous = await Visit.find({
+      ...scope(user),
+      ...limits,
+      status: 'completed',
+      'records.0': { $exists: true },
+    })
+      .sort({ start: -1 })
+      .limit(20)
+      .select('date records')
+      .slice('records', -1)
+      .lean();
+    const fields = previous.flatMap((row) =>
+      ['summary', 'instructions'].map((field) => ({
+        id: String(row._id),
+        date: row.date,
+        revision: row.records[0].revision,
+        field,
+        text: row.records[0][field],
+      })),
+    );
+    if (!fields.length) return { total: 0, sources: [] };
+    const { positions, engine } = await send('/history', { question, excerpts: fields.map((x) => x.text) });
+    check(
+      Array.isArray(positions) &&
+        positions.length <= 3 &&
+        new Set(positions).size === positions.length &&
+        positions.every((i) => Number.isInteger(i) && i >= 0 && i < fields.length),
+      503,
+      'History search unavailable. Open signed records directly.',
+    );
+    return {
+      total: previous.length,
+      engine: engine === 'MiniLM' ? engine : 'keyword',
+      sources: positions.map((i) => fields[i]),
+    };
+  }
+  api.post(
+    '/ai/records/search',
+    allow('patient'),
+    route(async (req, res) => {
+      const { question } = prompt.parse(req.body);
+      res.json(await history(req.user, question));
+    }),
+  );
   api.post(
     '/appointments/:id/history-search',
     allow('doctor'),
     route(async (req, res) => {
-      const { question } = z.object({ question: z.string().trim().min(1).max(300) }).parse(req.body);
+      const { question } = prompt.parse(req.body);
       const v = await loadVisit(req.user, req.params.id);
       check(['confirmed', 'in-progress', 'completed'].includes(v.status), 409, 'Visit unavailable');
-      const previous = await Visit.find({
-        ...scope(req.user),
-        'patient.id': v.patient.id,
-        status: 'completed',
-        start: { $lt: v.start },
-        'records.0': { $exists: true },
-      })
-        .sort({ start: -1 })
-        .limit(20)
-        .select('date records')
-        .slice('records', -1)
-        .lean();
-      const fields = previous.flatMap((row) =>
-        ['summary', 'instructions'].map((field) => ({
-          id: String(row._id),
-          date: row.date,
-          revision: row.records[0].revision,
-          field,
-          text: row.records[0][field],
-        })),
-      );
-      if (!fields.length) return res.json({ total: 0, sources: [] });
-      const { positions } = await send('/history', { question, excerpts: fields.map((x) => x.text) });
-      check(
-        Array.isArray(positions) &&
-          positions.length <= 3 &&
-          positions.every((i) => Number.isInteger(i) && i >= 0 && i < fields.length),
-        503,
-        'History search unavailable. Open signed records directly.',
-      );
-      res.json({ total: previous.length, sources: positions.map((i) => fields[i]) });
+      res.json(await history(req.user, question, { 'patient.id': v.patient.id, start: { $lt: v.start } }));
     }),
   );
   api.post(

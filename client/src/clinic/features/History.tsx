@@ -173,6 +173,7 @@ export function Records() {
             {query.trim() || filter ? visible.length + ' of ' : ''}
             {signed.length} signed {signed.length === 1 ? 'visit' : 'visits'}
           </b>
+          {!doctor && !!signed.length && <RelatedNotes initial={query} />}
           {filtered && (
             <button
               className="link"
@@ -277,6 +278,7 @@ export function Records() {
 }
 
 type Passages = {
+  engine?: 'MiniLM' | 'keyword';
   total: number;
   sources: {
     id: string;
@@ -286,6 +288,105 @@ type Passages = {
     text: string;
   }[];
 };
+function RelatedNotes({ initial }: { initial: string }) {
+  const [visible, show] = useState(false);
+  const [query, set] = useState('');
+  const [found, update] = useState<Passages>();
+  const { run, error, busy, clear } = useAction();
+  const { visits, open } = useClinic();
+  return (
+    <>
+      <button
+        className="link"
+        onClick={() => {
+          set(initial.slice(0, 300));
+          update(undefined);
+          clear();
+          show(true);
+        }}
+      >
+        <Sparkles /> Find related notes
+      </button>
+      {visible && (
+        <Dialog title="Find related notes" close={() => show(false)}>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(async () => {
+                update(undefined);
+                update(await api<Passages>('/ai/records/search', { question: query }));
+              });
+            }}
+          >
+            <label>
+              What do you remember?
+              <input
+                type="search"
+                maxLength={300}
+                value={query}
+                disabled={busy}
+                onChange={(e) => {
+                  set(e.target.value);
+                  update(undefined);
+                  clear();
+                }}
+                placeholder="e.g. keeping a diary"
+              />
+            </label>
+            <small>
+              Search summaries and instructions from up to 20 of your latest signed visits on the clinic
+              server. Related results can be imperfect. Open the source to check.
+            </small>
+            <button className="primary" disabled={!query.trim() || busy}>
+              <Sparkles />
+              {busy ? 'Searching…' : 'Find passages'}
+            </button>
+            <Problem error={error} />
+            {found && (
+              <div className="stack" aria-live="polite">
+                <small>
+                  {found.engine === 'MiniLM' ? 'Local MiniLM + keywords' : 'Local keywords'} · {found.total}{' '}
+                  signed {found.total === 1 ? 'visit' : 'visits'}
+                </small>
+                {!found.sources.length && (
+                  <p>No related excerpts found. Try an exact word or browse My records.</p>
+                )}
+                {found.sources.map((row) => {
+                  const visit = visits.find((v) => v.id === row.id);
+                  if (!visit || visit.records?.at(-1)?.revision !== row.revision)
+                    return <p key={row.id + row.field}>The signed record changed. Search again.</p>;
+                  return (
+                    <div className="source-answer" key={row.id + row.field}>
+                      <b>Dr. {visit.doctor.name}</b>
+                      <small>
+                        {when(row.date)} · {row.field} · Revision {row.revision}
+                      </small>
+                      <p className="prose">
+                        <Highlight text={row.text} query={query} />
+                      </p>
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => {
+                          show(false);
+                          open(visit);
+                        }}
+                      >
+                        Open signed visit <ArrowUpRight />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </form>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
 export function VisitHistory({ v, inRoom = false }: { v: Visit; inRoom?: boolean }) {
   const { visits, go } = useClinic();
   const navigate = useNavigate();
@@ -408,6 +509,12 @@ export function VisitHistory({ v, inRoom = false }: { v: Visit; inRoom?: boolean
           </small>
         </form>
         <Problem error={error} />
+        {matches?.engine && (
+          <small>
+            {matches.engine === 'MiniLM' ? 'Local MiniLM + keywords' : 'Local keywords'} · Check each match
+            against the signed visit.
+          </small>
+        )}
         {matches && !matches.sources.length && (
           <p role="status">No matching passages. Try a keyword or check the original records.</p>
         )}

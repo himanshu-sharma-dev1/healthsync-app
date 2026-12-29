@@ -202,6 +202,8 @@ export function Assistant() {
       'My lab results',
       'Prescription pickup',
       'Medication reminders',
+      'Which medicines did I mark as taken today?',
+      'When is my next follow-up?',
       'Last prescription',
       'My latest instructions',
       'How do I book an appointment?',
@@ -307,13 +309,15 @@ export function Assistant() {
               key={s.id}
               onClick={() =>
                 go(
-                  (answer.topic === 'pickup'
-                    ? 'care?view=pharmacy&item='
-                    : answer.topic === 'labs'
-                      ? 'care?view=labs&item='
-                      : answer.topic === 'replies'
-                        ? 'messages?visit='
-                        : 'visit/') + s.id,
+                  (answer.topic === 'medicines'
+                    ? 'medicines?entry='
+                    : answer.topic === 'pickup'
+                      ? 'care?view=pharmacy&item='
+                      : answer.topic === 'labs'
+                        ? 'care?view=labs&item='
+                        : answer.topic === 'replies'
+                          ? 'messages?visit='
+                          : 'visit/') + s.id,
                 )
               }
             >

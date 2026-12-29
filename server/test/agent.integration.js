@@ -16,6 +16,7 @@ before(async () => {
   clinic = await createClinic({
     sandbox: true,
     sampleVisits: true,
+    assistantUrl: process.env.TEST_ASSISTANT,
     agentDecide: async (request) => {
       calls.push(request);
       if (mode === 'offline') throw Error('Unavailable');
@@ -110,3 +111,75 @@ test('an invalid tool or model outage falls back to scoped data without enabling
     assert.doesNotMatch(JSON.stringify(body), /journal|Example A|Practice panel|write_prescription/i);
   }
 });
+async function signIn(role, index = 0) {
+  const { body } = await api.post('/api/auth/demo').send({ role, index }).expect(200);
+  return { Authorization: 'Bearer ' + body.token };
+}
+const question = (who, message) =>
+  api
+    .post('/api/ai/chat')
+    .set(who)
+    .send({ message })
+    .expect(200)
+    .then((r) => r.body);
+test(
+  'personal answers separate signed prescriptions, reported reminders and upcoming visits with sources',
+  { skip: !process.env.TEST_ASSISTANT },
+  async () => {
+    const patient = await signIn('patient');
+    const admin = await signIn('admin');
+    const visits = (await api.get('/api/appointments').set(patient).expect(200)).body;
+    const review = visits.find((v) => v.records?.at(-1)?.medicines.length);
+    const rx = await question(patient, 'What did my doctor prescribe during my last consultation?');
+    assert.equal(rx.topic, 'records');
+    assert.equal(rx.sources[0].id, review.id);
+    assert.equal(rx.quote, 'Example A');
+    assert.doesNotMatch(JSON.stringify(rx), /journal/);
+    assert.equal((await question(admin, 'Last prescription')).topic, 'unknown');
+    assert.equal((await question(patient, 'Should I change my medication?')).topic, 'unknown');
+    for (const [ask, status] of [
+      ['Which medicines did I mark as taken yesterday?', 'taken'],
+      ['What did I skip yesterday?', 'skipped'],
+    ]) {
+      const answer = await question(patient, ask);
+      const dose = review.doses.find((d) => d.status === status);
+      assert.equal(answer.topic, 'medicines');
+      assert.deepEqual(
+        answer.sources.map((s) => s.id),
+        [dose.id],
+      );
+      assert.match(answer.sources[0].label, /Example A/);
+      assert.ok(answer.text.includes(status));
+    }
+    const empty = await question(patient, 'Which medicines did I mark as taken today?');
+    assert.equal(empty.sources.length, 0);
+    assert.doesNotMatch(empty.text, /scheduled today/);
+    assert.ok((await question(patient, 'When is my next follow-up?')).text.includes(review.followUp.date));
+    assert.match((await question(patient, 'Which payments are outstanding?')).text, /Unresolved payments/);
+  },
+);
+test(
+  'personal passage search can only quote the latest signed versions belonging to the caller',
+  { skip: !process.env.TEST_ASSISTANT },
+  async () => {
+    const ask = (who, question) => api.post('/api/ai/records/search').set(who).send({ question });
+    const patient = await signIn('patient');
+    const own = (await api.get('/api/appointments').set(patient)).body;
+    for (const role of ['admin', 'doctor', 'pharmacy'])
+      await ask(await signIn(role), 'journal').expect(403);
+    const { body } = await ask(patient, 'journal').expect(200);
+    assert.ok(['MiniLM', 'keyword'].includes(body.engine));
+    assert.equal(body.total, 4);
+    assert.ok(body.sources.length >= 1);
+    assert.ok(
+      body.sources.every((s) => own.find((v) => v.id === s.id)?.records.at(-1)?.[s.field] === s.text),
+    );
+    assert.ok(
+      !JSON.stringify(
+        (await ask(await signIn('patient', 1), 'activity journal').expect(200)).body,
+      ).includes('Maya'),
+    );
+    assert.deepEqual((await ask(patient, 'Should I change my medicine?').expect(200)).body.sources, []);
+    await ask(patient, ' ').expect(400);
+  },
+);

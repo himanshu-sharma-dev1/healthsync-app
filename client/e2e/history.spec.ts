@@ -61,6 +61,14 @@ test('return visits show linked signed sources, searchable records and exact pat
   expect(
     await patient.evaluate(() => document.documentElement.scrollWidth - innerWidth),
   ).toBeLessThanOrEqual(0);
+  await patient.getByRole('button', { name: 'Find related notes' }).click();
+  const lookup = patient.getByRole('dialog');
+  await lookup.getByLabel('What do you remember?').fill('diary');
+  await lookup.getByRole('button', { name: 'Find passages' }).click();
+  await expect(lookup).toContainText('Local MiniLM + keywords');
+  await expect(lookup.locator('.source-answer').first()).toContainText('journal');
+  await lookup.getByRole('button', { name: 'Open signed visit' }).first().click();
+  await expect(patient).toHaveURL(new RegExp(visit.id + '$'));
   await patient.goto('/patient/assistant');
   await patient.getByRole('button', { name: 'My latest instructions' }).click();
   await expect(patient.getByText('Bring the fictional journal to your next appointment.')).toBeVisible();

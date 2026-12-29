@@ -1,15 +1,23 @@
 import json
+import logging
 from typing import Literal
 
 from assistant import choose, draft_evidence, rank_sources
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from model import MODEL
+from retrieval import LocalSearch
 from pydantic import BaseModel, Field
 from vosk import KaldiRecognizer, Model, SetLogLevel
 
 SetLogLevel(-1)
 speech = Model(MODEL)
+log = logging.getLogger("uvicorn.error")
+try:
+    search = LocalSearch()
+except Exception:
+    log.warning("Local encoder unavailable. Keyword search remains available.")
+    search = None
 api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
@@ -30,7 +38,12 @@ class History(BaseModel):
 
 @api.get("/health")
 def health():
-    return {"status": "ok", "speech": MODEL, "retrieval": "local"}
+    return {
+        "status": "ok",
+        "speech": MODEL,
+        "retrieval": "local",
+        "encoder": "MiniLM" if search else "keyword",
+    }
 
 
 @api.post("/choose")
@@ -45,7 +58,12 @@ def draft(req: Notes):
 
 @api.post("/history")
 def history(req: History):
-    return {"positions": rank_sources(req.question, req.excerpts)}
+    if search is not None:
+        try:
+            return {"positions": search.rank(req.question, req.excerpts), "engine": "MiniLM"}
+        except Exception:
+            log.warning("Falling back to keyword retrieval for this request.")
+    return {"positions": rank_sources(req.question, req.excerpts), "engine": "keyword"}
 
 
 def decode(samples):
