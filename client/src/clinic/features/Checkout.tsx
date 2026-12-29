@@ -33,7 +33,19 @@ export function Checkout({ v }: { v: Visit }) {
   const [scenario, setScenario] = useState('approved');
   const [cancel, setCancel] = useState(false);
   const { run, busy, error, clear } = useAction();
-  const online = v.paymentMethod === 'razorpay';
+  const [provider, setProvider] = useState('');
+  const stripe = v.paymentMethod === 'stripe';
+  const online = stripe || v.paymentMethod === 'razorpay';
+  const gateway = stripe ? 'stripe' : 'checkout';
+  const label = stripe ? 'Stripe' : 'Razorpay';
+  const simulation =
+    v.testProvider === 'stripe' ? 'Stripe' : v.testProvider === 'razorpay' ? 'Razorpay' : '';
+  const openStripe = async () => {
+    const { url } = await api<{ url: string }>(appointment(v.id, 'stripe'), {});
+    if (!url.startsWith('https://checkout.stripe.com/')) throw Error('Unable to open Stripe Test Mode.');
+    sessionStorage.setItem('hs-stripe-return', v.id);
+    window.location.assign(url);
+  };
   const desk = v.paymentMethod === 'desk';
   const external = !!v.receipt?.method;
   const canOperate = me.role !== 'doctor';
@@ -41,7 +53,7 @@ export function Checkout({ v }: { v: Visit }) {
   const review = v.paymentStatus === 'review';
   const canPay = me.role !== 'doctor' && v.status === 'reserved' && !review;
   const canMove = ['reserved', 'confirmed'].includes(v.status) && !review;
-  const check = () => run(() => api(appointment(v.id, online ? 'checkout/recover' : 'reconcile'), {}));
+  const check = () => run(() => api(appointment(v.id, online ? gateway + '/recover' : 'reconcile'), {}));
   const local = config.sandbox && !config.requiresAccess;
   return (
     <Panel
@@ -61,6 +73,11 @@ export function Checkout({ v }: { v: Visit }) {
           {v.paymentStatus === 'failed' && (
             <Problem error="Payment declined. Your reservation is still pending." />
           )}
+          {config.stripePayment && me.role === 'patient' && (
+            <button disabled={busy} className="primary" onClick={() => run(openStripe)}>
+              Open Stripe Test Mode
+            </button>
+          )}
           {config.onlinePayment && me.role === 'patient' && (
             <button disabled={busy} className="primary" onClick={() => run(() => openTestCheckout(v.id))}>
               Open Razorpay Test Mode
@@ -68,6 +85,24 @@ export function Checkout({ v }: { v: Visit }) {
           )}
           {canTest && (
             <div className="test-payment">
+              <label>
+                Test flow
+                <select
+                  aria-label="Test flow"
+                  value={provider}
+                  onChange={(e) => setProvider(e.target.value)}
+                >
+                  <option value="">Clinic test ledger</option>
+                  <option value="stripe">Stripe simulation</option>
+                  <option value="razorpay">Razorpay simulation</option>
+                </select>
+              </label>
+              {provider && (
+                <small>
+                  {provider === 'stripe' ? 'Stripe paid session' : 'Razorpay captured order'} · Local
+                  simulation only. No provider connection.
+                </small>
+              )}
               <label>
                 {local ? 'Sandbox payment outcome' : 'Local test checkout'}
                 <select value={scenario} onChange={(e) => setScenario(e.target.value)}>
@@ -80,7 +115,13 @@ export function Checkout({ v }: { v: Visit }) {
                 disabled={busy}
                 className="primary wide"
                 onClick={() =>
-                  run(() => api(appointment(v.id, 'pay'), { scenario, requestId: crypto.randomUUID() }))
+                  run(() =>
+                    api(appointment(v.id, 'pay'), {
+                      scenario,
+                      provider: provider || undefined,
+                      requestId: crypto.randomUUID(),
+                    }),
+                  )
                 }
               >
                 {me.role === 'admin' ? 'Collect' : 'Pay'} {money(v.amount)}
@@ -96,16 +137,17 @@ export function Checkout({ v }: { v: Visit }) {
               Pay at reception
             </button>
           )}
-          {!config.onlinePayment && (
-            <small>Razorpay Test Mode needs test keys. Local payments stay in this project.</small>
-          )}
         </div>
       )}
       {review && (
         <div className="stack spaced">
           <p>
-            {online ? 'Razorpay test order open.' : 'Waiting for confirmation.'} Check the original
-            transaction before trying again.
+            {online
+              ? label + ' test order open.'
+              : simulation
+                ? simulation + ' simulation pending.'
+                : 'Waiting for confirmation.'}{' '}
+            Check the original transaction before trying again.
           </p>
           {canOperate && (
             <>
@@ -118,7 +160,7 @@ export function Checkout({ v }: { v: Visit }) {
                     <button
                       className="secondary"
                       disabled={busy}
-                      onClick={() => run(() => openTestCheckout(v.id))}
+                      onClick={() => run(stripe ? openStripe : () => openTestCheckout(v.id))}
                     >
                       Resume test checkout
                     </button>
@@ -126,7 +168,7 @@ export function Checkout({ v }: { v: Visit }) {
                   <button
                     className="link"
                     disabled={busy}
-                    onClick={() => run(() => api(appointment(v.id, 'checkout/abandon'), {}))}
+                    onClick={() => run(() => api(appointment(v.id, gateway + '/abandon'), {}))}
                   >
                     Close unpaid order
                   </button>
@@ -143,10 +185,12 @@ export function Checkout({ v }: { v: Visit }) {
         <div className="stack spaced">
           <small>
             {online
-              ? 'Razorpay test'
+              ? label + ' test'
               : desk
                 ? 'Reception · ' + v.receipt.method?.toUpperCase()
-                : 'Local test'}{' '}
+                : simulation
+                  ? simulation + ' simulation'
+                  : 'Local test'}{' '}
             receipt · {stamp(v.receipt.paidAt)}
           </small>
           <button className="secondary" disabled={busy} onClick={() => run(() => download(v))}>

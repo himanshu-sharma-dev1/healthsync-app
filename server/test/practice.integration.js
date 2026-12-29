@@ -251,3 +251,177 @@ test('gateway outages and dismissed checkouts never post a receipt or silently s
   assert.equal(desk.paymentStatus, 'pending');
   assert.equal(desk.receipt, undefined);
 });
+
+test('Stripe test Checkout requires an exact paid session, recovers after return and prevents an extra order', async () => {
+  const { stripeTest } = await import('../src/clinic/stripe.js');
+  const sessions = new Map();
+  const calls = [];
+  const origin = 'https://clinic.example.test';
+  const config = { secretKey: 'sk_test_Example1234', origin };
+  assert.throws(() => stripeTest({ ...config, secretKey: 'sk_live_DemoOnly' }));
+  let fail = false;
+  const stripe = stripeTest(config, {
+    async create(input, opts) {
+      assert.deepEqual(input.payment_method_types, ['card']);
+      assert.ok(opts.idempotencyKey.includes(input.client_reference_id));
+      assert.equal(input.success_url, origin + '/patient/billing?stripe=return');
+      assert.equal(input.cancel_url, origin + '/patient/billing?stripe=cancel');
+      assert.doesNotMatch(
+        JSON.stringify(input),
+        /[Mm]aya|practice\.example|@[a-z]+|[Pp]rivate appointment|Aditi|consultation/,
+      );
+      if (fail) throw Error('response lost');
+      calls.push(input);
+      const id = 'cs_test_demo' + calls.length;
+      const price = input.line_items[0].price_data;
+      const session = {
+        id,
+        mode: 'payment',
+        livemode: false,
+        client_reference_id: input.client_reference_id,
+        url: 'https://checkout.stripe.com/c/pay/' + id,
+        status: 'open',
+        payment_status: 'unpaid',
+        amount_total: price.unit_amount,
+        currency: price.currency,
+        payment_intent: null,
+      };
+      sessions.set(id, session);
+      return session;
+    },
+    async retrieve(id, options) {
+      assert.deepEqual(options.expand, ['payment_intent.latest_charge']);
+      if (fail) throw Error('provider unavailable');
+      return sessions.get(id);
+    },
+    async expire(id) {
+      const s = sessions.get(id);
+      assert.equal(s.status, 'open');
+      s.status = 'expired';
+      return s;
+    },
+  });
+  const otherGateway = { create: async () => assert.fail('unexpected Razorpay call') };
+  await boot({ stripe, razorpay: otherGateway, testPayments: true });
+  assert.equal((await api.get('/api/config')).body.stripePayment, true);
+  const { patient, admin, path, appointment: v } = await appointment(7);
+  await post(admin, path + '/stripe').expect(403);
+  const { body: redirect } = await post(patient, path + '/stripe').expect(200);
+  const s = [...sessions.values()][0];
+  assert.deepEqual(redirect, { url: s.url });
+  assert.equal(s.amount_total, v.amount);
+  assert.ok(!JSON.stringify(calls).includes(v.id));
+  await post(patient, path + '/stripe').expect(200);
+  assert.equal(calls.length, 1);
+  await post(patient, path + '/checkout').expect(409);
+  await post(patient, path + '/checkout/abandon').expect(409);
+  await post(patient, path + '/pay', { requestId: randomUUID(), scenario: 'approved' }).expect(409);
+  await post(patient, path + '/stripe/recover', { paid: true }).expect(409);
+  fail = true;
+  await post(patient, path + '/stripe/recover').expect(502);
+  fail = false;
+  assert.equal((await get(patient, path)).body.paymentStatus, 'review');
+  const charge = {
+    id: 'ch_A',
+    payment_intent: 'pi_A',
+    paid: true,
+    captured: true,
+    status: 'succeeded',
+    amount: v.amount,
+    amount_captured: v.amount,
+    amount_refunded: 0,
+    currency: 'inr',
+    livemode: false,
+  };
+  const intent = {
+    id: 'pi_A',
+    amount_received: v.amount,
+    currency: 'inr',
+    status: 'succeeded',
+    livemode: false,
+    latest_charge: charge,
+  };
+  Object.assign(s, { status: 'complete', payment_status: 'paid', payment_intent: intent });
+  for (const [target, key, wrong] of [
+    [s, 'livemode', true],
+    [s, 'client_reference_id', 'other'],
+    [s, 'amount_total', 1],
+    [s, 'currency', 'usd'],
+    [intent, 'amount_received', 1],
+    [intent, 'status', 'processing'],
+    [charge, 'amount_refunded', 1],
+    [charge, 'captured', false],
+    [charge, 'payment_intent', 'pi_other'],
+  ]) {
+    const saved = target[key];
+    target[key] = wrong;
+    await post(patient, path + '/stripe/recover').expect(409);
+    assert.equal((await get(patient, path)).body.receipt, undefined);
+    target[key] = saved;
+  }
+  await post(patient, path + '/stripe/abandon').expect(409);
+  const { body: paid } = await post(patient, path + '/stripe/recover').expect(200);
+  assert.equal(paid.status, 'confirmed');
+  assert.equal(paid.receipt.transaction, 'pi_A');
+  assert.equal(paid.receipt.method, 'stripe');
+  assert.equal(paid.receipt.sandbox, true);
+  const replay = (await post(admin, path + '/stripe/recover').expect(200)).body;
+  assert.equal(replay.events.filter((e) => e.action === 'Payment verified').length, 1);
+  await post(patient, path + '/stripe').expect(409);
+  await post(patient, path + '/refund-request').expect(200);
+  charge.amount_refunded = v.amount;
+  charge.refunded = true;
+  const refunded = (await post(admin, path + '/stripe/recover').expect(200)).body;
+  assert.equal(refunded.paymentStatus, 'refunded');
+  assert.equal(refunded.status, 'cancelled');
+  const b = await appointment(8);
+  fail = true;
+  await post(patient, b.path + '/stripe').expect(502);
+  assert.equal((await get(patient, b.path)).body.receipt, undefined);
+  fail = false;
+  await post(patient, b.path + '/stripe').expect(200);
+  const closed = await post(patient, b.path + '/stripe/abandon').expect(200);
+  assert.equal(closed.body.paymentStatus, 'pending');
+  assert.equal([...sessions.values()].at(-1).status, 'expired');
+  assert.equal(closed.body.receipt, undefined);
+});
+
+test('local Stripe and Razorpay exercises keep their simulated evidence and never cross into merchant checkout', async () => {
+  await boot({ testPayments: true });
+  for (const [i, provider] of ['stripe', 'razorpay'].entries()) {
+    const { patient, admin, path } = await appointment(9 + i);
+    const failed = await post(patient, path + '/pay', {
+      provider,
+      requestId: randomUUID(),
+      scenario: 'declined',
+    }).expect(200);
+    assert.equal(failed.body.paymentStatus, 'failed');
+    const attempt = { provider, requestId: randomUUID(), scenario: 'delayed' };
+    const submitted = await post(patient, path + '/pay', attempt).expect(200);
+    assert.equal(submitted.body.paymentStatus, 'review');
+    assert.equal(submitted.body.receipt, undefined);
+    assert.equal(submitted.body.testProvider, provider);
+    await post(patient, path + '/pay', {
+      ...attempt,
+      provider: provider === 'stripe' ? 'razorpay' : 'stripe',
+    }).expect(409);
+    const settle = (await post(admin, path + '/reconcile').expect(200)).body;
+    assert.equal(settle.receipt.simulatedProvider, provider);
+    assert.equal(settle.receipt.sandbox, true);
+    assert.equal(settle.receipt.method, undefined);
+    assert.ok(settle.receipt.providerReference.includes('demo'));
+    const again = (await post(patient, path + '/pay', attempt).expect(200)).body;
+    assert.equal(again.receipt.transaction, settle.receipt.transaction);
+    await post(patient, path + '/stripe').expect(503);
+    await post(patient, path + '/checkout').expect(503);
+    const cancel = (
+      await api
+        .patch('/api/' + path + '/cancel')
+        .set(patient)
+        .send({})
+        .expect(200)
+    ).body;
+    assert.equal(cancel.paymentStatus, 'refunded');
+    assert.equal(cancel.receipt.simulatedProvider, provider);
+  }
+});

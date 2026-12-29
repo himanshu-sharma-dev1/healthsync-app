@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import { readIceServers } from './clinic/rooms.js';
 import { createClinic } from './clinic/app.js';
 import { geminiPlanner } from './clinic/gemini.js';
+import { stripeTest } from './clinic/stripe.js';
 import { razorpayTest } from './clinic/razorpay.js';
 
 const env = process.env;
@@ -18,6 +19,8 @@ if (env.CLINIC_ACCESS_FILE && accessCode.length < 16) throw new Error('Missing c
 const sandbox = env.CLINIC_SANDBOX === 'true';
 const testConfig = optional(env.CLINIC_RAZORPAY_FILE);
 const razorpay = testConfig ? razorpayTest(JSON.parse(testConfig)) : undefined;
+const stripeConfig = optional(env.CLINIC_STRIPE_FILE);
+const stripe = stripeConfig ? stripeTest(JSON.parse(stripeConfig)) : undefined;
 const practiceAccounts = env.CLINIC_ACCOUNTS_FILE ? JSON.parse(read(env.CLINIC_ACCOUNTS_FILE)) : undefined;
 mongoose.set('bufferCommands', false);
 await mongoose.connect(env.MONGODB_URI, { serverSelectionTimeoutMS: 6000 });
@@ -48,6 +51,7 @@ const clinic = await createClinic({
   accessCode,
   practiceAccounts,
   razorpay,
+  stripe,
   basePath: env.CLINIC_BASE,
   hasDemo: !!demo,
   testPayments: env.CLINIC_TEST_PAYMENTS === 'true',

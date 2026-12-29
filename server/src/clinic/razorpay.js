@@ -2,7 +2,8 @@ import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { allow, check, route } from './common.js';
 import { audit, loadVisit, view } from './visits.js';
-import { validHold, confirm } from './desk.js';
+import { validHold, confirm, recordGatewayRefund } from './desk.js';
+import { razorpayMatches as sameOrder, razorpayCaptured as captured } from './payment-evidence.js';
 
 const order = z.string().regex(/^order_[a-zA-Z0-9]{1,48}$/);
 const payment = z.string().regex(/^pay_[a-zA-Z0-9]{1,48}$/);
@@ -71,18 +72,6 @@ export function razorpayTest({ keyId, secret }, fetcher = fetch) {
   };
 }
 
-function sameOrder(v, p) {
-  return (
-    p &&
-    p.order_id === v.checkout.session &&
-    p.amount === v.amount &&
-    p.currency === v.currency &&
-    payment.safeParse(p.id).success
-  );
-}
-function captured(v, p) {
-  return sameOrder(v, p) && p.status === 'captured' && p.captured === true && p.amount_refunded === 0;
-}
 async function record(v, user, p) {
   check(captured(v, p), 409, 'No matching captured test payment. Check the order again before retrying.');
   if (v.receipt) {
@@ -120,6 +109,7 @@ export function razorpayRoutes(api, { razorpay: gateway }) {
     route(async (req, res) => {
       const v = await load(req, false);
       if (v.checkout) {
+        check(v.paymentMethod === 'razorpay', 409, 'Check the existing checkout first.');
         check(
           v.paymentStatus === 'review' && v.status === 'reserved' && v.checkout.session,
           409,
@@ -183,18 +173,7 @@ export function razorpayRoutes(api, { razorpay: gateway }) {
           'The payment does not match this order.',
         );
         if (p.status === 'refunded' && p.amount_refunded === v.amount && v.paymentStatus === 'paid') {
-          check(
-            v.status === 'confirmed',
-            409,
-            'The appointment has started. Review the refund with reception.',
-          );
-          v.receipt.refundedAt = new Date();
-          v.paymentStatus = 'refunded';
-          v.refundRequested = undefined;
-          v.status = 'cancelled';
-          v.activeSlot = false;
-          audit(v, req.user, 'Razorpay test refund verified');
-          await v.save();
+          await recordGatewayRefund(v, req.user, 'Razorpay');
         } else
           check(
             captured(v, p) || v.paymentStatus === 'refunded',

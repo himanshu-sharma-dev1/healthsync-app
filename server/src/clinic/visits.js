@@ -45,12 +45,14 @@ const schema = new Schema(
       enum: ['pending', 'failed', 'review', 'paid', 'refunded'],
       default: 'pending',
     },
-    attempts: [new Schema({ id: String, key: String, scenario: String }, { _id: false })],
+    attempts: [new Schema({ id: String, key: String, scenario: String, provider: String }, { _id: false })],
     receipt: {
       type: new Schema(
         {
           number: String,
           transaction: String,
+          simulatedProvider: String,
+          providerReference: String,
           method: String,
           refundReference: String,
           sandbox: Boolean,
@@ -176,6 +178,9 @@ export function view(visit, user) {
     checkedInAt: visit.checkedInAt,
     receipt: visit.receipt,
     paymentMethod: visit.paymentMethod,
+    testProvider:
+      visit.receipt?.simulatedProvider ||
+      (visit.paymentStatus === 'review' && !visit.checkout ? visit.attempts?.at(-1)?.provider : undefined),
     refundRequested: visit.refundRequested,
     followUp: followUpFor(visit),
     followUpOf: visit.followUpOf,

@@ -158,7 +158,13 @@ export async function download(selected: Visit, requested?: Signed, prescription
     section('Transaction');
     line('Receipt: ' + r.number, true);
     line('Transaction: ' + r.transaction);
-    line('Method: ' + (r.method?.toUpperCase() || 'LOCAL TEST'));
+    line(
+      'Method: ' +
+        (r.simulatedProvider
+          ? r.simulatedProvider.toUpperCase() + ' SIMULATION'
+          : r.method?.toUpperCase() || 'LOCAL TEST'),
+    );
+    if (r.providerReference) line('Simulated payment: ' + r.providerReference);
     if (r.refundReference) line('Refund reference: ' + r.refundReference);
     line('Paid on ' + dated(r.paidAt));
     if (r.serviceDate !== v.date) line('Originally booked for ' + when(r.serviceDate));

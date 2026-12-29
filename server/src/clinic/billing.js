@@ -1,3 +1,4 @@
+import { exampleEvent, checkedExampleReference } from './payment-examples.js';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { allow, check, route, validId } from './common.js';
@@ -14,9 +15,15 @@ export const Charge = mongoose.model(
     currency: String,
     result: { type: String, enum: ['declined', 'settled'] },
     paidAt: Date,
+    provider: String,
+    example: mongoose.Schema.Types.Mixed,
   }),
 );
-const pay = z.object({ requestId: z.uuid(), scenario: z.enum(['approved', 'declined', 'delayed']) });
+const pay = z.strictObject({
+  provider: z.enum(['stripe', 'razorpay']).optional(),
+  requestId: z.uuid(),
+  scenario: z.enum(['approved', 'declined', 'delayed']),
+});
 
 export function sandboxReceipt(visit, result) {
   return {
@@ -35,6 +42,7 @@ async function settle(visit, user) {
   const result = await Charge.findOne({ attempt: attempt.id });
   check(
     result &&
+      result.provider === attempt.provider &&
       result.visit === visit.id &&
       result.amount === visit.amount &&
       result.currency === visit.currency,
@@ -48,7 +56,12 @@ async function settle(visit, user) {
     visit.paymentStatus = 'paid';
     visit.status = 'confirmed';
     visit.expiresAt = undefined;
-    visit.receipt = sandboxReceipt(visit, result);
+    const ref = attempt.provider ? checkedExampleReference(visit, attempt, result.example) : undefined;
+    visit.receipt = {
+      ...sandboxReceipt(visit, result),
+      simulatedProvider: attempt.provider,
+      providerReference: ref,
+    };
     audit(visit, user, 'Payment verified');
   }
   await visit.save();
@@ -57,7 +70,11 @@ async function settle(visit, user) {
 async function start(visit, user, fields) {
   const prior = visit.attempts.find((a) => a.key === fields.requestId);
   if (prior) {
-    check(prior.scenario === fields.scenario, 409, 'Payment reference already used');
+    check(
+      prior.scenario === fields.scenario && prior.provider === fields.provider,
+      409,
+      'Payment reference already used',
+    );
     return;
   }
   check(
@@ -68,7 +85,7 @@ async function start(visit, user, fields) {
     'Refresh the visit to check payment status',
   );
   const id = new mongoose.Types.ObjectId().toString();
-  visit.attempts.push({ id, key: fields.requestId, scenario: fields.scenario });
+  visit.attempts.push({ id, key: fields.requestId, scenario: fields.scenario, provider: fields.provider });
   visit.paymentStatus = 'review';
   audit(visit, user, 'Payment submitted');
   // A second payer cannot dispatch a charge unless this versioned write wins.
@@ -76,6 +93,10 @@ async function start(visit, user, fields) {
   await Charge.create({
     visit: visit.id,
     attempt: id,
+    provider: fields.provider,
+    example: fields.provider
+      ? exampleEvent(fields.provider, id, visit.amount, visit.currency, fields.scenario !== 'declined')
+      : undefined,
     amount: visit.amount,
     currency: visit.currency,
     result: fields.scenario === 'declined' ? 'declined' : 'settled',
@@ -103,7 +124,7 @@ export function billingRoutes(api, { sandbox, testPayments }) {
     route(async (req, res) => {
       requireSandbox();
       const visit = await loadVisit(req.user, req.params.id);
-      check(!visit.checkout, 409, 'Check this payment with Razorpay.');
+      check(!visit.checkout, 409, 'Check this payment with the original gateway.');
       if (visit.paymentStatus === 'review') await settle(visit, req.user);
       res.json(view(visit, req.user));
     }),

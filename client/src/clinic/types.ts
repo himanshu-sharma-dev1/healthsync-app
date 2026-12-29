@@ -30,6 +30,7 @@ export type Config = {
   zone: string;
   testPayments?: boolean;
   onlinePayment?: boolean;
+  stripePayment?: boolean;
   profiles?: { role: Role; name: string; specialty?: string }[];
 };
 export type Medicine = { name: string; instructions: string; start: string; days: number; times: string[] };
@@ -62,7 +63,9 @@ export type Receipt = {
   serviceDate: string;
   refundedAt?: string;
   transaction: string;
-  method?: 'cash' | 'card' | 'upi' | 'razorpay';
+  method?: 'cash' | 'card' | 'upi' | 'razorpay' | 'stripe';
+  simulatedProvider?: 'stripe' | 'razorpay';
+  providerReference?: string;
   refundReference?: string;
   sandbox: boolean;
 };
@@ -82,7 +85,8 @@ export type Visit = {
   amount: number;
   paymentStatus: 'paid' | 'pending' | 'failed' | 'review' | 'refunded';
   receipt?: Receipt;
-  paymentMethod?: 'desk' | 'razorpay';
+  paymentMethod?: 'desk' | 'razorpay' | 'stripe';
+  testProvider?: 'stripe' | 'razorpay';
   refundRequested?: string;
   status: 'reserved' | 'confirmed' | 'in-progress' | 'completed' | 'cancelled' | 'missed' | 'expired';
   events: { action: string; by: Person; at: string; detail?: string }[];

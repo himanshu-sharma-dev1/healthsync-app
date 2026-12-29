@@ -9,6 +9,7 @@ services:
       CLINIC_TEST_PAYMENTS: "true"
       CLINIC_CAPTURE_MAIL: "true"
       CLINIC_ACCOUNTS_FILE: /run/clinic-private/accounts.json
+      CLINIC_STRIPE_FILE: /run/clinic-private/stripe.json
       CLINIC_RAZORPAY_FILE: /run/clinic-private/razorpay.json
       CLINIC_GEMINI_FILE: /run/clinic-ai/gemini
       TRUST_CLINIC_EDGE: "true"

@@ -21,6 +21,7 @@ import { continuityRoutes } from './continuity.js';
 import { agentRoutes } from './agent.js';
 import { reviewRoutes } from './review.js';
 import { deskRoutes } from './desk.js';
+import { stripeRoutes } from './stripe.js';
 import { razorpayRoutes } from './razorpay.js';
 
 export async function createClinic(options) {
@@ -74,6 +75,7 @@ export async function createClinic(options) {
   reportRoutes(api);
   billingRoutes(api, options);
   razorpayRoutes(api, options);
+  stripeRoutes(api, options);
   if (!options.sandbox) deskRoutes(api, options);
   careRoutes(api, options);
   const video = rooms(server, api, options);

@@ -108,3 +108,69 @@ test('test checkout loads on demand, sends only generic order data and never tru
   await expect(page.getByText(/Razorpay test receipt/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download receipt' })).toBeVisible();
 });
+
+test('Stripe Test Mode returns through the same tab and checks the saved session before showing a receipt', async ({
+  page,
+}) => {
+  let requests = 0;
+  await page.route('https://checkout.stripe.com/**', async (route) => {
+    requests++;
+    expect(route.request().url()).toMatch(/^https:\/\/checkout\.stripe\.com\/c\/pay\/cs_test_/);
+    expect(route.request().headers().referer).toBeUndefined();
+    await route.fulfill({
+      status: 302,
+      headers: { location: process.env.CLINIC_URL + '/patient/billing?stripe=return' },
+    });
+  });
+  await login(page, 'maya');
+  await reserve(page, '13:30');
+  await page.getByRole('button', { name: 'Open Stripe Test Mode' }).click();
+  await expect(page.getByText('Stripe test receipt', { exact: false })).toBeVisible();
+  expect(requests).toBe(1);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Download receipt' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open Stripe Test Mode' })).toHaveCount(0);
+});
+for (const [i, provider] of ['Stripe', 'Razorpay'].entries()) {
+  test(
+    'personal checkout exercises ' +
+      provider +
+      ' failure, delayed confirmation, receipt and refund entirely locally',
+    async ({ page }) => {
+      const calls: string[] = [];
+      page.on('request', (r) => {
+        if (/(razorpay|stripe)\.com/.test(r.url())) calls.push(r.url());
+      });
+      await login(page, 'maya');
+      await reserve(page, i ? '15:00' : '14:00');
+      await page.getByLabel('Test flow', { exact: true }).selectOption(provider.toLowerCase());
+      await page.getByLabel('Local test checkout').selectOption('declined');
+      await page.getByRole('button', { name: /^Pay ₹/ }).click();
+      await expect(page.getByText(/Payment declined\. Your/)).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Download receipt' })).toHaveCount(0);
+      await page.getByLabel('Local test checkout').selectOption('delayed');
+      await page.getByRole('button', { name: /^Pay ₹/ }).click();
+      await page.getByRole('button', { name: 'Check payment' }).waitFor();
+      await page.reload();
+      await expect(page.getByText(provider + ' simulation pending.', { exact: false })).toBeVisible();
+      await page.getByRole('button', { name: 'Check payment' }).click();
+      await expect(page.getByText(provider + ' simulation receipt', { exact: false })).toBeVisible();
+      const download = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'Download receipt' }).click();
+      const pdf = await download;
+      const { readFile } = await import('node:fs/promises');
+      const content = (await readFile(await pdf.path())).toString('latin1');
+      expect(content).toContain(provider.toUpperCase() + ' SIMULATION');
+      expect(content).toContain('No real funds');
+      await page.getByRole('button', { name: 'Cancel visit' }).click();
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: /confirm/i })
+        .click();
+      await expect(page.getByText('This appointment was cancelled')).toBeVisible();
+      await page.reload();
+      await expect(page.getByText('Refunded', { exact: true })).toBeVisible();
+      expect(calls).toEqual([]);
+    },
+  );
+}

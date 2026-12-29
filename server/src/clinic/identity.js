@@ -176,7 +176,7 @@ async function issue(res, user, status = 200) {
 
 export function identityRoutes(
   api,
-  { sandbox, accessCode, send, hasDemo = false, agentDecide, razorpay, testPayments = false },
+  { sandbox, accessCode, send, hasDemo = false, agentDecide, razorpay, stripe, testPayments = false },
 ) {
   const limit = rateLimit({
     windowMs: 60000,
@@ -191,6 +191,7 @@ export function identityRoutes(
       hasDemo,
       agentPlanner: !!(sandbox && agentDecide),
       onlinePayment: !!razorpay,
+      stripePayment: !!stripe,
       testPayments: sandbox || testPayments,
       zone: 'Asia/Kolkata',
       requiresAccess: !!accessCode,

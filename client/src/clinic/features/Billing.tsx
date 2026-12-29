@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   BadgeIndianRupee,
@@ -7,7 +8,7 @@ import {
   ReceiptText,
   RotateCcw,
 } from 'lucide-react';
-import { money, stamp, title, useAction, useClinic, when } from '../api';
+import { api, appointment, money, stamp, title, useAction, useClinic, when } from '../api';
 import { Avatar, Empty, Heading, Panel, Problem, Status } from '../ui';
 import type { Visit } from '../types';
 import { download } from './Documents';
@@ -27,7 +28,23 @@ export function Billing() {
   const { visits, open, me } = useClinic();
   const [params, setParams] = useSearchParams();
   const { run, busy, error } = useAction();
-  const choice = params.get('view') || 'all';
+  const result = params.get('stripe');
+  const { go } = useClinic();
+  useEffect(() => {
+    if (me.role !== 'patient' || !['return', 'cancel'].includes(result || '')) return;
+    const id = sessionStorage.getItem('hs-stripe-return');
+    if (!id || !visits.some((v) => v.id === id && v.paymentMethod === 'stripe')) return;
+    sessionStorage.removeItem('hs-stripe-return');
+    if (result === 'cancel') {
+      go('visit/' + id);
+      return;
+    }
+    void run(async () => {
+      await api(appointment(id, 'stripe/recover'), {});
+      go('visit/' + id);
+    });
+  }, [result, visits, me.role]);
+  const choice = params.get('view') || (result ? 'review' : 'all');
   const filter = Object.hasOwn(views, choice) ? choice : 'all';
   const rows = visits.filter(views[filter]);
   const total = (status: Visit['paymentStatus']) =>
@@ -41,6 +58,13 @@ export function Billing() {
   return (
     <>
       <Heading title={heading} sub="Test transactions in INR. No real money changes hands." />
+      {result && (
+        <p className="hint">
+          {busy
+            ? 'Checking the saved Stripe session…'
+            : 'A return from Stripe needs payment verification. Check the original visit before retrying.'}
+        </p>
+      )}
       <div className="balances">
         <Panel>
           <span className="tile">
@@ -102,6 +126,11 @@ export function Billing() {
                   <small>
                     {me.role === 'admin' ? 'Dr. ' + v.doctor.name + ' · ' : ''}
                     {when(v.date)} · {title(v.status)}
+                    {v.testProvider
+                      ? ' · ' + (v.testProvider === 'stripe' ? 'Stripe' : 'Razorpay') + ' simulation'
+                      : v.paymentMethod && v.paymentMethod !== 'desk'
+                        ? ' · ' + (v.paymentMethod === 'stripe' ? 'Stripe' : 'Razorpay') + ' test'
+                        : ''}
                   </small>
                   {v.receipt && (
                     <small>

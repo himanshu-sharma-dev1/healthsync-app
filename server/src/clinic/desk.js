@@ -23,7 +23,21 @@ export function confirm(v, user, method, transaction, test) {
     paidAt: new Date(),
     serviceDate: v.date,
   };
-  audit(v, user, method === 'razorpay' ? 'Payment verified' : 'Collection recorded at reception');
+  audit(
+    v,
+    user,
+    ['razorpay', 'stripe'].includes(method) ? 'Payment verified' : 'Collection recorded at reception',
+  );
+}
+export async function recordGatewayRefund(v, user, provider) {
+  check(v.status === 'confirmed', 409, 'The appointment has started. Review the refund with reception.');
+  v.receipt.refundedAt = new Date();
+  v.paymentStatus = 'refunded';
+  v.refundRequested = undefined;
+  v.status = 'cancelled';
+  v.activeSlot = false;
+  audit(v, user, provider + ' test refund verified');
+  await v.save();
 }
 export function deskRoutes(api, { testPayments = false } = {}) {
   api.post(

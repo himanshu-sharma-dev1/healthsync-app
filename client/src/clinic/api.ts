@@ -12,6 +12,7 @@ export function saveSession(value: string, demo = false) {
   sessionStorage.setItem(sessionKey, value);
 }
 export function endSession() {
+  sessionStorage.removeItem('hs-stripe-return');
   sessionStorage.removeItem(sessionKey);
   sessionStorage.removeItem(exampleKey);
 }
