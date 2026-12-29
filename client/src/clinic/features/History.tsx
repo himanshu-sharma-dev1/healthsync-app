@@ -1,3 +1,4 @@
+import { Exchange, SharedRecords } from './Exchange';
 import { Highlight } from './Highlight';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -101,6 +102,7 @@ export function Record({ v, record: r, query = '' }: { v: Visit; record: Signed;
             <Pill /> Download prescription
           </button>
         )}
+        {v.records?.at(-1)?.revision === r.revision && <Exchange v={v} />}
         {currentPrescription && me.role === 'patient' && (
           <button className="link" onClick={() => go('medicines?visit=' + v.id)}>
             View medicine schedule <ArrowUpRight />
@@ -185,6 +187,7 @@ export function Records() {
           )}
         </div>
       </Heading>
+      {doctor && !filtered && <SharedRecords />}
       {doctor && drafts.length > 0 && (
         <Panel title="Unsigned drafts" className="history-drafts">
           <VisitList rows={drafts} />

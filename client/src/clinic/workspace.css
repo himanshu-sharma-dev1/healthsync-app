@@ -1308,3 +1308,15 @@ mark {
     line-height: 1.4;
   }
 }
+
+.exchange fieldset {
+  min-width: 0;
+}
+.exchange legend {
+  color: var(--ink);
+  font-weight: 650;
+  padding-inline: 5px;
+}
+.exchange .checkbox {
+  align-items: flex-start;
+}

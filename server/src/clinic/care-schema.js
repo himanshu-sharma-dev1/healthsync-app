@@ -69,6 +69,24 @@ export const careFields = {
     ),
   ],
   orders: [order],
+  grants: [
+    new Schema(
+      {
+        id: String,
+        doctorId: String,
+        doctor: String,
+        document: String,
+        title: String,
+        version: Number,
+        createdAt: Date,
+        expiresAt: Date,
+        revokedAt: Date,
+        lastOpenedAt: Date,
+        opened: { type: Number, default: 0 },
+      },
+      { _id: false },
+    ),
+  ],
   preparation: new Schema(
     { title: String, documentDate: String, reference: String, body: String, filedAt: Date },
     { _id: false },
