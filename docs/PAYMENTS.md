@@ -2,18 +2,20 @@
 
 [Try a visit](MVP_WALKTHROUGH.md) · [Technical map](CLINIC_STRUCTURE.md) · [What was verified](VERIFICATION.md)
 
-**The current deployment uses built-in test flows.** Both sign-in modes can exercise simulated Stripe and Razorpay payments without merchant accounts. No card, UPI ID, payment key or real money is needed. The browser labels each simulation and the receipt records its origin.
+**Book a visit without any payment keys.** Reserve a time, leave **Quick pay** selected and press **Pay**. The patient sees **Appointment confirmed**, a **View receipt** link and the next check-in step. **Payments** keeps the visit date and time, payment status and downloadable receipt together.
+
+Both sign-in modes have three built-in options. **Quick pay** uses the clinic's own payment record. **Card** simulates a Stripe checkout. **UPI** simulates a Razorpay payment. All three stay inside HealthSync, use fictional funds and require no card details, UPI ID or merchant account. The optional external test pages are off.
 
 ## Try a failed checkout, then recover it
 
 1. Open **Find care → Start a visit**, choose a doctor and reserve an available time. The clinic obtains the fee from the doctor and holds the slot for 15 minutes. All appointment times use IST.
-2. In **Test flow**, choose **Stripe simulation**. Select **Declined** and press **Pay**. The appointment remains unconfirmed. There is no receipt. Choose another outcome while the hold is valid.
-3. Select **Delayed confirmation**. The server records the transaction but withholds the immediate result. Refresh the visit. It should still be under review and a second checkout should be unavailable.
-4. Use **Check payment** as the patient or open the same booking in **Admin → Billing → Payments**. Check the original payment there. One successful reconciliation confirms the appointment. Reopening the receipt should show the same transaction.
-5. Download the receipt, then cancel the simulated booking before the consultation starts. The test receipt records a full refund. The slot is released.
-6. On another reservation choose **Razorpay simulation → Approved**. Compare the provider label and reference on the new receipt. To exercise the other paths repeat steps 2–5 with Razorpay.
+2. Choose **Card**. Open **Test options → Test outcome**, select **Declined** and press **Pay**. The visit stays unconfirmed. There is no receipt. The outcome resets to **Approved** for the next attempt.
+3. Select **Delayed confirmation** and press **Pay**. The server records the transaction but withholds the immediate result. Refresh the visit. It should still be under review and a second checkout should be unavailable.
+4. Open **Payments → Review → Review payment** as the patient, or the same booking in **Admin → Billing → Payments**. Match the appointment time and choose **Check payment**. One successful check confirms the appointment. Compare the receipt number in both workspaces.
+5. Download the receipt, then cancel the simulated booking before the consultation starts. The slot is released and the same receipt shows a full refund with zero net paid. Cancelling an unpaid reservation instead shows **No charge** and creates no receipt.
+6. On another reservation choose **UPI** and pay the test amount. Compare the Razorpay simulation label and reference on the new receipt. Steps 2–5 also work with UPI.
 
-The third option, **Clinic test ledger**, preserves the simpler local workflow and existing demo receipts. All three choices stay on the clinic server. A provider-shaped test event exercises the corresponding server checks. It cannot prove that an external checkout, callback or settlement works with a merchant account.
+If a payment reply is lost and the visit cannot refresh, checkout hides the payment controls. Reconnect and use **Check payment**. This reloads the saved appointment without sending another payment. A payment still under review needs a check against its original transaction.
 
 [![Example Stripe simulation on a reserved visit](clinic/payment.png)](clinic/payment.png)
 
@@ -22,7 +24,7 @@ The third option, **Clinic test ledger**, preserves the simpler local workflow a
 The appointment owns its fee, currency, hold and receipt. The client sends an outcome, optional provider and a request ID to `POST /appointments/:id/pay`. Endpoint paths here are relative to the active API. See [Deployment boundaries](CLINIC_STRUCTURE.md#deployment-boundaries).
 
 - The visit enters review before the charge is written. A second request cannot start a fresh checkout while review is pending. Reusing the same request ID with a different provider or outcome is rejected.
-- A separate local ledger keeps the attempt, amount in paise, currency and visit. `POST /appointments/:id/reconcile` reads that attempt. The server compares the evidence before it changes the visit. Missing or conflicting evidence stays under review. An operator may need to investigate a missing ledger write.
+- A separate local ledger keeps the attempt, amount in paise, currency and visit. `POST /appointments/:id/reconcile` reads that attempt. The server requires a matching settled result with a payment time before issuing a receipt. Missing or conflicting evidence stays under review. An operator may need to investigate a missing ledger write.
 - A delayed test transaction survives a reload or restart. Review also blocks cancellation and rescheduling. The ordinary expiry job only releases pending or failed holds.
 - The receipt and appointment state are saved together. Reports distinguish service date from the date of payment or refund. The PDF is fetched from the current authorized visit. It labels simulations separately from reception collections and external test payments.
 
@@ -45,7 +47,7 @@ The Compose domain profile sets `CLINIC_STRIPE_FILE` and `CLINIC_RAZORPAY_FILE`.
 
 ### Stripe Checkout
 
-The [Stripe adapter](../server/src/clinic/stripe.js) creates a hosted card session from a random attempt ID and the exact fee. The product description is generic. A refresh of an open checkout reads the original session. Stripe supplies the hosted page. The browser stores a local pointer to the visit and returns to Payments. A redirect alone never issues a receipt.
+The original app read `STRIPE_SECRET_KEY` from its server environment. The [current adapter](../server/src/clinic/stripe.js) reads the private test configuration above and creates a hosted card session from a random attempt ID and the exact fee. Only the server needs the [Stripe test secret](https://docs.stripe.com/keys). Keep it out of client code and version control. Stripe supplies the hosted page. The browser stores a local pointer to the visit and returns to Payments. A redirect alone never issues a receipt.
 
 The server retrieves the [Checkout Session](https://docs.stripe.com/api/checkout/sessions/retrieve) with the PaymentIntent and latest charge expanded. It matches the saved test session, payment mode, attempt, amount, currency and paid status and verifies the succeeded intent and captured charge. Partial or mismatched refunds require review. Before abandoning an open unpaid session it [expires the session](https://docs.stripe.com/api/checkout/sessions/expire) and reads it again. A paid session must be reconciled.
 

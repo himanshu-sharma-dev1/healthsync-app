@@ -21,7 +21,7 @@ The shared clinic preserves changes, so counts can differ after other visitors u
 | Who | What to do | How to check it worked |
 | --- | --- | --- |
 | Patient | Choose **Start a visit**. Type “My routine changed yesterday. What should I bring?” Choose **Review my note**, check the highlighted excerpts, then **Choose a doctor**. Choose Dr. Aditi Rao, confirm the note and reserve a free time. | The fee comes from the doctor's profile. The held slot has a countdown. Refresh to reopen the same reservation. |
-| Patient | Choose **Stripe simulation** or **Razorpay simulation**, select **Approved**, pay the test amount and download the receipt. | The receipt identifies the appointment, amount and transaction. The visit is confirmed. No real card is needed. |
+| Patient | Keep **Quick pay** selected and press **Pay**. Choose **View receipt → Download receipt** on the confirmed visit. | The receipt identifies the appointment, amount and transaction. Check-in is next. [Card and UPI](PAYMENTS.md) are optional local simulations. |
 | Patient | Edit the visit details. Open **Add document**, paste a sample journal, check the fields and confirm sharing. Save the calendar event and check in. | The patient and doctor can open the reviewed text. The admin sees the arrival and receipt. The calendar file omits the reason and journal. |
 | Doctor | Filter the queue by **Checked in**. Open the matching appointment, read the patient's text and select **Start consultation**. | The doctor sees the intake. The patient sees the visit in progress. Only the doctor can edit a clinical draft. |
 | Both | Select **Join video**, preview devices, then **Enter room**. Send a visit message, try mute or camera off and leave the call. | A preview alone does not count as entry. Once both have entered, each sees the other's status. Leaving permits rejoining while the consultation stays open. |
@@ -71,7 +71,7 @@ On the domain, use **Sign in** with an individual patient account and a separate
 
 | Exercise | Expected result | Browser coverage in `client/e2e/` |
 | --- | --- | --- |
-| Choose **Delayed confirmation** and reopen the payment in the admin tab | **Check payment** reconciles the original attempt. A repeat check does not duplicate the charge. | `operations.spec.ts` |
+| Choose **Test options → Delayed confirmation** and reopen the payment in the admin tab | **Check payment** reconciles the original attempt. A repeat check does not duplicate the charge. | `operations.spec.ts` |
 | Lose camera access or leave the call | Try audio only or continue with visit messages. A participant can rejoin the open visit. | `room.spec.ts`, `clinic.spec.ts` |
 | Select an unreadable PDF or remove a document | The patient can paste corrected text. Only deliberately shared text is visible to the doctor. | `preparation.spec.ts` |
 | Amend a signed prescription with the patient's tab still open | A fresh export rechecks the release. Earlier summaries say **SUPERSEDED** on every page. The current prescription uses the latest revision. | `documents.spec.ts` |

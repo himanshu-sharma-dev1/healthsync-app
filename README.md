@@ -29,7 +29,7 @@ Open [local login](http://127.0.0.1:9019/login). Choose **Explore clinic → Pat
 ## Three things to try
 
 - **Find a record from a phrase.** Search for `keeping a diary` under **Find related notes**. The local MiniLM model ranks passages from signed records. Open the original, compare the quote and export just the prescription as FHIR R4.
-- **Recover a delayed checkout.** Choose **Stripe simulation → Delayed confirmation**. Reopen the same transaction in reception, check the payment and compare the receipt with the patient's copy. Repeat with **Razorpay simulation**. Both work without merchant credentials.
+- **Confirm a visit.** Leave **Quick pay** selected and pay the displayed test fee. For a recovery exercise, choose **Card → Test options → Delayed confirmation** on another reservation. Have reception check the original payment and compare the receipt numbers. The built-in [Card and UPI simulations](docs/PAYMENTS.md) need no merchant keys.
 - **Investigate a missed handoff.** Run **Handoffs** in the admin assistant. Open a request, review an invitation and rerun the briefing. Compare the queue counts. Optional Gemini planning uses only example staff workflows and aggregate sample counts.
 
 The [documentation index](docs/README.md) explains the implementation, its limits and the original hackathon material. The [earlier video walkthrough](docs/showcase/walkthrough.mp4) shows the previous three-workspace interface.

@@ -87,7 +87,7 @@ The gateway publishes TLS on port 9019 and forwards HTTP and WebSocket traffic t
 Use **Explore clinic** for this quick walkthrough. With individual sign-in, check-in and video access require a time within one hour of the appointment.
 
 1. **Patient** • Choose **Start a visit**, describe a fictional concern, review the note and select **Choose a doctor**. Choose Dr. Aditi Rao and an available half-hour slot. Check the prefilled reason. Reserve the appointment. The server looks up the fee and holds the slot for 15 minutes.
-2. **Checkout** • In **Test flow** choose **Stripe simulation** or **Razorpay simulation**, then **Approved**. Pay the displayed test amount. Download the PDF receipt and check in. Refresh the tab to confirm the appointment is saved. A confirmed sandbox visit allows early check-in for the demo.
+2. **Checkout** • Keep **Quick pay** selected and press **Pay**. **Card** runs a Stripe simulation and **UPI** runs a Razorpay simulation. All three stay inside HealthSync. Open **View receipt**, download the PDF and check in. Refresh to confirm the appointment is saved. The example clinic allows early check-in.
 3. **Doctor** • Open Maya's appointment from the patient queue and choose **Start consultation**. Review the intake and any patient background shared through the visit. Saving a draft keeps it private to the assigned doctor.
 4. **Both participants** • Choose **Join video**, run the camera and microphone check, then **Enter room**. Check for connected media at both ends. Try a visit message and mute. If needed use **Audio only**. Leaving the room keeps the consultation open.
 5. **Optional transcript** • The patient chooses **Allow transcription**. While connected and in consultation, each participant can enable transcription for their own microphone. Use fictional English speech. The server processes audio chunks in memory and stores recognized text for the doctor. Withdrawing consent stops new transcript entries. Existing text remains in the visit.
@@ -117,8 +117,8 @@ The desktop sidebar groups related pages. On phones use the bottom bar for the m
 | Exercise | What you should see |
 | --- | --- |
 | Two patients attempt one slot | One reservation wins. The second user must select a different time. |
-| Choose **Declined** | The visit stays unconfirmed, with no receipt. Retry while the hold is valid. |
-| Choose **Delayed confirmation** | Payment stays under review. Patient or admin can use **Check payment** on that visit. Settlement checks the original attempt and creates one receipt. |
+| Choose **Test options → Declined** | The visit stays unconfirmed, with no receipt. The next attempt defaults to approval. Retry while the hold is valid. |
+| Choose **Test options → Delayed confirmation** | Open **Payments → Review → Review payment**. Patient or admin can use **Check payment** on that visit. Settlement checks the original attempt and creates one receipt. |
 | Reschedule and then cancel a paid visit before starting | The former slot is released. The receipt shows the full sandbox refund and the appointment stays in history. |
 | Look for the appointment as a different doctor | That doctor has no access to the patient's visit. |
 | Save a new draft after signing | The prior signed version stays visible until the amendment is signed. Earlier self-reports remain in history. |

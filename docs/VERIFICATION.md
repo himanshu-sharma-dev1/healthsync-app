@@ -1,23 +1,25 @@
 # HealthSync verification record
 
-**29 December 2026** · [Application revision 2dccdb8](https://github.com/himanshu-sharma-dev1/healthsync-app/commit/2dccdb8bf4937b7285b07a5869ab6011c0ee665d) · [Illustrated guide](clinic/guide.pdf) · [Repeat the checks](CLINIC_STRUCTURE.md#repeatable-verification)
+**29 December 2026** · [Application revision 2452993](https://github.com/himanshu-sharma-dev1/healthsync-app/commit/2452993b75350bcac4077eac39d193cecf47bf02) · [Illustrated guide](clinic/guide.pdf) · [Repeat the checks](CLINIC_STRUCTURE.md#repeatable-verification)
 
 This report describes a personal project using synthetic records. It separates the automated tests, the checks performed against the configured domain and the integrations still requiring external acceptance.
 
 ## Automated checks
 
-The final run of `./scripts/check.sh` passed **143 tests**. TypeScript and the Vite production build also succeeded.
+The full run of `./scripts/check.sh` passed **146 tests**. TypeScript and the Vite production build also succeeded.
 
 | Runner | Passed | Scope |
 | --- | ---: | --- |
 | Python unittest | 5 | Local assistant routing, quoted evidence and retrieval behavior |
-| Node integration | 52 | Database state, role-specific responses, booking conflicts, payments, assistant tools, amendments, handoffs, exchange, references and delivery |
+| Node integration | 53 | Database state, role-specific responses, booking conflicts, incomplete payment records, assistant tools, amendments, handoffs, exchange, references and delivery |
 | Vitest | 29 | Frontend units including intake document handling |
 | Jest | 28 | Existing API compatibility checks |
 | Playwright, shared clinic | 24 | Patient, clinician, admin, lab and pharmacy workflows using independent browser sessions |
-| Playwright, individual accounts | 5 | Reception, Stripe return, Razorpay checkout, and both local provider simulations |
+| Playwright, individual accounts | 7 | Unpaid cancellation, lost replies on a phone, reception, Stripe return, Razorpay checkout and both local provider simulations |
 
-The following exercises were run separately. They are excluded from the 143 total.
+The [checkout tests](../client/e2e-practice/payments.spec.ts) drop a reply after the server saves a payment and block the next visit refresh. The patient can recover the saved receipt with one payment submission. A separate [API test](../server/test/clinic.integration.js) removes the settlement result and payment time in turn. Each incomplete record holds the visit for review. Once the evidence is restored, reception and the patient see the same receipt number.
+
+The following exercises were run separately. They are excluded from the 146 total. The video, media relay, full layout sweep and specialist checks come from the [previous clinic revision](https://github.com/himanshu-sharma-dev1/healthsync-app/commit/2dccdb8bf4937b7285b07a5869ab6011c0ee665d). See the [updated checkout](PAYMENTS.md) for the current controls.
 
 - **Restart and outage.** A disposable application and MongoDB restart preserved a delayed test transaction. Reconciliation succeeded on the original attempt. Manual care remained available when the assistant was unavailable.
 - **Media relay.** A second run of the call journey forced both browser peers through a temporary TURN relay. The test checked the selected connection and incoming media. The relay was removed afterwards.
@@ -29,6 +31,8 @@ The following exercises were run separately. They are excluded from the 143 tota
 ## Observed on the configured domain
 
 The update kept the five container names `SERV1161` through `SERV1165`, the existing database volume and the HTTPS gateway on port 9019. Both health paths returned OK. The main API reported individual accounts. The example API reported shared data. The five original example visit identifiers and statuses matched the pre-update snapshot.
+
+The checkout update replaced only `SERV1163`. In the deployed browser, the patient’s receipt number matched the downloaded PDF at phone width. The administrator could inspect two payments under review without a second payment button or an early receipt. The individual patient account still had its own empty history. New payment and cancellation exercises used disposable databases. The broader observations below cover both releases.
 
 | Check | Observed result |
 | --- | --- |
