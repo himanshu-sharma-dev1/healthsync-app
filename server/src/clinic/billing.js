@@ -39,13 +39,14 @@ export function sandboxReceipt(visit, result) {
 
 async function settle(visit, user) {
   const attempt = visit.attempts.at(-1);
-  const result = await Charge.findOne({ attempt: attempt.id });
+  const result = attempt?.id && (await Charge.findOne({ attempt: attempt.id }));
   check(
     result &&
       result.provider === attempt.provider &&
       result.visit === visit.id &&
       result.amount === visit.amount &&
-      result.currency === visit.currency,
+      result.currency === visit.currency &&
+      (result.result === 'declined' || (result.result === 'settled' && result.paidAt)),
     409,
     'No matching provider record yet. Keep this payment under review.',
   );

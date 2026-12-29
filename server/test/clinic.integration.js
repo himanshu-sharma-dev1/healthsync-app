@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { clinicDate, nextDate } from '../src/clinic/common.js';
 import { readIceServers } from '../src/clinic/rooms.js';
 import { createClinic } from '../src/clinic/app.js';
+import { Charge } from '../src/clinic/billing.js';
 
 let clinic, api;
 before(async () => {
@@ -156,6 +157,27 @@ const getVisit = async (p, id) =>
       .set(p)
       .expect(200)
   ).body;
+test('a partial payment record stays under review until the original settlement is complete', async () => {
+  const { patient, id } = await reserve(32);
+  const admin = await signIn('admin');
+  await act(patient, id, 'pay', { scenario: 'delayed', requestId: randomUUID() }).expect(200);
+  // Model an incomplete local payment source in this test's disposable database.
+  await Charge.updateOne({ visit: id }, { $unset: { result: 1 } });
+  await act(admin, id, 'reconcile').expect(409);
+  await Charge.updateOne({ visit: id }, { $set: { result: 'settled' }, $unset: { paidAt: 1 } });
+  await act(patient, id, 'reconcile').expect(409);
+  const pending = await getVisit(patient, id);
+  assert.equal(pending.paymentStatus, 'review');
+  assert.equal(pending.status, 'reserved');
+  assert.equal(pending.receipt, undefined);
+  const paidAt = new Date();
+  await Charge.updateOne({ visit: id }, { $set: { paidAt } });
+  const recovered = (await act(admin, id, 'reconcile').expect(200)).body;
+  assert.equal(recovered.receipt.paidAt, paidAt.toISOString());
+  assert.equal(recovered.status, 'confirmed');
+  assert.equal((await getVisit(patient, id)).receipt.number, recovered.receipt.number);
+});
+
 async function confirm(days) {
   const { patient, id } = await reserve(days);
   const doctor = await signIn('doctor');
