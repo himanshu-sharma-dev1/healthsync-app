@@ -19,6 +19,63 @@ async function reserve(page: Page, time: string) {
   await expect(page.getByRole('heading', { name: 'Confirm your appointment' })).toBeVisible();
 }
 
+test('cancelling an unpaid reservation clears the balance in the visit and payment history', async ({
+  page,
+}) => {
+  await login(page, 'maya');
+  await reserve(page, '11:00');
+  await page.getByRole('button', { name: 'Cancel visit' }).click();
+  await page.getByRole('button', { name: 'Confirm cancellation' }).click();
+  await expect(page.getByText('This appointment was cancelled')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('No charge', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download receipt' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Payments', exact: true }).click();
+  await expect(page.locator('.payment-row').getByText('No charge', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Outstanding' }).click();
+  await expect(page.getByText('No payments in this view')).toBeVisible();
+});
+
+test('on a phone a lost reply leads back to the saved payment without a second charge', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 328, height: 844 });
+  await login(page, 'maya');
+  await reserve(page, '11:30');
+  const pay = page.getByRole('button', { name: 'Pay ₹650', exact: true });
+  await expect(pay).toBeInViewport({ ratio: 1 });
+  expect((await pay.boundingBox())!.y + (await pay.boundingBox())!.height).toBeLessThan(
+    (await page.locator('.mobile-dock').boundingBox())!.y,
+  );
+  let disconnected = false,
+    submits = 0;
+  let number = '';
+  await page.route('**/api/appointments', (route) =>
+    disconnected ? route.abort('failed') : route.continue(),
+  );
+  await page.route('**/api/appointments/*/pay', async (route) => {
+    submits++;
+    const saved = await route.fetch();
+    expect(saved.ok()).toBe(true);
+    number = (await saved.json()).receipt.number;
+    disconnected = true;
+    await route.abort('failed');
+  });
+  await pay.click();
+  await expect(page.getByText('Payment status unavailable', { exact: true })).toBeVisible();
+  await expect(pay).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Download receipt' })).toHaveCount(0);
+  disconnected = false;
+  await page.getByRole('button', { name: 'Check payment' }).click();
+  await expect(page.getByText('Appointment confirmed', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'View receipt' }).click();
+  await expect(page.getByText(number, { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Download receipt' })).toBeInViewport({ ratio: 1 });
+  await page.reload();
+  await expect(page.getByText(number, { exact: true })).toBeVisible();
+  expect(submits).toBe(1);
+});
+
 test('pay at reception stays outstanding until staff records the reference, then refunds independently', async ({
   browser,
 }) => {
@@ -143,24 +200,45 @@ for (const [i, provider] of ['Stripe', 'Razorpay'].entries()) {
       });
       await login(page, 'maya');
       await reserve(page, i ? '15:00' : '14:00');
-      await page.getByLabel('Test flow', { exact: true }).selectOption(provider.toLowerCase());
-      await page.getByLabel('Local test checkout').selectOption('declined');
+      const methods = page.getByRole('group', { name: 'Payment method' });
+      await expect(methods.getByRole('radio', { name: /Quick pay/ })).toBeChecked();
+      await expect(page.getByLabel('Test outcome')).toBeHidden();
+      const method = methods.getByRole('radio', {
+        name: i ? /UPI.*Razorpay simulation/ : /Card.*Stripe simulation/,
+      });
+      await method.check();
+      await page.getByText('Test options', { exact: true }).click();
+      await page.getByLabel('Test outcome').selectOption('declined');
       await page.getByRole('button', { name: /^Pay ₹/ }).click();
       await expect(page.getByText(/Payment declined\. Your/)).toBeVisible();
       await expect(page.getByRole('button', { name: 'Download receipt' })).toHaveCount(0);
-      await page.getByLabel('Local test checkout').selectOption('delayed');
+      await expect(method).toBeChecked();
+      await expect(page.getByLabel('Test outcome')).toHaveValue('approved');
+      await page.getByLabel('Test outcome').selectOption('delayed');
       await page.getByRole('button', { name: /^Pay ₹/ }).click();
       await page.getByRole('button', { name: 'Check payment' }).waitFor();
       await page.reload();
       await expect(page.getByText(provider + ' simulation pending.', { exact: false })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Pay / })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Download receipt' })).toHaveCount(0);
+      const visit = page.url();
+      await page.getByRole('link', { name: 'Payments', exact: true }).click();
+      await page.getByRole('button', { name: 'Review', exact: true }).click();
+      const payment = page.locator('.payment-row').filter({ hasText: provider + ' simulation' });
+      await expect(payment).toContainText(i ? '15:00 IST' : '14:00 IST');
+      await payment.getByRole('button', { name: 'Review payment', exact: true }).click();
+      await expect(page).toHaveURL(visit);
       await page.getByRole('button', { name: 'Check payment' }).click();
+      await expect(page.getByText('Appointment confirmed', { exact: true }).first()).toBeVisible();
       await expect(page.getByText(provider + ' simulation receipt', { exact: false })).toBeVisible();
+      const receiptNumber = await page.getByText(/^HS-[A-F0-9]{24}$/).innerText();
       const download = page.waitForEvent('download');
       await page.getByRole('button', { name: 'Download receipt' }).click();
       const pdf = await download;
       const { readFile } = await import('node:fs/promises');
       const content = (await readFile(await pdf.path())).toString('latin1');
       expect(content).toContain(provider.toUpperCase() + ' SIMULATION');
+      expect(content).toContain(receiptNumber);
       expect(content).toContain('No real funds');
       await page.getByRole('button', { name: 'Cancel visit' }).click();
       await page
@@ -170,6 +248,8 @@ for (const [i, provider] of ['Stripe', 'Razorpay'].entries()) {
       await expect(page.getByText('This appointment was cancelled')).toBeVisible();
       await page.reload();
       await expect(page.getByText('Refunded', { exact: true })).toBeVisible();
+      await expect(page.getByText(receiptNumber)).toBeVisible();
+      await expect(page.getByText('Net paid ₹0')).toBeVisible();
       expect(calls).toEqual([]);
     },
   );

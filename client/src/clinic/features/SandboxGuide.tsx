@@ -65,7 +65,7 @@ const guides: Record<Role, [string, string, string, string][]> = {
     ],
     [
       'Check a delayed payment',
-      'Choose delayed confirmation during checkout. Open the pending transaction and use Check payment.',
+      'At checkout, open Test options and choose Delayed confirmation. Review the payment and use Check payment.',
       'Payment review',
       'billing?view=review',
     ],

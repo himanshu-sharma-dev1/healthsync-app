@@ -8,8 +8,8 @@ import {
   ReceiptText,
   RotateCcw,
 } from 'lucide-react';
-import { api, appointment, money, stamp, title, useAction, useClinic, when } from '../api';
-import { Avatar, Empty, Heading, Panel, Problem, Status } from '../ui';
+import { api, appointment, money, noCharge, stamp, title, useAction, useClinic, when } from '../api';
+import { Avatar, Empty, Heading, Panel, PaymentStatus, Problem } from '../ui';
 import type { Visit } from '../types';
 import { download } from './Documents';
 
@@ -17,19 +17,17 @@ const views: Record<string, (v: Visit) => boolean> = {
   all: () => true,
   receipts: (v) => Boolean(v.receipt),
   outstanding: (v) =>
-    (v.status === 'reserved' ||
-      (v.paymentMethod === 'desk' && !['cancelled', 'missed'].includes(v.status))) &&
+    (v.status === 'reserved' || (v.paymentMethod === 'desk' && !noCharge(v))) &&
     ['pending', 'failed'].includes(v.paymentStatus),
   review: (v) => v.paymentStatus === 'review' || !!v.refundRequested,
   refunded: (v) => v.paymentStatus === 'refunded',
 };
 
 export function Billing() {
-  const { visits, open, me } = useClinic();
+  const { visits, open, me, go } = useClinic();
   const [params, setParams] = useSearchParams();
   const { run, busy, error } = useAction();
   const result = params.get('stripe');
-  const { go } = useClinic();
   useEffect(() => {
     if (me.role !== 'patient' || !['return', 'cancel'].includes(result || '')) return;
     const id = sessionStorage.getItem('hs-stripe-return');
@@ -125,7 +123,7 @@ export function Billing() {
                   </b>
                   <small>
                     {me.role === 'admin' ? 'Dr. ' + v.doctor.name + ' · ' : ''}
-                    {when(v.date)} · {title(v.status)}
+                    {when(v.date)} · {v.time} IST · {title(v.status)}
                     {v.testProvider
                       ? ' · ' + (v.testProvider === 'stripe' ? 'Stripe' : 'Razorpay') + ' simulation'
                       : v.paymentMethod && v.paymentMethod !== 'desk'
@@ -139,8 +137,8 @@ export function Billing() {
                     </small>
                   )}
                 </span>
-                <b>{money(v.amount)}</b>
-                <Status value={v.paymentStatus} />
+                <b>{money(noCharge(v) ? 0 : v.amount)}</b>
+                <PaymentStatus v={v} />
                 <ChevronRight />
               </button>
               {v.receipt ? (
@@ -154,7 +152,11 @@ export function Billing() {
                 </button>
               ) : (
                 <button className="secondary small-action" onClick={() => open(v)}>
-                  {filter === 'review' ? 'Review visit' : 'View visit'}
+                  {v.paymentStatus === 'review'
+                    ? 'Review payment'
+                    : v.status === 'reserved' && me.role !== 'doctor'
+                      ? 'Finish payment'
+                      : 'View visit'}
                 </button>
               )}
             </div>

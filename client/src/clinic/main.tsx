@@ -167,6 +167,9 @@ function Workspace({ me, config, leave }: { me: User; config: Config; leave: () 
         edits,
         messageDrafts,
         visits: visits.data || [],
+        retryVisits: visits.isRefetchError
+          ? () => void visits.refetch({ cancelRefetch: false })
+          : undefined,
         config,
         alerts: alerts.data || [],
         go,

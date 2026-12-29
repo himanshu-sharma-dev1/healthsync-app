@@ -77,6 +77,7 @@ export function useAction() {
 export const Clinic = createContext<{
   me: User;
   visits: Visit[];
+  retryVisits?: () => void;
   config: Config;
   edits: Map<string, Draft>;
   messageDrafts: Map<string, string>;
@@ -99,6 +100,7 @@ export const money = (amount: number) =>
     amount / 100,
   );
 export const active = (v: Visit) => ['confirmed', 'reserved', 'in-progress'].includes(v.status);
+export const noCharge = (v: Visit) => !v.receipt && ['cancelled', 'expired', 'missed'].includes(v.status);
 export const upcoming = (rows: Visit[]) =>
   rows
     .filter(active)

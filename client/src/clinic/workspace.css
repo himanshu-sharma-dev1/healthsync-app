@@ -394,7 +394,6 @@ mark {
 .review-checks h3,
 .intake-saved,
 .brief-intro,
-.test-payment,
 .clinical-links,
 .brief-step,
 .order-form,
@@ -678,20 +677,137 @@ mark {
   margin: 6px 0;
   line-height: 1.65;
 }
-.test-payment,
 .order-form {
   align-items: end;
   flex-wrap: wrap;
   gap: 12px;
 }
-.test-payment > label,
 .order-form > label {
   flex: 1;
   min-width: min(100%, 165px);
 }
-.test-payment .wide {
-  width: auto;
-  flex: 1 0 110px;
+.test-payment {
+  container-type: inline-size;
+  display: grid;
+  gap: 14px;
+}
+.test-payment fieldset {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.test-payment fieldset label {
+  position: relative;
+  border: var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  font-size: 14px;
+  gap: 12px;
+  cursor: pointer;
+}
+.test-payment fieldset label:hover,
+.test-payment fieldset label:has(:checked) {
+  border-color: var(--brand);
+  background: var(--soft);
+}
+.test-payment fieldset label:has(:checked) {
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.test-payment fieldset label:has(:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+.test-payment input[type='radio'] {
+  position: absolute;
+  top: 15px;
+  right: 14px;
+  accent-color: var(--brand);
+  width: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.test-payment fieldset svg {
+  color: var(--brand);
+  width: 22px;
+  height: 22px;
+}
+.payment-note,
+.payment-note small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.payment-note {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.payment-note svg {
+  width: 16px;
+  color: var(--brand);
+}
+.payment-note summary {
+  font-size: 12px;
+  margin: 0;
+  padding-block: 6px;
+}
+.payment-note details[open] {
+  flex-basis: 100%;
+}
+.payment-note details label {
+  margin-top: 8px;
+}
+.receipt-summary {
+  scroll-margin-top: calc(var(--bar) + 24px);
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 12px;
+}
+.panel-head a[href='#visit-receipt'] {
+  white-space: nowrap;
+}
+.receipt-summary b {
+  display: block;
+  margin-block: 4px;
+}
+@container (max-width: 485px) {
+  .test-payment fieldset {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .test-payment fieldset label {
+    flex-direction: row;
+    align-items: center;
+    padding: 10px 38px 10px 12px;
+  }
+  .test-payment fieldset label span {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: 9px;
+  }
+  .test-payment input[type='radio'] {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}
+@media (max-width: 480px) {
+  .workspace .hold-timer {
+    gap: 6px;
+    font-size: 12px;
+    padding: 10px;
+  }
+  .test-payment {
+    gap: 8px;
+  }
+  .payment-note small {
+    font-size: 11.5px;
+  }
 }
 .order-form .problem {
   width: 100%;
@@ -1244,9 +1360,6 @@ mark {
   }
   .care-journey li {
     font-size: 10.5px;
-  }
-  .test-payment {
-    gap: 9px;
   }
   .intake-card .split {
     gap: 6px;

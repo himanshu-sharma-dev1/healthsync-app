@@ -14,7 +14,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { stamp, title, useClinic, when } from './api';
+import { noCharge, stamp, title, useClinic, when } from './api';
 import type { Visit } from './types';
 
 export function Logo({ to = '/' }: { to?: string }) {
@@ -59,6 +59,11 @@ export function Status({ value }: { value: string }) {
 }
 export function VisitStatus({ v }: { v: Visit }) {
   return <Status value={v.status === 'confirmed' && v.checkedInAt ? 'checked in' : v.status} />;
+}
+export function PaymentStatus({ v }: { v: Visit }) {
+  if (noCharge(v)) return <Status value="no charge" />;
+  if (v.paymentMethod === 'desk' && v.paymentStatus === 'pending') return <Status value="due at desk" />;
+  return <Status value={v.paymentStatus} />;
 }
 export function Problem({ error }: { error?: string }) {
   return error ? (

@@ -427,6 +427,7 @@ export function VisitPage({ v }: { v: Visit }) {
   const scheduled = ['in-progress', 'confirmed'].includes(v.status);
   const canJoin = roomOpen(v, config) && me.role !== 'admin';
   const signed = v.records?.at(-1);
+  const confirmed = me.role === 'patient' && v.status === 'confirmed' && !v.checkedInAt;
   return (
     <>
       <VisitHeader v={v} />
@@ -434,10 +435,21 @@ export function VisitPage({ v }: { v: Visit }) {
       <div className="grid">
         <div className="stack">
           {v.status === 'reserved' && <Checkout v={v} />}
-          <Panel title="Appointment" action={<VisitStatus v={v} />}>
+          <Panel
+            title={confirmed ? 'Appointment confirmed' : 'Appointment'}
+            action={
+              confirmed && v.receipt ? (
+                <a className="link" href="#visit-receipt">
+                  View receipt
+                </a>
+              ) : (
+                <VisitStatus v={v} />
+              )
+            }
+          >
             <div className="stack">
               <small>Video consultation · 30 min · #{v.id.slice(-8).toUpperCase()}</small>
-              <VisitPreparation v={v} />
+              {me.role !== 'patient' && <VisitPreparation v={v} />}
               {canJoin && <Presence id={v.id} />}
               {scheduled && !roomOpen(v, config) && (
                 <p className="hint">
@@ -527,6 +539,7 @@ export function VisitPage({ v }: { v: Visit }) {
                   )}
                 </div>
               )}
+              {me.role === 'patient' && <VisitPreparation v={v} />}
               {me.role === 'doctor' && !writing && ['completed', 'in-progress'].includes(v.status) && (
                 <button className="secondary" onClick={() => setWriting(true)}>
                   {v.draft ? 'Open draft' : signed ? 'Amend record' : 'Write note'}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Download, ShieldCheck } from 'lucide-react';
+import { CreditCard, Download, ShieldCheck, Smartphone, Zap } from 'lucide-react';
 import { api, appointment, money, stamp, time, useAction, useClinic } from '../api';
-import { Dialog, Panel, Problem, Status } from '../ui';
+import { Dialog, Panel, PaymentStatus, Problem } from '../ui';
 import type { Visit } from '../types';
 import { openTestCheckout } from './razorpay';
 import { download } from './Documents';
@@ -15,7 +15,7 @@ function Hold({ expiresAt }: { expiresAt: string }) {
   const seconds = Math.max(0, Math.floor((Date.parse(expiresAt) - now) / 1000));
   return (
     <div className={'hold-timer' + (seconds < 120 ? ' ending' : '')}>
-      <span>Slot held until {time(expiresAt)} IST</span>
+      <span>Held until {time(expiresAt)} IST</span>
       <b role="timer">
         {seconds
           ? String(Math.floor(seconds / 60)).padStart(2, '0') +
@@ -28,12 +28,82 @@ function Hold({ expiresAt }: { expiresAt: string }) {
   );
 }
 
-export function Checkout({ v }: { v: Visit }) {
-  const { me, config, go } = useClinic();
+const methods = [
+  { id: '', label: 'Quick pay', detail: 'HealthSync', Icon: Zap },
+  { id: 'stripe', label: 'Card', detail: 'Stripe simulation', Icon: CreditCard },
+  { id: 'razorpay', label: 'UPI', detail: 'Razorpay simulation', Icon: Smartphone },
+] as const;
+
+function BuiltInPayment({
+  v,
+  busy,
+  run,
+}: {
+  v: Visit;
+  busy: boolean;
+  run: ReturnType<typeof useAction>['run'];
+}) {
+  const { me } = useClinic();
+  const [provider, setProvider] = useState<(typeof methods)[number]['id']>('');
   const [scenario, setScenario] = useState('approved');
+  const pay = async () => {
+    const result = await api<Visit>(appointment(v.id, 'pay'), {
+      scenario,
+      provider: provider || undefined,
+      requestId: crypto.randomUUID(),
+    });
+    // A simulated decline applies to this attempt only. The next tap retries normally.
+    if (result.paymentStatus === 'failed') setScenario('approved');
+  };
+  return (
+    <div className="test-payment">
+      <fieldset disabled={busy} aria-label="Payment method">
+        {methods.map(({ id, label, detail, Icon }) => (
+          <label key={id}>
+            <input
+              type="radio"
+              name="payment-method"
+              value={id}
+              checked={id === provider}
+              onChange={() => setProvider(id)}
+            />
+            <Icon aria-hidden />
+            <span>
+              <b>{label}</b>
+              <small>{detail}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="payment-note">
+        <small>
+          <ShieldCheck /> Test only · No real charge
+        </small>
+        <details>
+          <summary>
+            Test options{scenario === 'declined' ? ' · Decline' : scenario === 'delayed' ? ' · Delay' : ''}
+          </summary>
+          <label>
+            Test outcome
+            <select value={scenario} disabled={busy} onChange={(e) => setScenario(e.target.value)}>
+              <option value="approved">Approved</option>
+              <option value="declined">Declined</option>
+              <option value="delayed">Delayed confirmation</option>
+            </select>
+          </label>
+        </details>
+      </div>
+      <button disabled={busy} className="primary wide" onClick={() => run(pay)}>
+        {me.role === 'admin' ? 'Collect' : 'Pay'} {money(v.amount)}
+      </button>
+    </div>
+  );
+}
+
+export function Checkout({ v }: { v: Visit }) {
+  const { me, config, go, retryVisits } = useClinic();
   const [cancel, setCancel] = useState(false);
   const { run, busy, error, clear } = useAction();
-  const [provider, setProvider] = useState('');
   const stripe = v.paymentMethod === 'stripe';
   const online = stripe || v.paymentMethod === 'razorpay';
   const gateway = stripe ? 'stripe' : 'checkout';
@@ -55,10 +125,21 @@ export function Checkout({ v }: { v: Visit }) {
   const canMove = ['reserved', 'confirmed'].includes(v.status) && !review;
   const check = () => run(() => api(appointment(v.id, online ? gateway + '/recover' : 'reconcile'), {}));
   const local = config.sandbox && !config.requiresAccess;
+  // A saved payment can outlive its response. Stop showing stale pay controls
+  // until the clinic can read the appointment again.
+  if (retryVisits && canOperate && v.status === 'reserved')
+    return (
+      <Panel title="Payment status unavailable">
+        <p>Reconnect and check this appointment before trying again. Checking won’t start a new payment.</p>
+        <button className="primary spaced wide" disabled={busy} onClick={retryVisits}>
+          Check payment
+        </button>
+      </Panel>
+    );
   return (
     <Panel
       title={canPay ? (local ? 'Sandbox checkout' : 'Confirm your appointment') : 'Billing'}
-      action={<Status value={v.paymentStatus} />}
+      action={<PaymentStatus v={v} />}
     >
       <div className="split">
         <span>Consultation fee</span>
@@ -67,66 +148,19 @@ export function Checkout({ v }: { v: Visit }) {
       {canPay && (
         <div className="stack spaced">
           {v.expiresAt && <Hold expiresAt={v.expiresAt} />}
-          <small>
-            <ShieldCheck /> Personal project · No real money will be charged.
-          </small>
           {v.paymentStatus === 'failed' && (
-            <Problem error="Payment declined. Your reservation is still pending." />
+            <Problem error="Payment declined. Your slot is still held. Try again or change the payment method." />
           )}
+          {canTest && <BuiltInPayment v={v} busy={busy} run={run} />}
           {config.stripePayment && me.role === 'patient' && (
-            <button disabled={busy} className="primary" onClick={() => run(openStripe)}>
+            <button disabled={busy} className="secondary" onClick={() => run(openStripe)}>
               Open Stripe Test Mode
             </button>
           )}
           {config.onlinePayment && me.role === 'patient' && (
-            <button disabled={busy} className="primary" onClick={() => run(() => openTestCheckout(v.id))}>
+            <button disabled={busy} className="secondary" onClick={() => run(() => openTestCheckout(v.id))}>
               Open Razorpay Test Mode
             </button>
-          )}
-          {canTest && (
-            <div className="test-payment">
-              <label>
-                Test flow
-                <select
-                  aria-label="Test flow"
-                  value={provider}
-                  onChange={(e) => setProvider(e.target.value)}
-                >
-                  <option value="">Clinic test ledger</option>
-                  <option value="stripe">Stripe simulation</option>
-                  <option value="razorpay">Razorpay simulation</option>
-                </select>
-              </label>
-              {provider && (
-                <small>
-                  {provider === 'stripe' ? 'Stripe paid session' : 'Razorpay captured order'} · Local
-                  simulation only. No provider connection.
-                </small>
-              )}
-              <label>
-                {local ? 'Sandbox payment outcome' : 'Local test checkout'}
-                <select value={scenario} onChange={(e) => setScenario(e.target.value)}>
-                  <option value="approved">Approved</option>
-                  <option value="declined">Declined</option>
-                  <option value="delayed">Delayed confirmation</option>
-                </select>
-              </label>
-              <button
-                disabled={busy}
-                className="primary wide"
-                onClick={() =>
-                  run(() =>
-                    api(appointment(v.id, 'pay'), {
-                      scenario,
-                      provider: provider || undefined,
-                      requestId: crypto.randomUUID(),
-                    }),
-                  )
-                }
-              >
-                {me.role === 'admin' ? 'Collect' : 'Pay'} {money(v.amount)}
-              </button>
-            </div>
           )}
           {!config.sandbox && (
             <button
@@ -147,7 +181,7 @@ export function Checkout({ v }: { v: Visit }) {
               : simulation
                 ? simulation + ' simulation pending.'
                 : 'Waiting for confirmation.'}{' '}
-            Check the original transaction before trying again.
+            Check the original payment to confirm this visit. This won’t start another payment.
           </p>
           {canOperate && (
             <>
@@ -183,16 +217,24 @@ export function Checkout({ v }: { v: Visit }) {
       )}
       {v.receipt && (
         <div className="stack spaced">
-          <small>
-            {online
-              ? label + ' test'
-              : desk
-                ? 'Reception · ' + v.receipt.method?.toUpperCase()
-                : simulation
-                  ? simulation + ' simulation'
-                  : 'Local test'}{' '}
-            receipt · {stamp(v.receipt.paidAt)}
-          </small>
+          <div id="visit-receipt" tabIndex={-1} className="receipt-summary">
+            <small>
+              {online
+                ? label + ' test'
+                : desk
+                  ? 'Reception · ' + v.receipt.method?.toUpperCase()
+                  : simulation
+                    ? simulation + ' simulation'
+                    : 'HealthSync test'}{' '}
+              receipt · {stamp(v.receipt.paidAt)} IST
+            </small>
+            <b>{v.receipt.number}</b>
+            {v.receipt.refundedAt && (
+              <small>
+                Refunded {stamp(v.receipt.refundedAt)} IST · Net paid {money(0)}
+              </small>
+            )}
+          </div>
           <button className="secondary" disabled={busy} onClick={() => run(() => download(v))}>
             <Download /> Download receipt
           </button>

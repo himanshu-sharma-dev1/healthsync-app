@@ -206,7 +206,9 @@ function Queue({ rows }: { rows: Visit[] }) {
                 )}
                 {v.status === 'reserved' && patient && (
                   <button className="secondary small-action" onClick={() => open(v)}>
-                    {t('Checkout', 'भुगतान')}
+                    {v.paymentStatus === 'review'
+                      ? t('Review payment', 'भुगतान जाँचें')
+                      : t('Checkout', 'भुगतान')}
                   </button>
                 )}
               </div>

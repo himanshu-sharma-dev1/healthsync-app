@@ -80,11 +80,12 @@ test('approve a clinician, set their hours and resolve an uncertain patient chec
   await expect(patient.getByRole('button', { name: '09:00' })).toHaveCount(0);
   await patient.getByLabel('Reason for visit').fill('Fictional check-in');
   await patient.getByRole('button', { name: 'Reserve appointment' }).click();
-  await patient.getByLabel('Sandbox payment outcome').selectOption('declined');
+  await patient.getByText('Test options', { exact: true }).click();
+  await patient.getByLabel('Test outcome').selectOption('declined');
   await patient.getByRole('button', { name: 'Pay ₹525' }).click();
   await expect(patient.getByRole('alert')).toContainText('Payment declined');
   await expect(patient.getByText('Download receipt')).toHaveCount(0);
-  await patient.getByLabel('Sandbox payment outcome').selectOption('delayed');
+  await patient.getByLabel('Test outcome').selectOption('delayed');
   await patient.getByRole('button', { name: 'Pay ₹525' }).click();
   await expect(patient.getByText('Payment under review.')).toBeVisible();
   await admin.getByRole('link', { name: 'Overview', exact: true }).click();
