@@ -1,6 +1,30 @@
 import { test, expect } from '@playwright/test';
 import { sampleVisit, loginDemo } from './support';
 
+test('room status follows the current participant after leaving and refreshing', async ({
+  browser,
+  request,
+}) => {
+  const { login, visit } = await sampleVisit(request, 'Meera', 49, '15:30');
+  const patient = await browser.newPage();
+  const doctor = await browser.newPage();
+  await login(patient);
+  await loginDemo(doctor, 'Doctor');
+  await patient.goto('/patient/visit/' + visit.id);
+  await doctor.goto('/doctor/visit/' + visit.id);
+  await doctor.getByRole('button', { name: 'Join video' }).click();
+  await doctor.getByRole('button', { name: 'Audio only', exact: true }).click();
+  await doctor.getByRole('button', { name: 'Enter room' }).click();
+  await expect(patient.getByText('Doctor is in the room')).toBeVisible({ timeout: 8000 });
+  await doctor.getByRole('button', { name: 'Leave room' }).click();
+  const outside = patient.getByText('Doctor is out of the room');
+  await expect(outside).toBeVisible({ timeout: 8000 });
+  await patient.reload();
+  await expect(outside).toBeVisible();
+  await expect(doctor.getByText('Patient is out of the room')).toBeVisible();
+  await Promise.all([patient.close(), doctor.close()]);
+});
+
 test('audio-only fallback, live presence, remote muting, rejoin and ending a call track real sessions', async ({
   browser,
   request,
@@ -21,7 +45,7 @@ test('audio-only fallback, live presence, remote muting, rejoin and ending a cal
   await loginDemo(doctor, 'Doctor');
   await patient.goto('/patient/visit/' + visit.id);
   await doctor.goto('/doctor/visit/' + visit.id);
-  await expect(doctor.getByText('Patient has not joined yet')).toBeVisible();
+  await expect(doctor.getByText('Patient is out of the room')).toBeVisible();
   await patient.getByText('Join video').click();
   await patient.getByText('Test camera & mic').click();
   await expect(patient.getByText(/Allow camera and microphone access/)).toBeVisible();

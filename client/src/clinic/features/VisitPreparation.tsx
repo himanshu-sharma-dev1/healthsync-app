@@ -46,7 +46,7 @@ export function Presence({ id }: { id: string }) {
         ? 'Room status unavailable'
         : !data
           ? 'Checking room…'
-          : who + (data.peerPresent ? ' is in the room' : ' has not joined yet')}
+          : who + (data.peerPresent ? ' is in the room' : ' is out of the room')}
     </small>
   );
 }
