@@ -253,6 +253,18 @@ export async function briefing(user, focus, decide, tools = openTools) {
         label: 'Compared totals and linked the sources',
         keys: [...new Set([first, follow.also])],
       });
+      // Empty model selections do not establish an empty worklist.
+      if (![...cards.values()].some((card) => card.total > 0)) {
+        const remaining = allowed.filter((key) => !cards.has(key));
+        if (remaining.length) {
+          await read(remaining);
+          steps.push({
+            label: 'Selected queues were empty. Checked remaining sample worklists.',
+            keys: remaining,
+          });
+        }
+      }
+      if (!cards.get(first)?.total) first = [...cards.values()].find((card) => card.total > 0)?.key || first;
     } catch {
       fallback = true;
       steps.push({ label: 'Planning interrupted. Using local checks.', keys: [] });

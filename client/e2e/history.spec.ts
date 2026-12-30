@@ -25,14 +25,23 @@ test('return visits show linked signed sources, searchable records and exact pat
     instructions: 'Bring the fictional journal to your next appointment.',
   });
   const next = await make(22, '16:30');
+  await patient.goto('/patient/visit/' + next.id);
+  await patient.getByText('Edit visit details').click();
+  await patient.getByRole('dialog').getByLabel('Reason for visit').fill('keeping a diary');
+  await patient.getByText('Save visit details').click();
+  await expect(patient.getByRole('dialog')).toHaveCount(0);
+  await patient.getByText('Find past notes related to this intake').click();
+  await expect(patient.getByText(/Local search · MiniLM/)).toBeVisible();
+  await expect(patient.getByRole('button', { name: /Revision .*journal/ }).first()).toBeVisible();
   const doctor = await browser.newPage();
   await loginDemo(doctor, 'Doctor');
   await doctor.goto('/doctor/visit/' + next.id);
   await expect(doctor.getByRole('heading', { name: 'Previous visits' })).toBeVisible();
-  await expect(doctor.locator('.consult-brief')).toContainText(
-    'A fictional evening journal was discussed.',
-  );
+  await expect(doctor.locator('.consult-brief')).toContainText('A fictional evening journal was discussed.');
   await expect(doctor.locator('.consult-brief')).toContainText('Patient-reported allergies');
+  await doctor.getByText('Find past notes related to this intake').click();
+  await expect(doctor.getByText(/Local search · MiniLM/)).toBeVisible();
+  await expect(doctor.getByRole('button', { name: /Revision .*journal/ }).first()).toBeVisible();
   await doctor.getByRole('button', { name: 'Start consultation' }).click();
   await doctor.getByLabel('Visit summary').fill('Working copy from the later visit');
   await doctor.getByLabel('Search signed history').fill('What did we discuss about the evening journal?');
@@ -62,9 +71,9 @@ test('return visits show linked signed sources, searchable records and exact pat
   await expect(patient.locator('.dated-record mark').first()).toHaveText('journal');
   await expect(patient.getByRole('button', { name: 'Clear filters' })).toBeVisible();
   await expect(patient.getByText('A fictional evening journal was discussed.')).toBeVisible();
-  expect(
-    await patient.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-  ).toBeLessThanOrEqual(0);
+  expect(await patient.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(
+    0,
+  );
   await patient.getByRole('button', { name: 'Find related notes' }).click();
   const lookup = patient.getByRole('dialog');
   await lookup.getByLabel('What do you remember?').fill('diary');

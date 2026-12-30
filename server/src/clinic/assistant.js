@@ -1,3 +1,4 @@
+import { attendance, compareSigned } from './investigation.js';
 import express from 'express';
 import { careTasks } from './continuity.js';
 import { z } from 'zod';
@@ -119,10 +120,7 @@ function answer(rows, role, topic, question) {
   let matches;
   // Apply explicit qualifiers inside the permitted lookup. A matched topic alone
   // is too broad for questions about one prescription or unresolved payments.
-  if (
-    topic === 'billing' &&
-    /\b(unresolved|pending|issues?|unconfirmed|outstanding|owe)\b/i.test(question)
-  ) {
+  if (topic === 'billing' && /\b(unresolved|pending|issues?|unconfirmed|outstanding|owe)\b/i.test(question)) {
     title = 'Unresolved payments';
     filter = (v) =>
       (v.status === 'reserved' && ['failed', 'review', 'pending'].includes(v.paymentStatus)) ||
@@ -141,8 +139,7 @@ function answer(rows, role, topic, question) {
     totals = result.summary;
   }
   const prescriptions = topic === 'records' && /\b(?:prescriptions?|prescribed?)\b/i.test(question);
-  const lastVisit =
-    prescriptions && /\b(?:last|latest) (?:visit|consultation|appointment)\b/i.test(question);
+  const lastVisit = prescriptions && /\b(?:last|latest) (?:visit|consultation|appointment)\b/i.test(question);
   if (prescriptions && !lastVisit) {
     title = 'Signed prescriptions';
     filter = (v) => v.records.at(-1)?.medicines?.length > 0;
@@ -204,11 +201,7 @@ function answer(rows, role, topic, question) {
       role === 'patient' ? 'Dr. ' + v.doctor.name : v.patient.name,
       v.date,
       v.time,
-      topic === 'billing'
-        ? v.paymentStatus
-        : topic === 'followup'
-          ? 'Due ' + followUpFor(v).date
-          : v.status,
+      topic === 'billing' ? v.paymentStatus : topic === 'followup' ? 'Due ' + followUpFor(v).date : v.status,
     ].join(' · '),
   }));
   if (role === 'patient' && prescriptions && found.length === 1) {
@@ -344,6 +337,22 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
         .object({ message: z.string().trim().min(1).max(500), focus: z.literal('openings').optional() })
         .parse(req.body);
       if (focus) check(req.user.role === 'patient', 403, 'Only patients can ask about their openings');
+      if (
+        !focus &&
+        ['admin', 'doctor'].includes(req.user.role) &&
+        /\bmiss(?:ed|ing)\b/i.test(message) &&
+        /follow[- ]?ups?/i.test(message) &&
+        /this week|last (?:seven|7) days/i.test(message)
+      )
+        return res.json(await attendance(req.user));
+      if (
+        !focus &&
+        req.user.role === 'patient' &&
+        /^(?:what changed since my (?:last|previous) visit|compare my last two (?:visits|appointments))\??$/i.test(
+          message,
+        )
+      )
+        return res.json(await compareSigned(req.user));
       const { topic } = await send('/choose', { question: message, role: req.user.role });
       if (focus && topic !== focus)
         return res.json({
@@ -482,6 +491,20 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
     route(async (req, res) => {
       const { question } = prompt.parse(req.body);
       res.json(await history(req.user, question));
+    }),
+  );
+  api.post(
+    '/appointments/:id/related-evidence',
+    allow('doctor', 'patient'),
+    route(async (req, res) => {
+      const v = await loadVisit(req.user, req.params.id);
+      check(['confirmed', 'in-progress', 'completed'].includes(v.status), 409, 'Visit unavailable');
+      const query = v.symptoms?.trim().slice(0, 300);
+      const limits = { 'patient.id': v.patient.id, start: { $lt: v.start } };
+      if (req.user.role === 'doctor') limits['doctor.id'] = req.user.id;
+      const evidence = query ? await history(req.user, query, limits) : { sources: [], total: 0 };
+      const comparison = req.user.role === 'doctor' ? await compareSigned(req.user, v.id) : undefined;
+      res.json({ query, ...evidence, comparison });
     }),
   );
   api.post(

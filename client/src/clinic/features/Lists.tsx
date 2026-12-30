@@ -200,6 +200,7 @@ export function Assistant() {
     lab: [],
     pharmacy: [],
     patient: [
+      'What changed since my previous visit?',
       'My next appointment',
       'Who has openings tomorrow afternoon?',
       'How do I prepare my visit note?',
@@ -217,6 +218,7 @@ export function Assistant() {
       'How much did I pay?',
     ],
     doctor: [
+      'Why were follow-ups missed this week?',
       'My patient queue',
       'Reports waiting for my review',
       'Pharmacy handoffs',
@@ -228,6 +230,7 @@ export function Assistant() {
       'Wait times and no-shows today',
     ],
     admin: [
+      'Why were follow-ups missed this week?',
       'Clinic overview',
       'Lab handoffs',
       'Pharmacy handoffs',

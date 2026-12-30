@@ -86,7 +86,13 @@ test('local coordination and timeline link back to signed evidence and an unsent
       .getByText(/Tanu Kapoor · .*open/)
       .first()
       .click();
-    await expect(doctor.getByText(/Follow-up · /).first()).toBeVisible();
+    const detail = doctor.locator('details.hint').filter({ hasText: 'Tanu Kapoor' }).first();
+    await expect(detail.getByText(/Follow-up · /)).toBeVisible();
+    await detail.getByText('Investigate case').click();
+    await expect(detail.getByText('Linked booking')).toBeVisible();
+    await expect(detail.getByText('Both calendars')).toBeVisible();
+    await detail.getByText('Case history').click();
+    await expect(detail.getByText(/Opened ·/)).toBeVisible();
     await doctor.goto('/doctor/visit/' + second.id);
     await doctor.getByText('Compare last two signed visits').click();
     await expect(doctor.getByText(/Directions differ/)).toBeVisible();

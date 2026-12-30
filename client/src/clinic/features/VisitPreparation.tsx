@@ -1,3 +1,4 @@
+import { RelatedEvidence } from './AgentEvidence';
 import { useState } from 'react';
 import { CalendarPlus, ClipboardPenLine } from 'lucide-react';
 import type { Visit } from '../types';
@@ -60,12 +61,11 @@ export function VisitPreparation({ v }: { v: Visit }) {
     <div className="stack">
       <div>
         <h3>Reason for visit</h3>
-        {v.symptoms ? (
-          <p className="prose">{v.symptoms}</p>
-        ) : (
-          <p>The patient hasn’t added visit details.</p>
-        )}
+        {v.symptoms ? <p className="prose">{v.symptoms}</p> : <p>The patient hasn’t added visit details.</p>}
       </div>
+      {v.symptoms && ['confirmed', 'in-progress', 'completed'].includes(v.status) && (
+        <RelatedEvidence key={v.id + v.version} id={v.id} />
+      )}
       {(canEdit || v.preparation) && (
         <div className="wrap">
           {canEdit && (

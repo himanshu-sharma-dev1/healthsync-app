@@ -1,3 +1,4 @@
+import { monitorCases } from './coordination.js';
 import { deliverMail, deliveryRoutes } from './deliveries.js';
 import { localMail } from './mail.js';
 import express from 'express';
@@ -93,6 +94,7 @@ export async function createClinic(options) {
   app.use(express.static(options.publicDir || 'public'));
   app.get('*', (req, res) => res.sendFile(resolve(options.publicDir || 'public', 'index.html')));
   app.use(handleError);
+  const stopMonitor = monitorCases();
   let running;
   const timer = setInterval(() => {
     if (running) return;
@@ -108,6 +110,7 @@ export async function createClinic(options) {
     server,
     close: async () => {
       clearInterval(timer);
+      await stopMonitor();
       await video.close();
       await running;
       if (server.listening) await new Promise((done) => server.close(done));

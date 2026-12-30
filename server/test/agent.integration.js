@@ -401,3 +401,101 @@ test('a missing future slot is detected independently of other reminders and cle
   await v.save();
   assert.equal(await read(), undefined);
 });
+
+test('recovery preserves role-specific cases and read-only evidence across restart', async () => {
+  const who = await signIn('doctor'),
+    other = await signIn('doctor', 5),
+    patient = await signIn('patient');
+  const fetch = async (headers) => (await api.get('/api/agent/coordination').set(headers).expect(200)).body;
+  const first = await fetch(who);
+  const row = first.cases.find((c) => c.due);
+  assert.ok(row);
+  const path = '/api/agent/coordination/' + row.id + '/investigate';
+  await api.get(path).set(other).expect(404);
+  await api.get(path).set(patient).expect(403);
+  const result = (await api.get(path).set(who).expect(200)).body;
+  assert.ok(result.steps.some((s) => s.tool === 'Linked booking'));
+  assert.ok(result.steps.some((s) => s.tool === 'Outreach'));
+  assert.ok(result.steps.every((s) => s.path));
+  await clinic.close();
+  clinic = await createClinic({
+    sandbox: true,
+    sampleVisits: true,
+    assistantUrl: process.env.TEST_ASSISTANT,
+  });
+  api = request(clinic.server);
+  const restored = (await fetch(await signIn('doctor'))).cases.find((c) => c.id === row.id);
+  assert.equal(restored.since, row.since);
+  assert.deepEqual(restored.history, row.history);
+  const collection = mongoose.connection.collection('cliniccoordinations');
+  const state = await collection.findOne({ _id: 'doctor:' + row.id });
+  assert.doesNotMatch(JSON.stringify(state), /journal|Example A|private test excerpt|@/i);
+});
+test('patient comparisons and linked attendance are scoped, with explicit insufficient evidence', async () => {
+  const patient = await signIn('patient'),
+    admin = await signIn('admin');
+  const own = (await api.get('/api/appointments').set(patient)).body;
+  const comparison = await question(patient, 'What changed since my previous visit?');
+  assert.equal(comparison.sources.length, 2);
+  for (const s of comparison.sources) assert.ok(own.find((v) => v.id === s.id)?.records.length);
+  const answer = await question(admin, 'Why were follow-ups missed this week?');
+  assert.equal(answer.topic, 'attendance');
+  assert.match(answer.text, /Previous seven days/);
+  const id = own.find((v) => v.status === 'completed').id;
+  await api
+    .post('/api/appointments/' + id + '/related-evidence')
+    .set(admin)
+    .send({})
+    .expect(403);
+  await api
+    .post('/api/appointments/' + id + '/related-evidence')
+    .set(await signIn('doctor', 5))
+    .send({})
+    .expect(404);
+});
+
+test('attendance compares equal windows, excludes holds and distinguishes missing delivery evidence', async () => {
+  const { clinicDate, nextDate, atClinic } = await import('../src/clinic/common.js');
+  const admin = await signIn('admin');
+  const parent = await Visit.findOne({ requestId: 'sample:round-missed' });
+  const rows = [];
+  for (const [offset, status] of [
+    [-6, 'missed'],
+    [-1, 'missed'],
+    [0, 'completed'],
+    [-7, 'completed'],
+    [-13, 'missed'],
+    [-14, 'missed'],
+    [-2, 'reserved'],
+  ]) {
+    const date = nextDate(clinicDate(), offset),
+      start = atClinic(date, '10:00');
+    rows.push(
+      await Visit.create({
+        patient: parent.patient,
+        doctor: parent.doctor,
+        requestId: randomUUID(),
+        followUpOf: parent.id,
+        status,
+        date,
+        start,
+        time: '10:00',
+        outbox:
+          offset === -6
+            ? [{ slot: start, status: 'review', kind: 'Appointment reminder', id: randomUUID() }]
+            : [],
+      }),
+    );
+  }
+  const answer = await question(admin, 'Why were follow-ups missed this week?');
+  assert.match(answer.text, /2 of 3 missed. Previous seven days · 1 of 2 missed/);
+  assert.match(answer.text, /do not establish why/);
+  assert.match(answer.quote, /1 of 2 missed visits.*1 have no matching email job/);
+  assert.deepEqual(
+    answer.sources.map((s) => s.id).sort(),
+    rows
+      .slice(0, 5)
+      .map((v) => v.id)
+      .sort(),
+  );
+});

@@ -99,7 +99,13 @@ In the doctor or administrator assistant, ask “Which patients still need atten
 - Doctors see their own patients’ unanswered messages and gaps between future signed reminder times and stored entries. A recorded dose is self-reported. Pickup status describes fulfillment, not inventory.
 - Administrators see delivery exceptions and unsettled payments. Their response omits clinical content and conversations.
 
-**Verify again** reads the records again. A visit that disappears from the same check gets a history link for inspection. This comparison lasts while the panel is open. The underlying records and outreach audit persist. The check runs on request. It does not contact people, silently repair a schedule or initiate payments.
+The clinic checks both staff worklists on startup and every minute. **Verify again** reads current sources immediately. Each role’s case keeps the last 20 transitions in MongoDB. A case enters staff review after 24 hours continuously open or when a follow-up date has passed. These are administrative demo thresholds. A cleared case reopens if new work appears. No notifications, bookings, treatments or payments are triggered by the monitor. A single running clinic process serializes checks.
+
+**Investigate case** follows the linked booking and outreach history. If a follow-up is due and the response window has passed, it checks both calendars for the requested day or today if overdue. Openings are suggestions. Staff must confirm availability during booking. The staff assistant can also compare missed linked follow-ups across two seven-day windows ending today in India. The denominator includes completed and missed linked visits only. Email exceptions are evidence of delivery issues and cannot explain a person’s absence on their own.
+
+**Find past notes related to this intake** uses the first 300 characters of the reported reason to search up to 20 earlier signed visits locally. Doctors can search only their own history with that patient. Results reference the latest signed version per visit. If the assistant is unavailable, open the underlying records manually.
+
+Run `node --test test/agent*.integration.js` in the server directory with the clinic test services configured. The policy matrix uses scripted tools and model responses. Evaluate actual local retrieval separately with `python evaluate.py` inside the assistant container. A passing orchestration test says nothing about clinical accuracy.
 
 ## My health journey
 
