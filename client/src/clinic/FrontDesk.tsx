@@ -5,6 +5,7 @@ import {
   BadgeCheck,
   CalendarCheck,
   CalendarDays,
+  CirclePlay,
   Clock3,
   FileHeart,
   LockKeyhole,
@@ -162,6 +163,10 @@ function Landing({ doctor, find, sandbox }: { doctor?: Listing; find: string; sa
               {t('Get started', 'शुरू करें')}
               <ArrowRight />
             </Link>
+            <a className="link watch-tour" href="/watch/">
+              <CirclePlay />
+              {t('Watch demo', 'डेमो देखें')}
+            </a>
           </div>
           <div className="wrap benefits">
             <span>

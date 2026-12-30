@@ -67,7 +67,9 @@ The domain profile keeps the original service names, images and the `healthsync_
 | `client/src/clinic/features/History.tsx`, `Documents.ts`, `Medicines.tsx` and `FollowUps.tsx` | Searchable history, revision-aware PDF exports, dose reporting and recheck coordination |
 | `client/src/clinic/features/Patients.tsx` and `ConsultationBrief.tsx` | Doctor-scoped search, earlier signed notes, active visits, directions, rechecks and links to outstanding work |
 | `client/src/clinic/features/Exchange.tsx` and `DrugReference.tsx` | Document export, timed access, shared reader and the independent public US product reference |
-| `client/src/clinic/features/SandboxGuide.tsx` | Role-specific demo steps and separate sign-in links |
+| `client/src/clinic/features/OpeningAssistant.tsx`, `Aftercare.tsx` and `AskVisit.tsx` | Scheduling suggestions, signed care plan, quoted instructions and an editable handoff to the doctor |
+| `client/src/clinic/features/SandboxGuide.tsx` | Role-specific demo steps, separate sign-in links and relevant walkthrough chapters |
+| `docs/clinic/watch/` | Self-contained HTML player, four narrated recordings, a synchronized two-browser call, captions and fictional visit examples. Express serves this folder at `/watch/`. It also works from disk. |
 | `server/src/index.js` and `server/src/clinic/app.js` | Process startup, MongoDB, Express and WebSocket lifecycle, static front end and five-second worker |
 | `server/src/clinic/identity.js`, `administration.js` and `server/src/models/User.js` | Accounts, demo identities, profile, sessions, access changes and practice details |
 | `server/src/clinic/samples.js` | One-time demo population, signed history, handoffs, practice reminders and local payments |
@@ -156,6 +158,7 @@ Run from the repository root on a Linux Docker host with Node 22, npm, Python 3 
 - `docker compose exec -T assistant python evaluate.py` compares local retrieval with keyword search. The [verification report](VERIFICATION.md) distinguishes these fixtures from the deployed browser checks.
 - `server/test/persistence.js` starts a disposable MongoDB container on its own internal network. It exercises code-gated entry, restarts the app and database during an uncertain payment, reconciles it after restart and tests manual care with the assistant unavailable. It leaves the running Compose database alone.
 - `check-call.sh` needs a built client. It starts a disposable coturn container without publishing ports, requires relay candidates in both browsers and verifies selected connection statistics and received video. The ordinary browser test uses direct local candidates. Both use simulated Chromium devices. Run these checks sequentially so they do not share Playwright output files.
+- `client/e2e/tour.spec.ts` plays the public videos in Chromium, follows the five example role links, checks partial downloads, jumps through the transcript and reads the sample documents. The server returns 404 for missing media. Run `cd docs/clinic/watch && sha256sum --check SHA256SUMS` on Linux to compare local copies with the published checksums.
 
 Use `TEST_MONGO`, `TEST_ASSISTANT` and `TEST_SMTP` to point tests at a dedicated test stack when needed. On platforms without access to Docker bridge addresses use a Linux test host. Never point the scripts at production infrastructure.
 

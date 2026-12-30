@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import mongoose from 'mongoose';
 import helmet from 'helmet';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { identityRoutes, initIdentity } from './identity.js';
 import { Visit } from './visits.js';
 import { schedulingRoutes, expireReservations } from './scheduling.js';
@@ -86,6 +87,9 @@ export async function createClinic(options) {
   assistantRoutes(api, { ...options, notifyConsent: video.notifyConsent });
   notificationRoutes(api);
   api.use((req, res) => res.status(404).json({ message: 'Unknown operation' }));
+  // The standalone player and recordings work from the docs directory offline, too.
+  const films = fileURLToPath(new URL('../../../docs/clinic/watch/', import.meta.url));
+  app.use('/watch', express.static(films), (_req, res) => res.sendStatus(404));
   app.use(express.static(options.publicDir || 'public'));
   app.get('*', (req, res) => res.sendFile(resolve(options.publicDir || 'public', 'index.html')));
   app.use(handleError);

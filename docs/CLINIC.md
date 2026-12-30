@@ -8,6 +8,8 @@ Use **fictional information only**. This personal project uses India Standard Ti
 
 ### On the configured server
 
+Choose **Watch demo** on the [home page](https://iktaratech.com:9019/) or open the [video library](https://iktaratech.com:9019/watch/). The five videos use fictional data and need no access code. Inside **Explore clinic**, choose **Demo guide → Watch this role in the full walkthrough** to open a chapter in a new tab. [Offline files and captions](clinic/watch/README.md) are available in this repository.
+
 Open **[HealthSync](https://iktaratech.com:9019/login)**. Choose the entry that fits your goal.
 
 - **Sign in** uses an email and password. New patient accounts start with no signed records. A one-time account file provisions 16 individual accounts for a fresh domain deployment. There is one patient, one administrator, one lab user, one pharmacy user and twelve doctors. Patients can also register with the clinic access code.

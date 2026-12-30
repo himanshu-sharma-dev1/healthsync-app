@@ -16,6 +16,7 @@
 !server/src/models/User.js
 !server/src/clinic/
 !server/src/clinic/**
+!docs/clinic/watch/**
 **/.env*
 **/*.log
 **/node_modules

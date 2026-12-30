@@ -1,0 +1,2225 @@
+{
+  "title": "Two browsers, one call",
+  "startUTC": "2026-12-30T03:50:01.717Z",
+  "endUTC": "2026-12-30T03:51:14.201Z",
+  "source": "Separate patient and doctor Chromium processes on the same machine. Test cameras and synthetic speech. Screens are aligned to the same clock and shown at normal speed. Pointer overlays use the actual browser interaction events. The video is silent.",
+  "counters": "Elapsed milliseconds from the recording start and the most recent WebRTC inbound-rtp framesDecoded for video and packetsReceived for audio, from getStats on each peer connection. A missing counter means it was unavailable at that sample. The final screen retains the last observed values. Packet counts cannot establish audio quality.",
+  "checks": [
+    {
+      "ms": 6200,
+      "label": "The patient waited for the other participant",
+      "passed": true
+    },
+    {
+      "ms": 13083,
+      "label": "Patient received audio packets and decoded remote video",
+      "passed": true
+    },
+    {
+      "ms": 13083,
+      "label": "Doctor received audio packets and decoded remote video",
+      "passed": true
+    },
+    {
+      "ms": 14593,
+      "label": "Doctor saw the patient mute",
+      "passed": true
+    },
+    {
+      "ms": 19201,
+      "label": "Patient saw the doctor pause video",
+      "passed": true
+    },
+    {
+      "ms": 30390,
+      "label": "Patient message arrived in the doctor browser",
+      "passed": true
+    },
+    {
+      "ms": 36564,
+      "label": "Doctor reply arrived in the patient browser",
+      "passed": true
+    },
+    {
+      "ms": 39626,
+      "label": "Transcription controls unavailable before consent",
+      "passed": true
+    },
+    {
+      "ms": 54039,
+      "label": "The local transcript reached the doctor after consent",
+      "passed": true
+    },
+    {
+      "ms": 58000,
+      "label": "Both browsers lost transcription controls after withdrawal",
+      "passed": true
+    },
+    {
+      "ms": 64827,
+      "label": "Patient departure returned doctor to waiting",
+      "passed": true
+    },
+    {
+      "ms": 68458,
+      "label": "Two visit messages persisted and consent was off at the end",
+      "passed": true
+    }
+  ],
+  "samples": [
+    {
+      "ms": 2,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 403,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 805,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 1207,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 1608,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 2009,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 2411,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 2812,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 3212,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 3613,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 4021,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 4423,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 4824,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 5226,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 5629,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 6030,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 6435,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 6835,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 7238,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 7673,
+      "patient": {
+        "state": "new"
+      },
+      "doctor": {
+        "state": "new"
+      }
+    },
+    {
+      "ms": 8076,
+      "patient": {
+        "state": "connected",
+        "frames": 1,
+        "packets": 18
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 2,
+        "packets": 18
+      }
+    },
+    {
+      "ms": 8482,
+      "patient": {
+        "state": "connected",
+        "frames": 6,
+        "packets": 39
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 7,
+        "packets": 39
+      }
+    },
+    {
+      "ms": 8886,
+      "patient": {
+        "state": "connected",
+        "frames": 13,
+        "packets": 59
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 14,
+        "packets": 59
+      }
+    },
+    {
+      "ms": 9294,
+      "patient": {
+        "state": "connected",
+        "frames": 18,
+        "packets": 79
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 20,
+        "packets": 79
+      }
+    },
+    {
+      "ms": 9703,
+      "patient": {
+        "state": "connected",
+        "frames": 25,
+        "packets": 100
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 26,
+        "packets": 100
+      }
+    },
+    {
+      "ms": 10126,
+      "patient": {
+        "state": "connected",
+        "frames": 31,
+        "packets": 121
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 32,
+        "packets": 121
+      }
+    },
+    {
+      "ms": 10528,
+      "patient": {
+        "state": "connected",
+        "frames": 37,
+        "packets": 141
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 38,
+        "packets": 141
+      }
+    },
+    {
+      "ms": 10932,
+      "patient": {
+        "state": "connected",
+        "frames": 43,
+        "packets": 161
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 44,
+        "packets": 161
+      }
+    },
+    {
+      "ms": 11336,
+      "patient": {
+        "state": "connected",
+        "frames": 49,
+        "packets": 182
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 50,
+        "packets": 181
+      }
+    },
+    {
+      "ms": 11738,
+      "patient": {
+        "state": "connected",
+        "frames": 55,
+        "packets": 202
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 56,
+        "packets": 202
+      }
+    },
+    {
+      "ms": 12141,
+      "patient": {
+        "state": "connected",
+        "frames": 61,
+        "packets": 222
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 62,
+        "packets": 222
+      }
+    },
+    {
+      "ms": 12543,
+      "patient": {
+        "state": "connected",
+        "frames": 67,
+        "packets": 242
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 68,
+        "packets": 242
+      }
+    },
+    {
+      "ms": 12953,
+      "patient": {
+        "state": "connected",
+        "frames": 74,
+        "packets": 262
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 74,
+        "packets": 262
+      }
+    },
+    {
+      "ms": 13355,
+      "patient": {
+        "state": "connected",
+        "frames": 80,
+        "packets": 283
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 81,
+        "packets": 282
+      }
+    },
+    {
+      "ms": 13759,
+      "patient": {
+        "state": "connected",
+        "frames": 86,
+        "packets": 303
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 87,
+        "packets": 303
+      }
+    },
+    {
+      "ms": 14163,
+      "patient": {
+        "state": "connected",
+        "frames": 92,
+        "packets": 323
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 92,
+        "packets": 323
+      }
+    },
+    {
+      "ms": 14582,
+      "patient": {
+        "state": "connected",
+        "frames": 98,
+        "packets": 343
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 99,
+        "packets": 343
+      }
+    },
+    {
+      "ms": 14989,
+      "patient": {
+        "state": "connected",
+        "frames": 104,
+        "packets": 364
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 105,
+        "packets": 364
+      }
+    },
+    {
+      "ms": 15394,
+      "patient": {
+        "state": "connected",
+        "frames": 110,
+        "packets": 384
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 111,
+        "packets": 384
+      }
+    },
+    {
+      "ms": 15796,
+      "patient": {
+        "state": "connected",
+        "frames": 116,
+        "packets": 404
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 117,
+        "packets": 404
+      }
+    },
+    {
+      "ms": 16199,
+      "patient": {
+        "state": "connected",
+        "frames": 122,
+        "packets": 425
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 123,
+        "packets": 425
+      }
+    },
+    {
+      "ms": 16606,
+      "patient": {
+        "state": "connected",
+        "frames": 128,
+        "packets": 445
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 129,
+        "packets": 445
+      }
+    },
+    {
+      "ms": 17009,
+      "patient": {
+        "state": "connected",
+        "frames": 134,
+        "packets": 465
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 135,
+        "packets": 465
+      }
+    },
+    {
+      "ms": 17413,
+      "patient": {
+        "state": "connected",
+        "frames": 140,
+        "packets": 485
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 141,
+        "packets": 485
+      }
+    },
+    {
+      "ms": 17818,
+      "patient": {
+        "state": "connected",
+        "frames": 146,
+        "packets": 506
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 147,
+        "packets": 505
+      }
+    },
+    {
+      "ms": 18221,
+      "patient": {
+        "state": "connected",
+        "frames": 152,
+        "packets": 526
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 153,
+        "packets": 526
+      }
+    },
+    {
+      "ms": 18627,
+      "patient": {
+        "state": "connected",
+        "frames": 159,
+        "packets": 546
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 159,
+        "packets": 546
+      }
+    },
+    {
+      "ms": 19029,
+      "patient": {
+        "state": "connected",
+        "frames": 165,
+        "packets": 566
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 165,
+        "packets": 566
+      }
+    },
+    {
+      "ms": 19444,
+      "patient": {
+        "state": "connected",
+        "frames": 171,
+        "packets": 587
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 172,
+        "packets": 586
+      }
+    },
+    {
+      "ms": 19848,
+      "patient": {
+        "state": "connected",
+        "frames": 177,
+        "packets": 607
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 178,
+        "packets": 607
+      }
+    },
+    {
+      "ms": 20251,
+      "patient": {
+        "state": "connected",
+        "frames": 183,
+        "packets": 627
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 184,
+        "packets": 627
+      }
+    },
+    {
+      "ms": 20653,
+      "patient": {
+        "state": "connected",
+        "frames": 189,
+        "packets": 647
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 190,
+        "packets": 647
+      }
+    },
+    {
+      "ms": 21059,
+      "patient": {
+        "state": "connected",
+        "frames": 195,
+        "packets": 668
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 196,
+        "packets": 668
+      }
+    },
+    {
+      "ms": 21467,
+      "patient": {
+        "state": "connected",
+        "frames": 201,
+        "packets": 688
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 202,
+        "packets": 688
+      }
+    },
+    {
+      "ms": 21880,
+      "patient": {
+        "state": "connected",
+        "frames": 207,
+        "packets": 709
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 208,
+        "packets": 708
+      }
+    },
+    {
+      "ms": 22283,
+      "patient": {
+        "state": "connected",
+        "frames": 213,
+        "packets": 729
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 214,
+        "packets": 729
+      }
+    },
+    {
+      "ms": 22690,
+      "patient": {
+        "state": "connected",
+        "frames": 219,
+        "packets": 749
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 220,
+        "packets": 749
+      }
+    },
+    {
+      "ms": 23098,
+      "patient": {
+        "state": "connected",
+        "frames": 225,
+        "packets": 770
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 226,
+        "packets": 769
+      }
+    },
+    {
+      "ms": 23506,
+      "patient": {
+        "state": "connected",
+        "frames": 231,
+        "packets": 790
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 232,
+        "packets": 790
+      }
+    },
+    {
+      "ms": 23909,
+      "patient": {
+        "state": "connected",
+        "frames": 237,
+        "packets": 810
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 238,
+        "packets": 810
+      }
+    },
+    {
+      "ms": 24313,
+      "patient": {
+        "state": "connected",
+        "frames": 243,
+        "packets": 830
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 244,
+        "packets": 830
+      }
+    },
+    {
+      "ms": 24722,
+      "patient": {
+        "state": "connected",
+        "frames": 250,
+        "packets": 851
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 250,
+        "packets": 851
+      }
+    },
+    {
+      "ms": 25125,
+      "patient": {
+        "state": "connected",
+        "frames": 256,
+        "packets": 871
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 257,
+        "packets": 871
+      }
+    },
+    {
+      "ms": 25532,
+      "patient": {
+        "state": "connected",
+        "frames": 262,
+        "packets": 891
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 263,
+        "packets": 891
+      }
+    },
+    {
+      "ms": 25933,
+      "patient": {
+        "state": "connected",
+        "frames": 268,
+        "packets": 911
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 269,
+        "packets": 911
+      }
+    },
+    {
+      "ms": 26340,
+      "patient": {
+        "state": "connected",
+        "frames": 274,
+        "packets": 932
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 275,
+        "packets": 931
+      }
+    },
+    {
+      "ms": 26742,
+      "patient": {
+        "state": "connected",
+        "frames": 280,
+        "packets": 952
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 281,
+        "packets": 952
+      }
+    },
+    {
+      "ms": 27161,
+      "patient": {
+        "state": "connected",
+        "frames": 286,
+        "packets": 973
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 287,
+        "packets": 973
+      }
+    },
+    {
+      "ms": 27566,
+      "patient": {
+        "state": "connected",
+        "frames": 292,
+        "packets": 993
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 293,
+        "packets": 993
+      }
+    },
+    {
+      "ms": 27969,
+      "patient": {
+        "state": "connected",
+        "frames": 298,
+        "packets": 1013
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 299,
+        "packets": 1013
+      }
+    },
+    {
+      "ms": 28377,
+      "patient": {
+        "state": "connected",
+        "frames": 304,
+        "packets": 1034
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 305,
+        "packets": 1033
+      }
+    },
+    {
+      "ms": 28784,
+      "patient": {
+        "state": "connected",
+        "frames": 310,
+        "packets": 1054
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 311,
+        "packets": 1054
+      }
+    },
+    {
+      "ms": 29193,
+      "patient": {
+        "state": "connected",
+        "frames": 317,
+        "packets": 1074
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 317,
+        "packets": 1074
+      }
+    },
+    {
+      "ms": 29597,
+      "patient": {
+        "state": "connected",
+        "frames": 323,
+        "packets": 1095
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 323,
+        "packets": 1095
+      }
+    },
+    {
+      "ms": 29999,
+      "patient": {
+        "state": "connected",
+        "frames": 329,
+        "packets": 1115
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 329,
+        "packets": 1115
+      }
+    },
+    {
+      "ms": 30414,
+      "patient": {
+        "state": "connected",
+        "frames": 335,
+        "packets": 1135
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 336,
+        "packets": 1135
+      }
+    },
+    {
+      "ms": 30821,
+      "patient": {
+        "state": "connected",
+        "frames": 341,
+        "packets": 1156
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 342,
+        "packets": 1156
+      }
+    },
+    {
+      "ms": 31224,
+      "patient": {
+        "state": "connected",
+        "frames": 347,
+        "packets": 1176
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 348,
+        "packets": 1176
+      }
+    },
+    {
+      "ms": 31627,
+      "patient": {
+        "state": "connected",
+        "frames": 353,
+        "packets": 1196
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 354,
+        "packets": 1196
+      }
+    },
+    {
+      "ms": 32030,
+      "patient": {
+        "state": "connected",
+        "frames": 359,
+        "packets": 1216
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 360,
+        "packets": 1216
+      }
+    },
+    {
+      "ms": 32436,
+      "patient": {
+        "state": "connected",
+        "frames": 365,
+        "packets": 1237
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 366,
+        "packets": 1236
+      }
+    },
+    {
+      "ms": 32838,
+      "patient": {
+        "state": "connected",
+        "frames": 371,
+        "packets": 1257
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 372,
+        "packets": 1257
+      }
+    },
+    {
+      "ms": 33241,
+      "patient": {
+        "state": "connected",
+        "frames": 377,
+        "packets": 1277
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 378,
+        "packets": 1277
+      }
+    },
+    {
+      "ms": 33649,
+      "patient": {
+        "state": "connected",
+        "frames": 383,
+        "packets": 1297
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 384,
+        "packets": 1297
+      }
+    },
+    {
+      "ms": 34054,
+      "patient": {
+        "state": "connected",
+        "frames": 389,
+        "packets": 1317
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 390,
+        "packets": 1317
+      }
+    },
+    {
+      "ms": 34456,
+      "patient": {
+        "state": "connected",
+        "frames": 396,
+        "packets": 1338
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 396,
+        "packets": 1337
+      }
+    },
+    {
+      "ms": 34859,
+      "patient": {
+        "state": "connected",
+        "frames": 402,
+        "packets": 1358
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 402,
+        "packets": 1358
+      }
+    },
+    {
+      "ms": 35264,
+      "patient": {
+        "state": "connected",
+        "frames": 408,
+        "packets": 1378
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 408,
+        "packets": 1378
+      }
+    },
+    {
+      "ms": 35667,
+      "patient": {
+        "state": "connected",
+        "frames": 414,
+        "packets": 1398
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 415,
+        "packets": 1398
+      }
+    },
+    {
+      "ms": 36074,
+      "patient": {
+        "state": "connected",
+        "frames": 420,
+        "packets": 1418
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 420,
+        "packets": 1418
+      }
+    },
+    {
+      "ms": 36490,
+      "patient": {
+        "state": "connected",
+        "frames": 426,
+        "packets": 1439
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 427,
+        "packets": 1439
+      }
+    },
+    {
+      "ms": 36894,
+      "patient": {
+        "state": "connected",
+        "frames": 432,
+        "packets": 1459
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 433,
+        "packets": 1459
+      }
+    },
+    {
+      "ms": 37298,
+      "patient": {
+        "state": "connected",
+        "frames": 438,
+        "packets": 1480
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 439,
+        "packets": 1479
+      }
+    },
+    {
+      "ms": 37706,
+      "patient": {
+        "state": "connected",
+        "frames": 444,
+        "packets": 1500
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 445,
+        "packets": 1500
+      }
+    },
+    {
+      "ms": 38114,
+      "patient": {
+        "state": "connected",
+        "frames": 450,
+        "packets": 1520
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 451,
+        "packets": 1520
+      }
+    },
+    {
+      "ms": 38519,
+      "patient": {
+        "state": "connected",
+        "frames": 456,
+        "packets": 1541
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 457,
+        "packets": 1541
+      }
+    },
+    {
+      "ms": 38921,
+      "patient": {
+        "state": "connected",
+        "frames": 463,
+        "packets": 1561
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 463,
+        "packets": 1561
+      }
+    },
+    {
+      "ms": 39324,
+      "patient": {
+        "state": "connected",
+        "frames": 469,
+        "packets": 1581
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 469,
+        "packets": 1581
+      }
+    },
+    {
+      "ms": 39733,
+      "patient": {
+        "state": "connected",
+        "frames": 475,
+        "packets": 1601
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 475,
+        "packets": 1601
+      }
+    },
+    {
+      "ms": 40136,
+      "patient": {
+        "state": "connected",
+        "frames": 481,
+        "packets": 1622
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 482,
+        "packets": 1621
+      }
+    },
+    {
+      "ms": 40559,
+      "patient": {
+        "state": "connected",
+        "frames": 487,
+        "packets": 1642
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 487,
+        "packets": 1642
+      }
+    },
+    {
+      "ms": 40961,
+      "patient": {
+        "state": "connected",
+        "frames": 493,
+        "packets": 1663
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 494,
+        "packets": 1663
+      }
+    },
+    {
+      "ms": 41363,
+      "patient": {
+        "state": "connected",
+        "frames": 499,
+        "packets": 1683
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 500,
+        "packets": 1683
+      }
+    },
+    {
+      "ms": 41769,
+      "patient": {
+        "state": "connected",
+        "frames": 505,
+        "packets": 1703
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 506,
+        "packets": 1703
+      }
+    },
+    {
+      "ms": 42174,
+      "patient": {
+        "state": "connected",
+        "frames": 511,
+        "packets": 1723
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 512,
+        "packets": 1723
+      }
+    },
+    {
+      "ms": 42589,
+      "patient": {
+        "state": "connected",
+        "frames": 517,
+        "packets": 1744
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 518,
+        "packets": 1744
+      }
+    },
+    {
+      "ms": 42993,
+      "patient": {
+        "state": "connected",
+        "frames": 524,
+        "packets": 1764
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 524,
+        "packets": 1764
+      }
+    },
+    {
+      "ms": 43404,
+      "patient": {
+        "state": "connected",
+        "frames": 530,
+        "packets": 1785
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 530,
+        "packets": 1784
+      }
+    },
+    {
+      "ms": 43809,
+      "patient": {
+        "state": "connected",
+        "frames": 536,
+        "packets": 1805
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 537,
+        "packets": 1805
+      }
+    },
+    {
+      "ms": 44214,
+      "patient": {
+        "state": "connected",
+        "frames": 542,
+        "packets": 1825
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 543,
+        "packets": 1825
+      }
+    },
+    {
+      "ms": 44647,
+      "patient": {
+        "state": "connected",
+        "frames": 548,
+        "packets": 1847
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 549,
+        "packets": 1847
+      }
+    },
+    {
+      "ms": 45055,
+      "patient": {
+        "state": "connected",
+        "frames": 554,
+        "packets": 1867
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 555,
+        "packets": 1867
+      }
+    },
+    {
+      "ms": 45459,
+      "patient": {
+        "state": "connected",
+        "frames": 561,
+        "packets": 1888
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 561,
+        "packets": 1888
+      }
+    },
+    {
+      "ms": 45861,
+      "patient": {
+        "state": "connected",
+        "frames": 567,
+        "packets": 1908
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 567,
+        "packets": 1908
+      }
+    },
+    {
+      "ms": 46265,
+      "patient": {
+        "state": "connected",
+        "frames": 573,
+        "packets": 1928
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 573,
+        "packets": 1928
+      }
+    },
+    {
+      "ms": 46685,
+      "patient": {
+        "state": "connected",
+        "frames": 579,
+        "packets": 1949
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 580,
+        "packets": 1948
+      }
+    },
+    {
+      "ms": 47088,
+      "patient": {
+        "state": "connected",
+        "frames": 585,
+        "packets": 1969
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 586,
+        "packets": 1969
+      }
+    },
+    {
+      "ms": 47494,
+      "patient": {
+        "state": "connected",
+        "frames": 591,
+        "packets": 1989
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 592,
+        "packets": 1989
+      }
+    },
+    {
+      "ms": 47902,
+      "patient": {
+        "state": "connected",
+        "frames": 597,
+        "packets": 2010
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 598,
+        "packets": 2010
+      }
+    },
+    {
+      "ms": 48311,
+      "patient": {
+        "state": "connected",
+        "frames": 603,
+        "packets": 2030
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 604,
+        "packets": 2030
+      }
+    },
+    {
+      "ms": 48729,
+      "patient": {
+        "state": "connected",
+        "frames": 610,
+        "packets": 2051
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 610,
+        "packets": 2051
+      }
+    },
+    {
+      "ms": 49131,
+      "patient": {
+        "state": "connected",
+        "frames": 616,
+        "packets": 2071
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 616,
+        "packets": 2071
+      }
+    },
+    {
+      "ms": 49546,
+      "patient": {
+        "state": "connected",
+        "frames": 622,
+        "packets": 2092
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 623,
+        "packets": 2092
+      }
+    },
+    {
+      "ms": 49954,
+      "patient": {
+        "state": "connected",
+        "frames": 628,
+        "packets": 2112
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 629,
+        "packets": 2112
+      }
+    },
+    {
+      "ms": 50357,
+      "patient": {
+        "state": "connected",
+        "frames": 634,
+        "packets": 2133
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 635,
+        "packets": 2133
+      }
+    },
+    {
+      "ms": 50760,
+      "patient": {
+        "state": "connected",
+        "frames": 640,
+        "packets": 2153
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 641,
+        "packets": 2153
+      }
+    },
+    {
+      "ms": 51162,
+      "patient": {
+        "state": "connected",
+        "frames": 646,
+        "packets": 2173
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 647,
+        "packets": 2173
+      }
+    },
+    {
+      "ms": 51565,
+      "patient": {
+        "state": "connected",
+        "frames": 652,
+        "packets": 2193
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 653,
+        "packets": 2193
+      }
+    },
+    {
+      "ms": 51969,
+      "patient": {
+        "state": "connected",
+        "frames": 658,
+        "packets": 2213
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 659,
+        "packets": 2213
+      }
+    },
+    {
+      "ms": 52374,
+      "patient": {
+        "state": "connected",
+        "frames": 664,
+        "packets": 2233
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 665,
+        "packets": 2233
+      }
+    },
+    {
+      "ms": 52775,
+      "patient": {
+        "state": "connected",
+        "frames": 670,
+        "packets": 2254
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 671,
+        "packets": 2253
+      }
+    },
+    {
+      "ms": 53180,
+      "patient": {
+        "state": "connected",
+        "frames": 676,
+        "packets": 2274
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 677,
+        "packets": 2274
+      }
+    },
+    {
+      "ms": 53582,
+      "patient": {
+        "state": "connected",
+        "frames": 682,
+        "packets": 2294
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 683,
+        "packets": 2294
+      }
+    },
+    {
+      "ms": 54062,
+      "patient": {
+        "state": "connected",
+        "frames": 689,
+        "packets": 2316
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 690,
+        "packets": 2317
+      }
+    },
+    {
+      "ms": 54487,
+      "patient": {
+        "state": "connected",
+        "frames": 696,
+        "packets": 2339
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 697,
+        "packets": 2339
+      }
+    },
+    {
+      "ms": 54894,
+      "patient": {
+        "state": "connected",
+        "frames": 702,
+        "packets": 2359
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 703,
+        "packets": 2359
+      }
+    },
+    {
+      "ms": 55303,
+      "patient": {
+        "state": "connected",
+        "frames": 708,
+        "packets": 2380
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 709,
+        "packets": 2380
+      }
+    },
+    {
+      "ms": 55706,
+      "patient": {
+        "state": "connected",
+        "frames": 714,
+        "packets": 2400
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 715,
+        "packets": 2400
+      }
+    },
+    {
+      "ms": 56117,
+      "patient": {
+        "state": "connected",
+        "frames": 720,
+        "packets": 2420
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 721,
+        "packets": 2420
+      }
+    },
+    {
+      "ms": 56534,
+      "patient": {
+        "state": "connected",
+        "frames": 726,
+        "packets": 2441
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 727,
+        "packets": 2441
+      }
+    },
+    {
+      "ms": 56937,
+      "patient": {
+        "state": "connected",
+        "frames": 733,
+        "packets": 2462
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 734,
+        "packets": 2461
+      }
+    },
+    {
+      "ms": 57396,
+      "patient": {
+        "state": "connected",
+        "frames": 739,
+        "packets": 2482
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 740,
+        "packets": 2482
+      }
+    },
+    {
+      "ms": 57818,
+      "patient": {
+        "state": "connected",
+        "frames": 746,
+        "packets": 2505
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 747,
+        "packets": 2505
+      }
+    },
+    {
+      "ms": 58228,
+      "patient": {
+        "state": "connected",
+        "frames": 752,
+        "packets": 2526
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 753,
+        "packets": 2526
+      }
+    },
+    {
+      "ms": 58633,
+      "patient": {
+        "state": "connected",
+        "frames": 758,
+        "packets": 2546
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 759,
+        "packets": 2546
+      }
+    },
+    {
+      "ms": 59049,
+      "patient": {
+        "state": "connected",
+        "frames": 764,
+        "packets": 2567
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 765,
+        "packets": 2567
+      }
+    },
+    {
+      "ms": 59471,
+      "patient": {
+        "state": "connected",
+        "frames": 771,
+        "packets": 2587
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 771,
+        "packets": 2587
+      }
+    },
+    {
+      "ms": 59878,
+      "patient": {
+        "state": "connected",
+        "frames": 777,
+        "packets": 2609
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 778,
+        "packets": 2608
+      }
+    },
+    {
+      "ms": 60291,
+      "patient": {
+        "state": "connected",
+        "frames": 783,
+        "packets": 2629
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 784,
+        "packets": 2629
+      }
+    },
+    {
+      "ms": 60702,
+      "patient": {
+        "state": "connected",
+        "frames": 789,
+        "packets": 2650
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 790,
+        "packets": 2649
+      }
+    },
+    {
+      "ms": 61115,
+      "patient": {
+        "state": "connected",
+        "frames": 795,
+        "packets": 2670
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 796,
+        "packets": 2670
+      }
+    },
+    {
+      "ms": 61518,
+      "patient": {
+        "state": "connected",
+        "frames": 801,
+        "packets": 2691
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 802,
+        "packets": 2691
+      }
+    },
+    {
+      "ms": 61920,
+      "patient": {
+        "state": "connected",
+        "frames": 808,
+        "packets": 2711
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 808,
+        "packets": 2711
+      }
+    },
+    {
+      "ms": 62325,
+      "patient": {
+        "state": "connected",
+        "frames": 814,
+        "packets": 2731
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 814,
+        "packets": 2731
+      }
+    },
+    {
+      "ms": 62742,
+      "patient": {
+        "state": "connected",
+        "frames": 820,
+        "packets": 2751
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 821,
+        "packets": 2752
+      }
+    },
+    {
+      "ms": 63153,
+      "patient": {
+        "state": "connected",
+        "frames": 826,
+        "packets": 2772
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 827,
+        "packets": 2772
+      }
+    },
+    {
+      "ms": 63572,
+      "patient": {
+        "state": "connected",
+        "frames": 832,
+        "packets": 2793
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 833,
+        "packets": 2793
+      }
+    },
+    {
+      "ms": 63983,
+      "patient": {
+        "state": "connected",
+        "frames": 839,
+        "packets": 2814
+      },
+      "doctor": {
+        "state": "connected",
+        "frames": 839,
+        "packets": 2814
+      }
+    },
+    {
+      "ms": 64388,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 64790,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 65192,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 65615,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 66018,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 66420,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 66824,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 67227,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 67629,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 68062,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 68464,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 68866,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 69268,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 69670,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 70072,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 70474,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 70877,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 71279,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 71681,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    },
+    {
+      "ms": 72084,
+      "patient": {
+        "state": "closed"
+      },
+      "doctor": {
+        "state": "closed"
+      }
+    }
+  ]
+}

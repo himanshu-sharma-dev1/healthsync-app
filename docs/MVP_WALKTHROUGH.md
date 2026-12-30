@@ -2,7 +2,7 @@
 
 The fastest way to try the clinic is to follow a single appointment across separate tabs for the patient, doctor and reception, then add the lab and pharmacy. Use fictional details throughout. All times in the clinic are in India Standard Time. Use **Explore clinic** in each tab and match the visit number. The individual account area has a separate database.
 
-[Set up or sign in](CLINIC.md) · [Find the code and tests](CLINIC_STRUCTURE.md) · [Two-minute video](clinic/HealthSync-five-workspaces.mp4) · [Illustrated guide](clinic/guide.pdf)
+[Set up or sign in](CLINIC.md) · [Find the code and tests](CLINIC_STRUCTURE.md) · [Full walkthrough and focused demos](clinic/watch/README.md) · [Illustrated guide](clinic/guide.pdf)
 
 ## Explore the examples first
 
@@ -20,14 +20,16 @@ The shared clinic preserves changes, so counts can differ after other visitors u
 
 | Who | What to do | How to check it worked |
 | --- | --- | --- |
-| Patient | Choose **Start a visit**. Type “My routine changed yesterday. What should I bring?” Choose **Review my note**, check the highlighted excerpts, then **Choose a doctor**. Choose Dr. Aditi Rao, confirm the note and reserve a free time. | The fee comes from the doctor's profile. The held slot has a countdown. Refresh to reopen the same reservation. |
+| Patient | Choose **Start a visit**. Type “My routine changed yesterday. What should I bring?” Choose **Review my note**, check the highlighted excerpts, then **Choose a doctor**. | Check that the reason is intact. Edit it, return to **Start a visit**, then reopen the directory. The latest text follows you in the same session. |
+| Patient | Try **Ask about times** for tomorrow afternoon, or filter the directory by date, doctor and time of day. Select an opening with Dr. Aditi Rao. Review the fee and choose **Reserve appointment**. | Selecting a suggestion leaves the decision to you. The reserved slot has a countdown. Refresh to reopen the same reservation. |
 | Patient | Keep **Quick pay** selected and press **Pay**. Choose **View receipt → Download receipt** on the confirmed visit. | The receipt identifies the appointment, amount and transaction. Check-in is next. [Card and UPI](PAYMENTS.md) are optional local simulations. |
 | Patient | Edit the visit details. Open **Add document**, paste a sample journal, check the fields and confirm sharing. Save the calendar event and check in. | The patient and doctor can open the reviewed text. The admin sees the arrival and receipt. The calendar file omits the reason and journal. |
-| Doctor | Filter the queue by **Checked in**. Open the matching appointment, read the patient's text and select **Start consultation**. | The doctor sees the intake. The patient sees the visit in progress. Only the doctor can edit a clinical draft. |
+| Reception and doctor | Find Maya by name or appointment time in **Front desk** and in the doctor's **Patient queue**. The doctor opens the appointment, reads the intake and selects **Start consultation**. | Reception sees the arrival without the private intake. The patient sees the visit in progress. Only the doctor can edit a clinical draft. |
 | Both | Select **Join video**, preview devices, then **Enter room**. Send a visit message, try mute or camera off and leave the call. | A preview alone does not count as entry. Once both have entered, each sees the other's status. Leaving permits rejoining while the consultation stays open. |
 | Doctor | Enter a fictional summary and instructions, add an example medicine with a schedule and choose a future recheck date. Save a draft. | After reload, the doctor can resume it. Neither the patient nor the administrator can read the draft. |
 | Doctor | Choose **Review and sign**, check the preview and the limited prescription checks, then choose **Sign and release**. | The room closes. The patient gets a signed record and schedule. The follow-up appears for coordination. |
 | Patient | Open **My records**. Search for “journal”, download the visit summary and save the separate prescription. | The summary includes the instructions. The prescription omits the general note. The payment receipt is separate in billing. |
+| Patient | Open **Your care plan → Ask about this visit → What were my instructions?** Select **Show in record**. Then ask a question outside the signed text and review the proposed message. | The link highlights the instruction on this visit. A message reaches the doctor only after you choose to send it. |
 | Patient | Open **View medicine schedule** on the prescription. Use **Show full schedule** and check **Week** for future entries. For a due entry, use **Taken** or **Skipped**, then inspect **History**. | A future dose cannot be reported early. A correction on the current revision is visible to the doctor. Opening a reminder takes you to the scheduled entry. |
 | Patient and admin | The patient selects **Request booking help**. In **Follow-ups**, the admin takes ownership, selects **Invite patient** and reviews the invitation before sending. | Maya sees the invitation in her inbox. The staff queue shows **Awaiting patient**. The admin has no access to the clinical instructions. |
 | Patient or admin | Choose **Schedule recheck**, reserve a slot and confirm checkout. Open the linked appointment from the first visit. | All three roles see the linkage. A recheck cancelled before it takes place returns the original task to the queue. |

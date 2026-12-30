@@ -19,6 +19,7 @@ COPY server/src/index.js ./src/
 COPY server/src/clinic/ ./src/clinic/
 COPY server/src/models/User.js ./src/models/
 COPY --from=web /web/dist ./public
+COPY docs/clinic/watch/ /docs/clinic/watch/
 USER node
 EXPOSE 5001
 CMD ["node", "src/index.js"]

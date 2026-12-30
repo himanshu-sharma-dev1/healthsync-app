@@ -1,0 +1,224 @@
+1
+00:00:00,000 --> 00:00:05,630
+What if Maya pays for a visit, and the connection drops?
+
+2
+00:00:05,630 --> 00:00:08,430
+Let's try it with a fictional account.
+
+3
+00:00:08,430 --> 00:00:12,610
+All the payments in this film run inside HealthSync.
+
+4
+00:00:12,610 --> 00:00:15,500
+No money changes hands.
+
+5
+00:00:15,500 --> 00:00:21,130
+We're going to drop the reply after the server saves the payment.
+
+6
+00:00:21,130 --> 00:00:24,110
+Maya sees that the status is unavailable.
+
+7
+00:00:24,110 --> 00:00:28,958
+There's no receipt yet, and there's no button to pay a second time.
+
+8
+00:00:28,958 --> 00:00:32,018
+Now the connection is back.
+
+9
+00:00:32,018 --> 00:00:35,758
+Maya checks the payment and opens her receipt.
+
+10
+00:00:35,758 --> 00:00:37,378
+We checked the server as well.
+
+11
+00:00:37,378 --> 00:00:40,042
+It received just one submission.
+
+12
+00:00:40,042 --> 00:00:44,432
+For this booking, Maya uses the Stripe card simulation.
+
+13
+00:00:44,432 --> 00:00:46,692
+We can set the next attempt to fail.
+
+14
+00:00:46,692 --> 00:00:51,125
+She keeps the slot, but she doesn't get a receipt.
+
+15
+00:00:51,125 --> 00:00:55,265
+Now Maya tries the same card option again.
+
+16
+00:00:55,265 --> 00:00:57,585
+This time the payment succeeds.
+
+17
+00:00:57,585 --> 00:01:00,945
+She can download a receipt for the same appointment.
+
+18
+00:01:00,945 --> 00:01:05,417
+The document identifies the payment as a simulation.
+
+19
+00:01:05,417 --> 00:01:10,527
+For the next visit, Maya chooses the Razorpay simulation.
+
+20
+00:01:10,527 --> 00:01:13,167
+This time, the answer is delayed.
+
+21
+00:01:13,167 --> 00:01:16,947
+Even after a reload, the clinic keeps that attempt open.
+
+22
+00:01:16,947 --> 00:01:20,708
+Maya can check it without paying again.
+
+23
+00:01:20,708 --> 00:01:24,968
+The Payments page puts this visit under review.
+
+24
+00:01:24,968 --> 00:01:28,548
+Maya opens the entry and checks the original attempt.
+
+25
+00:01:28,548 --> 00:01:31,088
+The clinic confirms the booking.
+
+26
+00:01:31,088 --> 00:01:34,542
+Now she can download her receipt.
+
+27
+00:01:34,542 --> 00:01:38,352
+Maya can't make it to this appointment.
+
+28
+00:01:38,352 --> 00:01:40,632
+She reads the cancellation details and confirms.
+
+29
+00:01:40,632 --> 00:01:45,592
+The clinic releases the time and records a full refund.
+
+30
+00:01:45,592 --> 00:01:51,042
+The original receipt stays available, with a net payment of zero.
+
+31
+00:01:51,042 --> 00:01:53,932
+What if Maya wants to pay in person?
+
+32
+00:01:53,932 --> 00:01:57,192
+The clinic can confirm a visit and still show a balance due.
+
+33
+00:01:57,192 --> 00:02:01,583
+There's no receipt until someone actually records a collection.
+
+34
+00:02:01,583 --> 00:02:06,343
+Here, Vikram enters a fictional reference from the cash register.
+
+35
+00:02:06,343 --> 00:02:10,023
+He confirms the amount and saves the collection.
+
+36
+00:02:10,023 --> 00:02:14,958
+The same receipt is now available on both sides of the desk.
+
+37
+00:02:14,958 --> 00:02:20,268
+When Maya asks for a refund, the clinic records a request.
+
+38
+00:02:20,268 --> 00:02:22,648
+The original payment still counts.
+
+39
+00:02:22,648 --> 00:02:27,628
+Vikram enters a separate reference and
+confirms that the money was returned.
+
+40
+00:02:27,628 --> 00:02:32,250
+Now Maya sees the cancellation and the refund together.
+
+41
+00:02:32,250 --> 00:02:35,900
+How can we check what happened?
+
+42
+00:02:35,900 --> 00:02:38,860
+Vikram searches the operations log for Maya.
+
+43
+00:02:38,860 --> 00:02:42,940
+The refund entry takes him back to the right visit.
+
+44
+00:02:42,940 --> 00:02:48,000
+Her private reason for the visit stays out of the log.
+
+45
+00:02:48,000 --> 00:02:51,070
+Let's check one more handoff.
+
+46
+00:02:51,070 --> 00:02:54,110
+A new doctor is waiting for approval.
+
+47
+00:02:54,110 --> 00:02:56,510
+Patients can't book with her yet.
+
+48
+00:02:56,510 --> 00:03:00,083
+Vikram reviews the account, approves it.
+
+49
+00:03:00,083 --> 00:03:05,133
+Doctor Sen sets her own hours, from eleven until three.
+
+50
+00:03:05,133 --> 00:03:08,193
+Now look at the times Maya can book.
+
+51
+00:03:08,193 --> 00:03:10,533
+The list starts at eleven.
+
+52
+00:03:10,533 --> 00:03:14,292
+The fee matches the doctor's profile.
+
+53
+00:03:14,292 --> 00:03:18,442
+What happens if the clinic suspends this account?
+
+54
+00:03:18,442 --> 00:03:21,462
+The doctor disappears from the booking list.
+
+55
+00:03:21,462 --> 00:03:25,762
+Vikram restores the account, and Maya can find her again.
+
+56
+00:03:25,762 --> 00:03:31,542
+We checked both changes from the patient's side.

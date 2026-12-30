@@ -1,25 +1,39 @@
 # HealthSync verification record
 
-**29 December 2026** · [Application revision 2452993](https://github.com/himanshu-sharma-dev1/healthsync-app/commit/2452993b75350bcac4077eac39d193cecf47bf02) · [Illustrated guide](clinic/guide.pdf) · [Repeat the checks](CLINIC_STRUCTURE.md#repeatable-verification)
+**30 December 2026** · [Video library and recording checks](clinic/watch/README.md) · [Illustrated guide](clinic/guide.pdf) · [Repeat the checks](CLINIC_STRUCTURE.md#repeatable-verification)
 
 This report describes a personal project using synthetic records. It separates the automated tests, the checks performed against the configured domain and the integrations still requiring external acceptance.
 
 ## Automated checks
 
-The full run of `./scripts/check.sh` passed **146 tests**. TypeScript and the Vite production build also succeeded.
+The full run of `./scripts/check.sh` passed **162 tests**. TypeScript and the Vite production build also succeeded.
 
 | Runner | Passed | Scope |
 | --- | ---: | --- |
-| Python unittest | 5 | Local assistant routing, quoted evidence and retrieval behavior |
-| Node integration | 53 | Database state, role-specific responses, booking conflicts, incomplete payment records, assistant tools, amendments, handoffs, exchange, references and delivery |
+| Python unittest | 6 | Local assistant routing, scheduling questions, quoted evidence and retrieval behavior |
+| Node integration | 56 | Database state, role-specific responses, booking conflicts, incomplete payment records, assistant tools, amendments, handoffs, exchange, references and delivery |
 | Vitest | 29 | Frontend units including intake document handling |
 | Jest | 28 | Existing API compatibility checks |
-| Playwright, shared clinic | 24 | Patient, clinician, admin, lab and pharmacy workflows using independent browser sessions |
+| Playwright, shared clinic | 36 | Three fresh clinics ran 13, 14 and 9 tests, covering all five roles, booking recovery, visit-specific answers, video calls and the public walkthroughs |
 | Playwright, individual accounts | 7 | Unpaid cancellation, lost replies on a phone, reception, Stripe return, Razorpay checkout and both local provider simulations |
 
 The [checkout tests](../client/e2e-practice/payments.spec.ts) drop a reply after the server saves a payment and block the next visit refresh. The patient can recover the saved receipt with one payment submission. A separate [API test](../server/test/clinic.integration.js) removes the settlement result and payment time in turn. Each incomplete record holds the visit for review. Once the evidence is restored, reception and the patient see the same receipt number.
 
-The following exercises were run separately. They are excluded from the 146 total. The video, media relay, full layout sweep and specialist checks come from the [previous clinic revision](https://github.com/himanshu-sharma-dev1/healthsync-app/commit/2dccdb8bf4937b7285b07a5869ab6011c0ee665d). See the [updated checkout](PAYMENTS.md) for the current controls.
+## Recording and deployment checks on 30 December
+
+These checks are separate from the automated suite.
+
+- Four isolated browser runs produced [62 observations](clinic/watch/proof.json). The full walkthrough and the shorter tour follow the same visit. Both ends of that call received 599 additional audio packets and decoded 179 additional video frames during the sampled interval. The separate [continuous recording](clinic/watch/HealthSync-Call-Proof.mp4) shows both screens in real time. Each browser decoded 839 remote frames and received 2,814 audio packets by the last connected sample. The [WebRTC readings](clinic/watch/call-stats.json) include elapsed times. Both runs used test media on one computer.
+- All five MP4 files decoded from start to finish, with 28,650 frames, 61 chapter starts on keyframes and 298 English caption cues. Browser checks at 320, 390, 768, 1024, 1120 and 1440 pixels exercised playback, seeking, transcript search, caption download and chapter reload from an extracted copy and over HTTPS. All 36 hosted files matched the checksums. All five video range requests returned 206 and a missing video returned 404.
+- In the hosted player, each of the 61 chapters opened at its expected time and copied the correct URL. All 298 transcript links matched the text and time in the catalog. The home page's video link remained visible and clickable at ten screen sizes in English and Hindi, in light and dark themes. The videos use English captions. The [room test](../client/e2e/room.spec.ts) verifies that the status reflects current occupancy after a participant leaves and the other person reloads the visit.
+- A separate restart exercise passed the access check, recovered the original payment for review, reconciled it once and completed a visit while the assistant was unavailable.
+- In another run, [the call check](../scripts/check-call.sh) restricted both browsers to a private TURN relay. Each browser selected a relay candidate and received video. The test removed the temporary relay after the call. Both browsers ran on one host.
+- The clinic image update replaced only `SERV1163`. Both health endpoints responded. The other four containers and the `healthsync_appointments` database volume remained in place. With the configured certificate pinned, six browser sessions checked patients, doctors and administrators in both workspaces. The example patient opened a quoted instruction at its signed source. Both patient sessions selected an opening without creating a reservation.
+- A separate copy of the deployed image ran against a disposable database. Three visits produced three receipts, including a retry after a decline. Quick pay, Card and UPI each completed a local refund. The final database showed three released slots, three successful settlements and one declined attempt. These were built-in simulations.
+
+## Earlier verification
+
+The following evidence comes from [29 December](https://github.com/himanshu-sharma-dev1/healthsync-app/commit/2452993b75350bcac4077eac39d193cecf47bf02) and the [earlier five-workspace build](https://github.com/himanshu-sharma-dev1/healthsync-app/commit/2dccdb8bf4937b7285b07a5869ab6011c0ee665d). See [checkout](PAYMENTS.md) for the current controls.
 
 - **Restart and outage.** A disposable application and MongoDB restart preserved a delayed test transaction. Reconciliation succeeded on the original attempt. Manual care remained available when the assistant was unavailable.
 - **Media relay.** A second run of the call journey forced both browser peers through a temporary TURN relay. The test checked the selected connection and incoming media. The relay was removed afterwards.
@@ -28,7 +42,7 @@ The following exercises were run separately. They are excluded from the 146 tota
 - **Model evaluation.** The running assistant matched 17 of 18 expected first results or abstentions with MiniLM plus keywords, versus 12 with keywords alone. All six no-match or advice cases returned no passages. The missed paraphrase was “walking to the office”. [These development examples](../ai-service/evaluate.py) are small and synthetic.
 - **Document profiles.** Three exported documents from a test clinic and three separately downloaded through the deployed patient interface passed the HL7 validator against `ndhm.in#6.5.0` for FHIR R4. Each set had zero errors and zero warnings. Terminology checks were disabled. The [profile guide](INTEROPERABILITY.md#repeat-profile-validation) describes the informational MIME-type message and reproduction steps.
 
-## Observed on the configured domain
+### Earlier domain checks
 
 The update kept the five container names `SERV1161` through `SERV1165`, the existing database volume and the HTTPS gateway on port 9019. Both health paths returned OK. The main API reported individual accounts. The example API reported shared data. The five original example visit identifiers and statuses matched the pre-update snapshot.
 

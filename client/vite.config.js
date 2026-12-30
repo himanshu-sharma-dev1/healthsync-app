@@ -7,6 +7,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      '/watch': { target: 'http://127.0.0.1:5001' },
       '/socket.io': { target: 'ws://127.0.0.1:5001', ws: true },
       '/api': {
         target: 'http://127.0.0.1:5001',

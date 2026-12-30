@@ -1,0 +1,592 @@
+1
+00:00:00,000 --> 00:00:04,710
+Maya has a question for her doctor and a free afternoon tomorrow.
+
+2
+00:00:04,710 --> 00:00:07,070
+In HealthSync, she can find a time,
+
+3
+00:00:07,070 --> 00:00:11,010
+join the call, and come back to the doctor's instructions.
+
+4
+00:00:11,010 --> 00:00:14,630
+Let's follow that same visit from both sides of the screen.
+
+5
+00:00:14,630 --> 00:00:20,208
+Everyone here is fictional, and the payments are simulated.
+
+6
+00:00:20,208 --> 00:00:23,778
+Maya starts with two sentences about her sleep routine.
+
+7
+00:00:23,778 --> 00:00:27,638
+The assistant highlights the words that tell us when it changed.
+
+8
+00:00:27,638 --> 00:00:33,917
+She adds a question about her activity
+journal, then reviews the note once more.
+
+9
+00:00:33,917 --> 00:00:39,067
+Maya can browse the doctors, their fees, and their open times.
+
+10
+00:00:39,067 --> 00:00:42,887
+She can also ask a question in plain English.
+
+11
+00:00:42,887 --> 00:00:45,047
+Who's free tomorrow afternoon?
+
+12
+00:00:45,047 --> 00:00:48,927
+Now let's narrow that down to Doctor Rao after three.
+
+13
+00:00:48,927 --> 00:00:52,417
+There's a slot at three thirty.
+
+14
+00:00:52,417 --> 00:00:56,037
+The date and time are already selected.
+
+15
+00:00:56,037 --> 00:01:01,717
+Maya checks the original note, and the
+fee of six hundred and fifty rupees.
+
+16
+00:01:01,717 --> 00:01:07,458
+When she reserves the appointment,
+the clinic holds it for fifteen minutes.
+
+17
+00:01:07,458 --> 00:01:11,228
+What if the payment goes through, but the answer arrives late?
+
+18
+00:01:11,228 --> 00:01:15,108
+We'll pick the card option, and simulate a delay.
+
+19
+00:01:15,108 --> 00:01:17,248
+Watch what happens to the pay button.
+
+20
+00:01:17,248 --> 00:01:20,792
+The clinic asks us to check that first attempt.
+
+21
+00:01:20,792 --> 00:01:24,022
+Here's the appointment at three thirty.
+
+22
+00:01:24,022 --> 00:01:28,202
+The receptionist can see the fee and the payment status.
+
+23
+00:01:28,202 --> 00:01:33,417
+Her question about the journal stays between Maya and her doctor.
+
+24
+00:01:33,417 --> 00:01:36,157
+Let's check that payment.
+
+25
+00:01:36,157 --> 00:01:41,757
+The clinic finds the original charge,
+confirms the visit, and issues one receipt.
+
+26
+00:01:41,757 --> 00:01:45,417
+Back in her account, Maya can download a copy.
+
+27
+00:01:45,417 --> 00:01:49,887
+Maya has a page from her journal to share.
+
+28
+00:01:49,887 --> 00:01:53,527
+The browser reads the text in the file.
+
+29
+00:01:53,527 --> 00:01:55,667
+Before anything leaves her device,
+
+30
+00:01:55,667 --> 00:01:59,807
+she can check the title, the date, and the reference number.
+
+31
+00:01:59,807 --> 00:02:04,250
+She chooses to share it with Doctor Rao.
+
+32
+00:02:04,250 --> 00:02:09,140
+The example clinic lets us check in early so we can see the handoff.
+
+33
+00:02:09,140 --> 00:02:13,000
+A moment later, Maya appears in the waiting list at reception.
+
+34
+00:02:13,000 --> 00:02:18,667
+The time beside her name helps the team pick out the right visit.
+
+35
+00:02:18,667 --> 00:02:25,097
+On the doctor's side, let's filter the
+queue to people who have checked in.
+
+36
+00:02:25,097 --> 00:02:26,157
+Here’s Maya.
+
+37
+00:02:26,157 --> 00:02:30,837
+Her original words appear beside a brief from her earlier visits.
+
+38
+00:02:30,837 --> 00:02:36,167
+Doctor Rao can also open the journal that Maya just shared.
+
+39
+00:02:36,167 --> 00:02:41,177
+Maya checks her camera and microphone before joining the room.
+
+40
+00:02:41,177 --> 00:02:44,277
+The moving initials are test cameras.
+
+41
+00:02:44,277 --> 00:02:48,437
+Watch the screen change as the doctor joins from a second browser.
+
+42
+00:02:48,437 --> 00:02:53,167
+Both sides can now hear and see each other.
+
+43
+00:02:53,167 --> 00:02:56,057
+Maya mutes her microphone.
+
+44
+00:02:56,057 --> 00:02:59,837
+On the other side, the doctor sees that change.
+
+45
+00:02:59,837 --> 00:03:02,877
+Now the doctor switches off her camera.
+
+46
+00:03:02,877 --> 00:03:08,417
+Maya sees a photo in its place until the video comes back.
+
+47
+00:03:08,417 --> 00:03:12,637
+The doctor shares a short list of questions.
+
+48
+00:03:12,637 --> 00:03:15,597
+We're using a sample screen for this part of the call.
+
+49
+00:03:15,597 --> 00:03:18,637
+You can see that same list in Maya's browser.
+
+50
+00:03:18,637 --> 00:03:23,125
+When sharing stops, the camera returns.
+
+51
+00:03:23,125 --> 00:03:26,275
+Maya sends a message while the call is still running.
+
+52
+00:03:26,275 --> 00:03:30,655
+When the doctor replies, both messages stay with this appointment.
+
+53
+00:03:30,655 --> 00:03:34,542
+They can return to that same conversation later.
+
+54
+00:03:34,542 --> 00:03:38,532
+Maya decides whether to allow a transcript.
+
+55
+00:03:38,532 --> 00:03:43,512
+After she agrees, she can turn on transcription for her own microphone.
+
+56
+00:03:43,512 --> 00:03:47,692
+Here the clinic server is listening to a recorded test sentence.
+
+57
+00:03:47,692 --> 00:03:51,292
+Watch for the text in the doctor's window.
+
+58
+00:03:51,292 --> 00:03:55,032
+Here are the words the software heard.
+
+59
+00:03:55,032 --> 00:03:58,032
+Maya can withdraw consent during the call.
+
+60
+00:03:58,032 --> 00:04:00,072
+That stops further transcription.
+
+61
+00:04:00,072 --> 00:04:05,792
+The doctor can still review the earlier text alongside the original note.
+
+62
+00:04:05,792 --> 00:04:09,642
+Now the doctor can prepare a draft.
+
+63
+00:04:09,642 --> 00:04:15,382
+The assistant brings together the patient's
+own words and the line from the call.
+
+64
+00:04:15,382 --> 00:04:19,682
+Doctor Rao checks both sources before
+adding anything to the summary.
+
+65
+00:04:19,682 --> 00:04:23,042
+She can still rewrite every word.
+
+66
+00:04:23,042 --> 00:04:27,382
+Doctor Rao replaces the draft with her own summary.
+
+67
+00:04:27,382 --> 00:04:32,262
+She writes a separate instruction for Maya to bring her updated journal.
+
+68
+00:04:32,262 --> 00:04:37,667
+The prescription and the return date belong to this same visit.
+
+69
+00:04:37,667 --> 00:04:42,137
+We'll use a fictional medicine and four practice reminders.
+
+70
+00:04:42,137 --> 00:04:45,937
+The doctor sets the start date and the time.
+
+71
+00:04:45,937 --> 00:04:49,677
+She also asks to see Maya again next week.
+
+72
+00:04:49,677 --> 00:04:53,167
+Saving this draft keeps it private.
+
+73
+00:04:53,167 --> 00:04:58,187
+The review panel flags a gap in the allergy history.
+
+74
+00:04:58,187 --> 00:05:00,787
+These checks look for missing information.
+
+75
+00:05:00,787 --> 00:05:03,627
+They can't decide whether a medicine is safe.
+
+76
+00:05:03,627 --> 00:05:07,307
+The doctor reviews the wording and signs the record.
+
+77
+00:05:07,307 --> 00:05:10,375
+Now Maya can read it.
+
+78
+00:05:10,375 --> 00:05:14,545
+Maya can see her care plan as soon as the doctor signs.
+
+79
+00:05:14,545 --> 00:05:19,365
+The medicine reminders, follow-up,
+messages and receipt all belong to this visit.
+
+80
+00:05:19,365 --> 00:05:24,125
+She can also download the signed prescription on its own.
+
+81
+00:05:24,125 --> 00:05:27,925
+Maya asks about the instructions on this visit.
+
+82
+00:05:27,925 --> 00:05:31,465
+The assistant quotes the signed line about her journal.
+
+83
+00:05:31,465 --> 00:05:36,542
+Show in record takes her straight to
+the passage so she can check it herself.
+
+84
+00:05:36,542 --> 00:05:41,432
+A question about changing the schedule takes a different route.
+
+85
+00:05:41,432 --> 00:05:45,672
+The assistant offers to draft a message to the doctor.
+
+86
+00:05:45,672 --> 00:05:48,752
+Maya can edit the question in private.
+
+87
+00:05:48,752 --> 00:05:51,708
+Only she can press send.
+
+88
+00:05:51,708 --> 00:05:55,788
+Doctor Rao sees the message in the original conversation.
+
+89
+00:05:55,788 --> 00:06:01,250
+She replies with a reminder to include the latest journal entries.
+
+90
+00:06:01,250 --> 00:06:05,840
+The prescription opens its own schedule of four reminders.
+
+91
+00:06:05,840 --> 00:06:09,520
+Maya can check the signed document from any entry.
+
+92
+00:06:09,520 --> 00:06:13,240
+She can also move an alert back ten minutes.
+
+93
+00:06:13,240 --> 00:06:17,042
+The original time stays on the record.
+
+94
+00:06:17,042 --> 00:06:20,362
+Suppose Maya taps Taken by mistake.
+
+95
+00:06:20,362 --> 00:06:24,822
+She opens the correction menu and marks that entry as skipped.
+
+96
+00:06:24,822 --> 00:06:27,202
+The change survives a refresh.
+
+97
+00:06:27,202 --> 00:06:34,583
+The doctor can see both entries in the history,
+and the prescription itself stays the same.
+
+98
+00:06:34,583 --> 00:06:38,433
+A separate order goes to the laboratory.
+
+99
+00:06:38,433 --> 00:06:43,553
+The technician can see the requested test
+without opening the consultation note.
+
+100
+00:06:43,553 --> 00:06:45,453
+Three actions record the handoff.
+
+101
+00:06:45,453 --> 00:06:49,958
+Accept the order, record collection, and begin processing.
+
+102
+00:06:49,958 --> 00:06:54,938
+The technician enters a fictional result and verifies the report.
+
+103
+00:06:54,938 --> 00:06:56,998
+What can Maya see at this point?
+
+104
+00:06:56,998 --> 00:06:59,518
+She can follow the progress of the order,
+
+105
+00:06:59,518 --> 00:07:03,667
+but the report itself still needs a doctor's review.
+
+106
+00:07:03,667 --> 00:07:09,297
+Doctor Rao runs her shift briefing to find reports that need attention.
+
+107
+00:07:09,297 --> 00:07:12,137
+She reads it and writes a comment for Maya.
+
+108
+00:07:12,137 --> 00:07:14,737
+Only the doctor can release this report.
+
+109
+00:07:14,737 --> 00:07:19,833
+Now Maya sees the original result and the review together.
+
+110
+00:07:19,833 --> 00:07:24,363
+The pharmacy sees four units against the signed prescription.
+
+111
+00:07:24,363 --> 00:07:28,543
+For this example, each reminder counts as one practice unit.
+
+112
+00:07:28,543 --> 00:07:31,223
+The pharmacist hands over just one.
+
+113
+00:07:31,223 --> 00:07:35,625
+Maya can see how many are left to collect.
+
+114
+00:07:35,625 --> 00:07:40,965
+Even after a refresh, the pharmacy still has three units outstanding.
+
+115
+00:07:40,965 --> 00:07:44,405
+The pharmacist records the rest of the pickup.
+
+116
+00:07:44,405 --> 00:07:48,333
+Both accounts now show four out of four.
+
+117
+00:07:48,333 --> 00:07:53,743
+Maya wants to come back on the date Doctor Rao suggested.
+
+118
+00:07:53,743 --> 00:07:59,103
+She can choose a time herself, or ask the clinic for help.
+
+119
+00:07:59,103 --> 00:08:00,503
+Let's ask for help.
+
+120
+00:08:00,503 --> 00:08:03,292
+The request stays on this visit.
+
+121
+00:08:03,292 --> 00:08:07,562
+Back at reception, Vikram asks what needs attention.
+
+122
+00:08:07,562 --> 00:08:10,502
+The assistant checks the clinic's outstanding work.
+
+123
+00:08:10,502 --> 00:08:14,042
+Maya's request appears with the date she needs.
+
+124
+00:08:14,042 --> 00:08:16,542
+One click opens the booking details.
+
+125
+00:08:16,542 --> 00:08:19,902
+Vikram takes ownership of the request.
+
+126
+00:08:19,902 --> 00:08:22,982
+He reads the invitation before sending it.
+
+127
+00:08:22,982 --> 00:08:27,162
+Maya still gets to choose her own time.
+
+128
+00:08:27,162 --> 00:08:33,000
+When he runs the briefing again, there's
+one fewer request waiting for the clinic.
+
+129
+00:08:33,000 --> 00:08:37,070
+Maya opens the invitation in her inbox.
+
+130
+00:08:37,070 --> 00:08:40,650
+The clinic has filled in the doctor and the requested date.
+
+131
+00:08:40,650 --> 00:08:44,167
+She picks ten thirty and reserves the slot.
+
+132
+00:08:44,167 --> 00:08:49,367
+For the return visit, Maya chooses the UPI option.
+
+133
+00:08:49,367 --> 00:08:51,967
+This is another built-in simulation.
+
+134
+00:08:51,967 --> 00:08:56,125
+She gets a separate receipt for the new appointment.
+
+135
+00:08:56,125 --> 00:08:59,355
+At the end of the day, Vikram checks the numbers.
+
+136
+00:08:59,355 --> 00:09:02,815
+He chooses the dates and filters by doctor.
+
+137
+00:09:02,815 --> 00:09:05,195
+The spreadsheet contains daily totals.
+
+138
+00:09:05,195 --> 00:09:10,125
+Patient names and private notes stay out of the download.
+
+139
+00:09:10,125 --> 00:09:12,685
+The clinic can also look at a single day.
+
+140
+00:09:12,685 --> 00:09:16,285
+Opening the row brings up the matching appointments.
+
+141
+00:09:16,285 --> 00:09:20,000
+Here's Maya again, at three thirty.
+
+142
+00:09:20,000 --> 00:09:24,770
+Let's go back to the visit where Maya started.
+
+143
+00:09:24,770 --> 00:09:27,090
+There's a link to the appointment she just booked.
+
+144
+00:09:27,090 --> 00:09:33,350
+She can still read what Doctor Rao signed,
+and she knows exactly when they'll meet again.
+
+145
+00:09:33,350 --> 00:09:38,000
+That's one complete visit in HealthSync.

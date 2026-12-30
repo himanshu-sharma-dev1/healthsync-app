@@ -2,6 +2,8 @@
 
 [Clinic guide](CLINIC.md) · [Try a visit](MVP_WALKTHROUGH.md) · [Evaluation and deployment checks](VERIFICATION.md)
 
+See the [local assistant in the full walkthrough](clinic/watch/README.md). The recording follows the same patient from a search for openings to a signed instruction and a question for the doctor.
+
 Start with a fictional patient who remembers discussing a diary but cannot find the note. Choose **Explore clinic → Patient → Maya Shah → My health → My records → Find related notes**. Search for `keeping a diary`. The clinic ranks passages locally. Open a match and compare the text with the signed record. A reviewer can see which doctor wrote it and which revision supplied it.
 
 [![Local search for a diary, with signed sources](clinic/search.png)](clinic/search.png)
@@ -11,10 +13,12 @@ Start with a fictional patient who remembers discussing a diary but cannot find 
 | Moment | What runs | What the user does |
 | --- | --- | --- |
 | Before booking | Local text rules highlight the concern, timing, changes, medication references, history and questions. A missing field becomes a prompt. | The patient chooses what to add, edits the original text and checks the reason carried into booking. |
+| Finding a time | **Ask about times** interprets a scheduling request locally and checks the clinic's directory of openings. A selected suggestion is checked again. | Confirm the doctor, time and fee before reserving. The manual date and time filters remain available. |
 | Preparing for the visit | A scoped query assembles the patient's reported background, a prior signed note, ongoing schedules, open orders and rechecks that the assigned doctor can see. | The doctor checks the original directions and follows links to previous visits. A missing allergy entry means the history is unknown. |
 | In the room | Local Vosk recognizes English microphone segments after consent. An extractive draft combines the reported reason and selected transcript excerpts. | The patient can withdraw consent. Both people control their own microphone capture. The doctor can add excerpts, edit or discard them and must sign to release a note. |
 | Reviewing a prescription | Deterministic checks examine the saved draft against recorded facts. Staff can open a separate public product reference. | The doctor checks each finding, verifies the exact product independently and decides what to sign. |
 | After the visit | A role-specific assistant answers supported questions from authorized records and opens the matching visit, reminder, pickup or report. | The patient checks the signed source and records their own activity. A reply cannot change a prescription or mark a dose. |
+| Checking one plan | **Ask about this visit** uses the selected visit's current signed revision. It can return a verbatim passage with a source link. An amendment retires a previous answer. | Follow **Show in record** to verify the text. For an unsupported question, edit a message to the assigned doctor and decide whether to send it. |
 | Starting a shift | A read-only agent checks worklists. A staff member can opt into Gemini planning for fictional examples. | Staff inspect source records, decide which tasks need attention and perform permitted actions through the usual forms. |
 
 The word *assistant* covers several mechanisms here. Intake prompts and consistency checks are local rules. The draft quotes existing text. Speech and semantic search use local models. The optional remote model selects administrative tools and prioritizes results.

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpRight, CircleHelp, ExternalLink } from 'lucide-react';
+import { ArrowUpRight, CircleHelp, CirclePlay, ExternalLink } from 'lucide-react';
 import { stamp, upcoming, useClinic } from '../api';
 import { Dialog } from '../ui';
 import type { Role } from '../types';
@@ -95,6 +95,9 @@ export function SandboxGuide() {
             <p>
               Use fictional details. The five roles share a fictional clinic. No real money changes hands.
             </p>
+            <a className="link" href={'/watch/#guide/' + me.role} target="_blank" rel="noopener noreferrer">
+              <CirclePlay /> Watch this role in the full walkthrough <ExternalLink />
+            </a>
             {next && (
               <button className="guide-next" onClick={() => open(next)}>
                 <b>{me.role === 'patient' ? 'Dr. ' + next.doctor.name : next.patient.name}</b>

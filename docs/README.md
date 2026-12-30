@@ -2,7 +2,7 @@
 
 Start with a patient's question and end with a signed record, a reviewed result and a trackable follow-up. This personal project uses fictional information and test payments.
 
-[Two-minute video](clinic/HealthSync-five-workspaces.mp4) · [Captions](clinic/HealthSync-five-workspaces.srt) · [Visual walkthrough](clinic/README.md) · [Download the illustrated guide](clinic/guide.pdf) · [Set up the clinic](CLINIC.md) · [Follow an appointment](MVP_WALKTHROUGH.md)
+[Watch without signing in](https://iktaratech.com:9019/watch/) · [Five videos and captions](clinic/watch/README.md) · [Visual walkthrough](clinic/README.md) · [Download the illustrated guide](clinic/guide.pdf) · [Set up the clinic](CLINIC.md) · [Follow an appointment](MVP_WALKTHROUGH.md)
 
 ## Find the example records
 

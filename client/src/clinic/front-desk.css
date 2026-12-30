@@ -91,6 +91,11 @@
 .hero-actions .secondary {
   background: transparent;
 }
+.hero-actions .watch-tour {
+  padding-inline: 4px;
+  font-size: 14px;
+  white-space: nowrap;
+}
 .hero-copy .benefits {
   margin-top: 36px;
   color: var(--muted);

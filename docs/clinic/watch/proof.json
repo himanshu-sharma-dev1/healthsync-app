@@ -1,0 +1,588 @@
+{
+  "title": "HealthSync recording checks",
+  "scope": "Four isolated runs with fictional identities. The tour is a shorter edit of the full walkthrough. Only the local assistant and simulated payments were used. Two Chromium processes exchanged WebRTC tracks on one host. The phone capture uses a 390 by 844 browser viewport. The first four videos have generated narration. The final call proof is silent and shows both browser windows on one real-time clock.",
+  "note": "The example clinic permits early check-in and signing to demonstrate a future visit immediately. The product uses India Standard Time. Recording times below are UTC. Narrated edits shorten waits and hold some views for reading. See call-stats.json for the separate continuous recording.",
+  "films": [
+    {
+      "file": "HealthSync-Tour.mp4",
+      "seconds": 257.875,
+      "decodedFrames": 6189,
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "fps": 24,
+      "chapters": 12,
+      "captions": 63,
+      "chaptersStartOnKeyframe": true,
+      "minimumAudioCorrelationAcrossCues": 0.9992,
+      "peakAmplitude": 0.8096,
+      "sha256": "b0ee6dfb9bc99ab848d455546805f6ec41eaf43c563119aed32d767f64cf1112"
+    },
+    {
+      "file": "HealthSync-Field-Guide.mp4",
+      "seconds": 578.0,
+      "decodedFrames": 13872,
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "fps": 24,
+      "chapters": 25,
+      "captions": 145,
+      "chaptersStartOnKeyframe": true,
+      "minimumAudioCorrelationAcrossCues": 0.9992,
+      "peakAmplitude": 0.8454,
+      "sha256": "44bebac72e780afa4b932642fdffb922029fe4e6b67597b11ad6bc188c436dcd"
+    },
+    {
+      "file": "HealthSync-Clinic-Checks.mp4",
+      "seconds": 211.542,
+      "decodedFrames": 5077,
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "fps": 24,
+      "chapters": 11,
+      "captions": 56,
+      "chaptersStartOnKeyframe": true,
+      "minimumAudioCorrelationAcrossCues": 0.999,
+      "peakAmplitude": 0.8407,
+      "sha256": "3124a9cc04296d6712bc4dadac29acfb32dd97d29864376e1377a9317e474a0d"
+    },
+    {
+      "file": "HealthSync-Mobile.mp4",
+      "seconds": 73.833,
+      "decodedFrames": 1772,
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "fps": 24,
+      "chapters": 6,
+      "captions": 19,
+      "chaptersStartOnKeyframe": true,
+      "minimumAudioCorrelationAcrossCues": 0.9993,
+      "peakAmplitude": 0.7957,
+      "sha256": "3b1776c717f36ef4d3af550a70ae2e93e3c4a8b3ceccc247628b310b2cdbab4e"
+    },
+    {
+      "file": "HealthSync-Call-Proof.mp4",
+      "seconds": 72.5,
+      "decodedFrames": 1740,
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "fps": 24,
+      "chapters": 7,
+      "captions": 15,
+      "chaptersStartOnKeyframe": true,
+      "silent": true,
+      "sha256": "efecaa4aa5cfafe0ff910bf6ab7f3f727892c0e4834c9dd7a620f8737b6aebfd"
+    }
+  ],
+  "runs": [
+    {
+      "recording": "HealthSync-Field-Guide.mp4",
+      "startUTC": "2026-12-29T17:58:01.947Z",
+      "endUTC": "2026-12-29T18:04:33.532Z",
+      "passed": 30,
+      "observations": [
+        {
+          "label": "Review preserved both passages",
+          "passed": true
+        },
+        {
+          "label": "Assistant suggestion rechecked before reservation",
+          "metrics": {
+            "timeIST": "15:30",
+            "day": "tomorrow",
+            "doctor": "Aditi Rao",
+            "intakeMatched": true
+          },
+          "passed": true
+        },
+        {
+          "label": "One saved reservation",
+          "metrics": {
+            "date": "2026-12-30",
+            "time": "15:30",
+            "status": "reserved"
+          },
+          "passed": true
+        },
+        {
+          "label": "Delayed answer left no receipt",
+          "metrics": {
+            "payment": "review",
+            "status": "reserved",
+            "hasReceipt": false
+          },
+          "passed": true
+        },
+        {
+          "label": "Desk inspected same appointment with private reason withheld",
+          "passed": true
+        },
+        {
+          "label": "Verified one Stripe simulation",
+          "metrics": {
+            "payment": "paid",
+            "status": "confirmed",
+            "hasReceipt": true
+          },
+          "passed": true
+        },
+        {
+          "label": "Receipt downloaded with expected fee",
+          "metrics": {
+            "currency": "INR",
+            "rupees": 650,
+            "pdf": 8560
+          },
+          "passed": true
+        },
+        {
+          "label": "Reviewed a synthetic PDF in the browser before sharing",
+          "metrics": {
+            "beforeConsent": 0,
+            "afterConfirm": 1
+          },
+          "passed": true
+        },
+        {
+          "label": "Check-in persisted",
+          "passed": true
+        },
+        {
+          "label": "Assigned doctor opened the same appointment and reviewed the patient note",
+          "passed": true
+        },
+        {
+          "label": "Document visible on doctor side after consent",
+          "passed": true
+        },
+        {
+          "label": "WebRTC inbound packets and decoded frames increased in two independent Chromium instances",
+          "metrics": {
+            "patient": {
+              "before": {
+                "state": "connected",
+                "audio": {
+                  "bytes": 11581,
+                  "packets": 147
+                },
+                "video": {
+                  "bytes": 144485,
+                  "packets": 162,
+                  "frames": 39
+                }
+              },
+              "after": {
+                "state": "connected",
+                "audio": {
+                  "bytes": 58433,
+                  "packets": 746
+                },
+                "video": {
+                  "bytes": 714378,
+                  "packets": 786,
+                  "frames": 218
+                }
+              }
+            },
+            "doctor": {
+              "before": {
+                "state": "connected",
+                "audio": {
+                  "bytes": 11567,
+                  "packets": 147
+                },
+                "video": {
+                  "bytes": 140160,
+                  "packets": 159,
+                  "frames": 41
+                }
+              },
+              "after": {
+                "state": "connected",
+                "audio": {
+                  "bytes": 49391,
+                  "packets": 746
+                },
+                "video": {
+                  "bytes": 929516,
+                  "packets": 965,
+                  "frames": 220
+                }
+              }
+            }
+          },
+          "passed": true
+        },
+        {
+          "label": "Receiver decoded the synthetic shared screen and the share track ended",
+          "passed": true
+        },
+        {
+          "label": "Two-way visit chat delivered without reloading",
+          "passed": true
+        },
+        {
+          "label": "Local transcript produced after consent. Consent withdrawn and chat persisted",
+          "metrics": {
+            "transcriptSegments": 1,
+            "messages": 2,
+            "consent": false
+          },
+          "passed": true
+        },
+        {
+          "label": "Clinician accepted an editable draft referencing intake and transcript",
+          "passed": true
+        },
+        {
+          "label": "Unsigned draft stayed private",
+          "passed": true
+        },
+        {
+          "label": "Doctor signed only after review",
+          "metrics": {
+            "signed": 1,
+            "status": "completed",
+            "reminders": 4,
+            "recheck": "2027-01-06"
+          },
+          "passed": true
+        },
+        {
+          "label": "Signed prescription PDF downloaded",
+          "metrics": {
+            "bytes": 7164
+          },
+          "passed": true
+        },
+        {
+          "label": "Visit assistant quoted the current instructions and opened the matching source",
+          "passed": true
+        },
+        {
+          "label": "Unsupported question remained unsent until the patient edited and sent a message",
+          "passed": true
+        },
+        {
+          "label": "Snoozed one reminder",
+          "passed": true
+        },
+        {
+          "label": "Corrected log after reload without changing signed reminder time",
+          "metrics": {
+            "from": "taken",
+            "to": "skipped",
+            "changes": 1
+          },
+          "passed": true
+        },
+        {
+          "label": "Verified lab report withheld until clinician review",
+          "passed": true
+        },
+        {
+          "label": "Same report and doctor review reached the patient",
+          "passed": true
+        },
+        {
+          "label": "Partial and final practice-unit pickups persisted on both screens",
+          "metrics": {
+            "first": 1,
+            "remaining": 3,
+            "handedOver": 4
+          },
+          "passed": true
+        },
+        {
+          "label": "Reception used a briefing, claimed the request and approved an invitation. It cleared on the next run.",
+          "passed": true
+        },
+        {
+          "label": "UPI simulation confirmed the linked recheck",
+          "metrics": {
+            "date": "2027-01-06",
+            "time": "10:30",
+            "payment": "paid",
+            "status": "confirmed",
+            "hasReceipt": true
+          },
+          "passed": true
+        },
+        {
+          "label": "Clinic report limited to daily totals",
+          "metrics": {
+            "namesInExport": false,
+            "days": 8
+          },
+          "passed": true
+        },
+        {
+          "label": "Return link opened the new appointment and no duplicate was created",
+          "metrics": {
+            "newAppointments": 2
+          },
+          "passed": true
+        }
+      ]
+    },
+    {
+      "recording": "HealthSync-Clinic-Checks.mp4",
+      "startUTC": "2026-12-29T18:13:09.101Z",
+      "endUTC": "2026-12-29T18:15:26.017Z",
+      "passed": 14,
+      "observations": [
+        {
+          "label": "Dropped the Quick pay response after the server saved a receipt",
+          "metrics": {
+            "ui": "unknown",
+            "server": "paid",
+            "submissions": 1
+          },
+          "passed": true
+        },
+        {
+          "label": "After recovery and reload the same receipt appeared. No resubmission.",
+          "metrics": {
+            "submissions": 1,
+            "matchingReceipt": true
+          },
+          "passed": true
+        },
+        {
+          "label": "Stripe simulation declined with no receipt and the reservation held",
+          "metrics": {
+            "payment": "failed",
+            "status": "reserved",
+            "hasReceipt": false
+          },
+          "passed": true
+        },
+        {
+          "label": "Stripe simulation retry succeeded on the same reservation",
+          "metrics": {
+            "payment": "paid",
+            "status": "confirmed",
+            "hasReceipt": true
+          },
+          "passed": true
+        },
+        {
+          "label": "Razorpay simulation stayed pending through reload. No second Pay button.",
+          "metrics": {
+            "payment": "review",
+            "status": "reserved",
+            "hasReceipt": false
+          },
+          "passed": true
+        },
+        {
+          "label": "Billing review reopened and confirmed the pending UPI payment",
+          "metrics": {
+            "receiptDownloaded": true
+          },
+          "passed": true
+        },
+        {
+          "label": "UPI cancellation kept the receipt and released the slot",
+          "metrics": {
+            "status": "cancelled",
+            "netRupees": 0,
+            "slotOpen": true
+          },
+          "passed": true
+        },
+        {
+          "label": "Pay at reception confirmed the booking without a receipt",
+          "metrics": {
+            "payment": "pending",
+            "status": "confirmed",
+            "provider": "desk",
+            "hasReceipt": false
+          },
+          "passed": true
+        },
+        {
+          "label": "Reception collected against the reference, then the patient saw a receipt",
+          "metrics": {
+            "balanceRupees": 0,
+            "method": "cash"
+          },
+          "passed": true
+        },
+        {
+          "label": "The patient requested cancellation without recording a refund",
+          "passed": true
+        },
+        {
+          "label": "Separate desk refund reached the original receipt",
+          "metrics": {
+            "payment": "refunded",
+            "status": "cancelled",
+            "provider": "desk",
+            "hasReceipt": true
+          },
+          "passed": true
+        },
+        {
+          "label": "The operations log reopened the matching visit without exposing intake",
+          "metrics": {
+            "externalBrowserRequests": 0,
+            "examples": 4
+          },
+          "passed": true
+        },
+        {
+          "label": "Approved clinician set hours, then the patient saw the fee and only the available times",
+          "metrics": {
+            "feeINR": 525,
+            "starts": "11:00",
+            "ends": "15:00",
+            "afterHoursHidden": true
+          },
+          "passed": true
+        },
+        {
+          "label": "Suspending the new clinician removed the listing. Restoring it returned the listing.",
+          "metrics": {
+            "hiddenWhileSuspended": true,
+            "visibleAfterRestoring": true
+          },
+          "passed": true
+        }
+      ]
+    },
+    {
+      "recording": "HealthSync-Mobile.mp4",
+      "startUTC": "2026-12-30T03:29:36.951Z",
+      "endUTC": "2026-12-30T03:30:27.137Z",
+      "passed": 6,
+      "observations": [
+        {
+          "label": "Rescheduling kept the original receipt with no additional payment attempt",
+          "metrics": {
+            "old": "09:00",
+            "updated": "13:30",
+            "calendarDay": "2026-12-31",
+            "receiptPreserved": true
+          },
+          "passed": true
+        },
+        {
+          "label": "Calendar file used the updated time and omitted the intake",
+          "metrics": {
+            "timeUTC": "08:00",
+            "timeIST": "13:30"
+          },
+          "passed": true
+        },
+        {
+          "label": "Search found a highlighted match and opened the earlier signed appointment",
+          "passed": true
+        },
+        {
+          "label": "The record assistant quoted the fictional medicine and opened its source",
+          "passed": true
+        },
+        {
+          "label": "One new patient-reported entry persisted on refresh",
+          "passed": true
+        },
+        {
+          "label": "The return booking opened on the requested day without making a new reservation",
+          "metrics": {
+            "date": "2027-01-05"
+          },
+          "passed": true
+        }
+      ]
+    },
+    {
+      "recording": "HealthSync-Call-Proof.mp4",
+      "startUTC": "2026-12-30T03:50:01.717Z",
+      "endUTC": "2026-12-30T03:51:14.201Z",
+      "passed": 12,
+      "lastInbound": {
+        "patient": {
+          "frames": 839,
+          "packets": 2814
+        },
+        "doctor": {
+          "frames": 839,
+          "packets": 2814
+        }
+      },
+      "sampleCount": 178,
+      "observations": [
+        {
+          "ms": 6200,
+          "label": "The patient waited for the other participant",
+          "passed": true
+        },
+        {
+          "ms": 13083,
+          "label": "Patient received audio packets and decoded remote video",
+          "passed": true
+        },
+        {
+          "ms": 13083,
+          "label": "Doctor received audio packets and decoded remote video",
+          "passed": true
+        },
+        {
+          "ms": 14593,
+          "label": "Doctor saw the patient mute",
+          "passed": true
+        },
+        {
+          "ms": 19201,
+          "label": "Patient saw the doctor pause video",
+          "passed": true
+        },
+        {
+          "ms": 30390,
+          "label": "Patient message arrived in the doctor browser",
+          "passed": true
+        },
+        {
+          "ms": 36564,
+          "label": "Doctor reply arrived in the patient browser",
+          "passed": true
+        },
+        {
+          "ms": 39626,
+          "label": "Transcription controls unavailable before consent",
+          "passed": true
+        },
+        {
+          "ms": 54039,
+          "label": "The local transcript reached the doctor after consent",
+          "passed": true
+        },
+        {
+          "ms": 58000,
+          "label": "Both browsers lost transcription controls after withdrawal",
+          "passed": true
+        },
+        {
+          "ms": 64827,
+          "label": "Patient departure returned doctor to waiting",
+          "passed": true
+        },
+        {
+          "ms": 68458,
+          "label": "Two visit messages persisted and consent was off at the end",
+          "passed": true
+        }
+      ]
+    }
+  ]
+}

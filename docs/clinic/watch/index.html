@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f5f9fb" />
+    <title>Watch HealthSync</title>
+    <link rel="icon" href="clinic.svg" />
+    <link rel="stylesheet" href="player.css" />
+    <script defer src="films.js"></script>
+    <script defer src="player.js"></script>
+  </head>
+  <body>
+    <svg class="sprites" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4L20 12 7 20Z" fill="currentColor" /></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24">
+        <path d="M7 5h3v14H7zm7 0h3v14h-3z" fill="currentColor" />
+      </symbol>
+      <symbol id="i-speaker" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14" />
+      </symbol>
+      <symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13 0 6 6m-6 0 6-6" /></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7" /></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="7" />
+        <path d="m16 16 5 5" />
+      </symbol>
+      <symbol id="i-link" viewBox="0 0 24 24">
+        <path d="m10 14 4-4m-4-3 3-3a5 5 0 0 1 7 7l-3 3m-3 3-3 3a5 5 0 0 1-7-7l3-3" />
+      </symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H5V2Zm7 0v6h6M9 12h6m-6 4h4" /></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="m7.8 12 3 3 5.8-6" />
+      </symbol>
+    </svg>
+    <header class="mast">
+      <div class="wrap">
+        <a class="logo" href="#tour"><img width="34" height="34" src="clinic.svg" alt="" />HealthSync</a>
+        <span class="eyebrow">Video library</span>
+        <a class="app" href="/" id="open-app" hidden
+          ><svg aria-hidden="true"><use href="#i-back" /></svg>Back to clinic</a
+        >
+      </div>
+    </header>
+    <main class="wrap">
+      <h1 class="sr">HealthSync video library</h1>
+      <nav id="films" aria-label="Choose a video"></nav>
+      <noscript>Open the MP4 files directly or turn on JavaScript to use the chapter list.</noscript>
+      <div class="layout">
+        <section class="screen" aria-label="Watch video">
+          <div id="player">
+            <div class="stage">
+              <video controls playsinline preload="metadata" aria-label="HealthSync walkthrough"></video>
+              <button id="play" aria-label="Play video">
+                <svg aria-hidden="true"><use href="#i-play" /></svg>
+              </button>
+              <p id="error" hidden>
+                Can't play this video here. Download the MP4 below and open it in your usual video player.
+              </p>
+            </div>
+            <div class="controls" role="group" aria-label="Playback controls" hidden>
+              <button id="toggle" aria-label="Play">
+                <svg aria-hidden="true"><use href="#i-play" /></svg>
+              </button>
+              <output id="position" aria-live="off">0:00</output>
+              <input
+                id="scrub"
+                type="range"
+                aria-label="Seek through video"
+                min="0"
+                step="0.01"
+                value="0"
+              />
+              <span id="duration"></span>
+              <span id="silent" hidden>Silent</span>
+              <button id="mute" aria-label="Mute">
+                <svg aria-hidden="true"><use href="#i-speaker" /></svg>
+              </button>
+              <select id="rate" aria-label="Playback speed">
+                <option value="0.75">0.75×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.25">1.25×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2×</option>
+              </select>
+              <button id="full" aria-label="Full screen">
+                <svg aria-hidden="true"><use href="#i-expand" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="info">
+            <div>
+              <small id="kicker"></small>
+              <h2 id="title"></h2>
+            </div>
+            <div class="steps">
+              <button aria-label="Previous chapter" id="prev" title="Previous chapter">
+                <svg aria-hidden="true"><use href="#i-back" /></svg>
+              </button>
+              <button aria-label="Next chapter" id="next" title="Next chapter">
+                <svg aria-hidden="true"><use href="#i-next" /></svg>
+              </button>
+            </div>
+            <p id="what"></p>
+          </div>
+          <div class="downloads">
+            <button id="copy">
+              <svg aria-hidden="true"><use href="#i-link" /></svg>Copy chapter link
+            </button>
+            <a id="mp4" download
+              ><svg aria-hidden="true"><use href="#i-save" /></svg>Video <span>MP4</span></a
+            >
+            <a id="srt" download
+              ><svg aria-hidden="true"><use href="#i-file" /></svg>Captions <span>SRT</span></a
+            >
+            <a id="vtt" download>VTT</a>
+            <a href="proof.json" download
+              ><svg aria-hidden="true"><use href="#i-check" /></svg>Run evidence</a
+            >
+            <a href="call-stats.json" id="samples" download hidden>
+              <svg aria-hidden="true"><use href="#i-save" /></svg>WebRTC samples
+            </a>
+          </div>
+          <div id="copy-result" role="status"></div>
+          <input hidden id="manual" readonly aria-label="Chapter link" />
+          <details id="examples">
+            <summary>Example visit files</summary>
+            <div class="downloads">
+              <a href="receipt-example.pdf" download>Receipt <span>PDF</span></a>
+              <a href="prescription-example.pdf" download>Prescription <span>PDF</span></a>
+              <a href="clinic-totals.csv" download>Clinic totals <span>CSV</span></a>
+            </div>
+          </details>
+        </section>
+        <aside class="browser" aria-label="Explore this video">
+          <div class="modes">
+            <button id="chapters" aria-pressed="true">Chapters <span id="n"></span></button>
+            <button id="transcript" aria-pressed="false">Transcript</button>
+          </div>
+          <label class="query">
+            <svg aria-hidden="true"><use href="#i-search" /></svg>
+            <input
+              type="search"
+              id="search"
+              aria-label="Search this video"
+              placeholder="Search this video"
+            />
+          </label>
+          <p id="feedback" role="status" hidden></p>
+          <div id="results"></div>
+        </aside>
+      </div>
+      <footer>
+        Recorded in HealthSync with fictional accounts, test cameras and simulated payments. Narrated videos
+        use a synthetic voice. No sign-in is required to watch.
+      </footer>
+    </main>
+  </body>
+</html>

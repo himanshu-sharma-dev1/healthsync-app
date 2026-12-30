@@ -2,7 +2,9 @@
 
 HealthSync is a personal outpatient clinic project. A patient starts with a concern, chooses a doctor and follows one appointment through check-in, consultation, a signed care plan and follow-up. Reception, laboratory and pharmacy staff each have a worklist with the next action for their role.
 
-**[Watch the two-minute tour](https://raw.githubusercontent.com/himanshu-sharma-dev1/healthsync-app/main/docs/clinic/HealthSync-five-workspaces.mp4)** · [Illustrated guide](docs/clinic/guide.pdf) · [Screen gallery](docs/clinic/README.md) · [Recreate the visit](docs/MVP_WALKTHROUGH.md)
+**[Watch the 4-minute product tour](https://iktaratech.com:9019/watch/#tour)** · [All videos and chapters](docs/clinic/watch/README.md) · [Illustrated guide](docs/clinic/guide.pdf) · [Screen gallery](docs/clinic/README.md) · [Recreate the visit](docs/MVP_WALKTHROUGH.md)
+
+Follow [one visit across five workspaces](docs/clinic/watch/HealthSync-Field-Guide.mp4), watch [a missing payment reply and staff approvals](docs/clinic/watch/HealthSync-Clinic-Checks.mp4) or try the [phone walkthrough](docs/clinic/watch/HealthSync-Mobile.mp4). In the [side-by-side video call](docs/clinic/watch/HealthSync-Call-Proof.mp4), both browser windows run on the same clock. The [recording evidence](docs/clinic/watch/proof.json) covers 62 checks. To watch without contacting the clinic, open `docs/clinic/watch/index.html` from a local copy. The hosted player uses the clinic's self-signed certificate.
 
 [Setup](docs/CLINIC.md) · [Architecture](docs/CLINIC_STRUCTURE.md) · [AI workflows](docs/AI_WORKFLOWS.md) · [Stripe and Razorpay](docs/PAYMENTS.md) · [FHIR, ABDM and medicine references](docs/INTEROPERABILITY.md) · [Test results](docs/VERIFICATION.md)
 

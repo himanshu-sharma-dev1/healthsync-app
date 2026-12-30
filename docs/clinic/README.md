@@ -1,5 +1,7 @@
 # One visit, five workspaces
 
+For the latest interface, see the [narrated walkthroughs](watch/README.md) or [open the searchable video player](https://iktaratech.com:9019/watch/). The shorter silent video and gallery below cover the earlier clinic build.
+
 [Watch the two-minute video](https://raw.githubusercontent.com/himanshu-sharma-dev1/healthsync-app/main/docs/clinic/HealthSync-five-workspaces.mp4) · [Captions](HealthSync-five-workspaces.srt) · [Read the 18-page guide](guide.pdf) · [Run the visit yourself](../MVP_WALKTHROUGH.md)
 
 Maya Shah wants to discuss an activity journal. She books Dr. Aditi Rao. A delayed payment gives reception a chance to check the original transaction. Later, a lab result, a prescription and a return visit bring the same people back together.
