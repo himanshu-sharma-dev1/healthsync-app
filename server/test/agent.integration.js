@@ -131,6 +131,19 @@ test(
     const admin = await signIn('admin');
     const visits = (await api.get('/api/appointments').set(patient).expect(200)).body;
     const review = visits.find((v) => v.records?.at(-1)?.medicines.length);
+    const future = visits
+      .filter(
+        (v) =>
+          ['reserved', 'confirmed'].includes(v.status) &&
+          Date.parse(v.date + 'T' + v.time + ':00+05:30') > Date.now(),
+      )
+      .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const next = await question(patient, 'My next appointment');
+    assert.equal(next.topic, 'upcoming');
+    assert.deepEqual(
+      next.sources.map((s) => s.id),
+      future.slice(0, 1).map((v) => v.id),
+    );
     const rx = await question(patient, 'What did my doctor prescribe during my last consultation?');
     assert.equal(rx.topic, 'records');
     assert.equal(rx.sources[0].id, review.id);

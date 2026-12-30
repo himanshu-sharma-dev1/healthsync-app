@@ -8,6 +8,12 @@ Start with a fictional patient who remembers discussing a diary but cannot find 
 
 [![Local search for a diary, with signed sources](clinic/search.png)](clinic/search.png)
 
+## Using the assistant
+
+**Chat** opens first for patients, doctors and administrators. The newest question and reply appear together at the bottom of the conversation. Source links and booking choices stay with the reply that produced them. The lightbulb opens **Suggestions**. Choose a question or close the list to return to the conversation. An unsent draft stays in the input when you use a suggestion.
+
+**Briefing** contains the worklist review, performance comparison and recent runs. Lab and pharmacy accounts open directly here. Doctors and administrators can switch to **Coordination** and use **Continue in assistant** to return to chat with a selected visit. Switching views keeps the conversation on this page. Reloading keeps the session topic when available and removes the visible transcript.
+
 ## Where each kind of assistance belongs
 
 | Moment | What runs | What the user does |
@@ -42,7 +48,7 @@ An exact string can miss a brand, ingredient, strength, spelling variant or a re
 
 [![A fictional doctor briefing showing inspected queues and model usage](clinic/briefing.png)](clinic/briefing.png)
 
-**Local is the default.** Open the assistant in a workspace, select **Overview**, **Handoffs** or **Outstanding work**, and choose **Run briefing**. The local check reads all permitted queues and moves the requested area first. Every card shows a total and up to five links. A link opens the source where a person can take the next step.
+**Local is the default.** Open **Assistant → Briefing**, select **Overview**, **Handoffs** or **Outstanding work**, and choose **Run briefing**. The local check reads all permitted queues and moves the requested area first. Every card shows a total and up to five links. A link opens the source where a person can take the next step.
 
 | Role | Examples of work the agent can read |
 | --- | --- |
@@ -93,7 +99,7 @@ For implementation details see the [tool registry](../server/src/clinic/agent.js
 
 ## Coordinating care across visits
 
-In the doctor or administrator assistant, ask “Which patients still need attention from yesterday?” or select **Check all visits**. Yesterday uses the scheduled visit date in India. The local check groups work by visit. A role such as Reception is a routing suggestion. A named outreach owner comes from the saved assignment.
+In the doctor or administrator assistant, ask “Which patients still need attention from yesterday?” or select **Coordination → Check all visits**. Yesterday uses the scheduled visit date in India. The local check groups work by visit. A role such as Reception is a routing suggestion. A named outreach owner comes from the saved assignment.
 
 - Both roles can open follow-ups, outstanding orders and pickup balances. **Review assignment** lets a person take responsibility for an unassigned follow-up. The visit remains the source for invitations, ownership and closure.
 - Doctors see their own patients’ unanswered messages and gaps between future signed reminder times and stored entries. A recorded dose is self-reported. Pickup status describes fulfillment, not inventory.
@@ -134,7 +140,7 @@ Run `python evaluate.py` and `python evaluate_workflows.py` inside the assistant
 
 ## Resume a worklist review
 
-From **Assistant → Worklist review**, select **Start review**. Each click reads at most three local queues using the same role and record permissions as the briefing. Reload or sign in again to the same account and choose **Resume review**. Completed reviews offer **Start new review**. This is a user-paced read-only workflow. It does not run in the background or resume a model conversation.
+From **Assistant → Briefing → Worklist review**, select **Start review**. Each click reads at most three local queues using the same role and record permissions as the briefing. Reload or sign in again to the same account and choose **Resume review**. Completed reviews offer **Start new review**. This is a user-paced read-only workflow. It does not run in the background or resume a model conversation.
 
 MongoDB stores one checkpoint per account and role for seven days after the last successful batch. It contains queue identifiers, counts, timestamps and a revision. People sharing a demo account share its checkpoint, unlike the per-login chat topic. Each count is a historical observation. Run a fresh briefing for current source links. If two tabs submit the same revision, only one batch is saved. A failed batch leaves the last saved checkpoint intact.
 
@@ -142,7 +148,7 @@ For a bilingual example, ask “कृपया बताइए मैंने 
 
 ## Compare performance
 
-Open **AI performance & search evaluations**. Bars show elapsed milliseconds for up to eight recent briefings from this account, oldest first. L means local checks and S means a sample planner request, including requests that fell back locally. Different scopes and worklist sizes affect timing. Usage totals include only reported tokens.
+Open **Briefing → AI performance & search evaluations**. Bars show elapsed milliseconds for up to eight recent briefings from this account, oldest first. L means local checks and S means a sample planner request, including requests that fell back locally. Different scopes and worklist sizes affect timing. Usage totals include only reported tokens.
 
 The offline chart compares three search configurations on the same 66 fictional questions. Select **Paraphrase** for the 12 reworded questions. The vocabulary helps rank candidate passages without editing the signed record. These examples guided development. They cannot establish accuracy on real patients or unfamiliar wording.
 

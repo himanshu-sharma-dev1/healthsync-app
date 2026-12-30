@@ -62,7 +62,7 @@ export function RelatedEvidence({ id }: { id: string }) {
 }
 
 type Finding = { at: string; steps: { tool: string; finding: string; path: string }[] };
-export function Investigation({ id }: { id: string }) {
+export function Investigation({ id, onContinue }: { id: string; onContinue: () => void }) {
   const { go } = useClinic();
   const { busy, error, run } = useAction();
   const [data, set] = useState<Finding>();
@@ -89,7 +89,7 @@ export function Investigation({ id }: { id: string }) {
             onClick={() =>
               run(async () => {
                 await api('/ai/context', { visitId: id });
-                document.getElementById('assistant-question')?.focus();
+                onContinue();
               })
             }
           >

@@ -83,6 +83,7 @@ test('return visits show linked signed sources, searchable records and exact pat
   await lookup.getByRole('button', { name: 'Open signed visit' }).first().click();
   await expect(patient).toHaveURL(new RegExp(visit.id + '$'));
   await patient.goto('/patient/assistant');
+  await patient.getByRole('button', { name: 'Suggestions', exact: true }).click();
   await patient.getByRole('button', { name: 'My latest instructions' }).click();
   await expect(patient.getByText('Bring the fictional journal to your next appointment.')).toBeVisible();
   await patient.getByLabel('Ask a question').fill('How do I book an appointment?');

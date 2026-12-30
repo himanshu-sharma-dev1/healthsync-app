@@ -21,6 +21,7 @@ test('a patient starts with symptoms, keeps the intake in the booking and verifi
   await page.getByRole('button', { name: 'Check in', exact: true }).click();
   await expect(page.getByText(reason, { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Care assistant', exact: true }).click();
+  await page.getByRole('button', { name: 'Briefing', exact: true }).click();
   await page.getByRole('button', { name: 'Run briefing' }).click();
   await expect(page.getByText('Confirmed visits', { exact: true })).toBeVisible();
   await expect(page.getByText(/Local checks/).first()).toBeVisible();

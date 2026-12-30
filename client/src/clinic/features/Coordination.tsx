@@ -22,7 +22,7 @@ type Report = {
   yesterday: string;
   checkedAt: string;
 };
-export function Coordination({ request }: { request?: { day: string } }) {
+export function Coordination({ request, onContinue }: { request?: { day: string }; onContinue: () => void }) {
   const { go, me } = useClinic();
   const [report, setReport] = useState<Report>();
   const [day, setDay] = useState('all');
@@ -96,7 +96,7 @@ export function Coordination({ request }: { request?: { day: string } }) {
                 {c.status === 'review' ? '· Review due' : ''}
               </summary>
               <small>Tracking since {stamp(c.since)} IST</small>
-              <Investigation key={report.checkedAt} id={c.id} />
+              <Investigation onContinue={onContinue} key={report.checkedAt} id={c.id} />
               <details>
                 <summary>Case history</summary>
                 {c.history

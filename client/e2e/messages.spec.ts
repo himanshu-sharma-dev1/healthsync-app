@@ -43,6 +43,7 @@ test('messages stay with the right visit, distinguish unread from awaiting a rep
   await doctor.getByRole('button', { name: /^Needs reply/ }).click();
   await expect(result).toBeVisible();
   await doctor.goto('/doctor/assistant');
+  await doctor.getByRole('button', { name: 'Suggestions', exact: true }).click();
   await doctor.getByRole('button', { name: 'Which conversations need a reply?' }).click();
   await doctor.getByRole('button', { name: /Nila Kapoor.*11:30/ }).click();
   await expect(doctor).toHaveURL('/doctor/messages?visit=' + visit.id);

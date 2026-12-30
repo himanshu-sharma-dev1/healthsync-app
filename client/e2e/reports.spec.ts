@@ -35,6 +35,7 @@ test('operational report drills into a day and exports only scoped daily aggrega
   await expect(page.getByRole('button', { name: /Zoya Kapoor/ })).toBeVisible();
   await expect(page.getByLabel('Appointment date')).toHaveValue(clinicDay(52));
   await page.goto('/admin/assistant');
+  await page.getByRole('button', { name: 'Suggestions', exact: true }).click();
   await page.getByRole('button', { name: 'Wait times and no-shows today' }).click();
   await page.getByRole('button', { name: 'View report' }).click();
   await expect(page.getByLabel('Report from')).toHaveValue(clinicDay());

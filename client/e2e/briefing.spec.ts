@@ -95,6 +95,7 @@ test('local coordination and timeline link back to signed evidence and an unsent
     await expect(doctor.locator('.chat-memory')).toContainText('Tanu Kapoor');
     await doctor.getByText('Who owns this case?', { exact: true }).click();
     await expect(doctor.getByText('No assigned outreach owner.')).toBeVisible();
+    await doctor.getByRole('button', { name: 'Coordination', exact: true }).click();
     await detail.getByText('Case history').click();
     await expect(detail.getByText(/Opened ·/)).toBeVisible();
     await doctor.goto('/doctor/visit/' + second.id);
@@ -137,6 +138,7 @@ test('mobile Hindi follow-ups keep the topic across reload and the execution gra
   await loginDemo(page, 'Patient');
   await page.goto('/patient/assistant');
   await page.getByRole('button', { name: 'हिन्दी', exact: true }).click();
+  await page.getByRole('button', { name: 'सुझाव', exact: true }).click();
   await page.getByRole('button', { name: 'आज ली गई दवाएं' }).click();
   await expect(page.locator('.chat-memory')).toContainText('ली गई दर्ज दवाएं');
   await page.reload();
@@ -145,6 +147,7 @@ test('mobile Hindi follow-ups keep the topic across reload and the execution gra
   await expect(page.getByRole('status').filter({ hasText: 'marked taken' })).toBeVisible();
   await page.getByText('Clear context', { exact: true }).click();
   await expect(page.locator('.chat-memory')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Briefing', exact: true }).click();
   await page.getByRole('button', { name: 'Run briefing' }).click();
   await page.getByText('How this was checked').click();
   await page
@@ -161,10 +164,12 @@ test('checkpoint survives reload and benchmark switches cohorts on mobile', asyn
   await page.setViewportSize({ width: 375, height: 812 });
   await loginDemo(page, 'Doctor');
   await page.goto('/doctor/assistant');
+  await page.getByRole('button', { name: 'Briefing', exact: true }).click();
   await page.getByText(/Worklist review ·/).click();
   await page.getByRole('button', { name: 'Start review', exact: true }).click();
   await expect(page.locator('.review-line')).toHaveCount(3);
   await page.reload();
+  await page.getByRole('button', { name: 'Briefing', exact: true }).click();
   await page.getByText('Worklist review · 3 of 7').click();
   await page.getByText('Resume review').click();
   await expect(page.locator('.review-line')).toHaveCount(6);
@@ -174,4 +179,33 @@ test('checkpoint survives reload and benchmark switches cohorts on mobile', asyn
   await page.getByLabel('Evaluation set').selectOption('paraphrase');
   await expect(page.locator('.review-score span')).toHaveText(['3 / 12', '5 / 12', '12 / 12']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('chat keeps the input visible and pairs chronological replies while browsing tools', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await loginDemo(page, 'Patient');
+  await page.goto('/patient/assistant');
+  const input = page.getByLabel('Ask a question');
+  const prompts = page.getByRole('button', { name: 'Suggestions', exact: true });
+  await expect(input).toBeInViewport();
+  await input.fill('My next appointment');
+  await prompts.click();
+  await expect(input).toBeInViewport();
+  await page.getByRole('button', { name: 'My receipts', exact: true }).click();
+  await expect(page.locator('.ai-response')).toHaveCount(1);
+  await expect(page.locator('.ai-response').getByRole('status')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Ask assistant' })).toBeEnabled();
+  await expect(input).toHaveValue('My next appointment');
+  await expect(prompts).toHaveAttribute('aria-expanded', 'false');
+  await input.press('Enter');
+  await expect(page.locator('.ai-question')).toHaveText(['My receipts', 'My next appointment']);
+  await expect(page.locator('.ai-turn').last().getByRole('status')).toBeInViewport();
+  await expect(input).toBeInViewport();
+  await page.getByRole('button', { name: 'Briefing', exact: true }).click();
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+  await expect(page.locator('.ai-response')).toHaveCount(2);
+  await expect(page.locator('.ai-compose')).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });

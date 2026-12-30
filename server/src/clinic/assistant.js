@@ -169,6 +169,13 @@ function answer(rows, role, topic, question) {
     }
     found.sort((a, b) => followUpFor(a).date.localeCompare(followUpFor(b).date));
   }
+  if (topic === 'upcoming') {
+    if (day) title = 'Appointments';
+    if (!day || /\bnext\b/i.test(question)) {
+      const now = Date.now();
+      found = found.filter((v) => v.start > now && v.status !== 'in-progress');
+    }
+  }
   if (day && ['upcoming', 'activity', 'cancellations'].includes(topic)) {
     found = found.filter((v) => v.date === day);
     title += ' for ' + day + ' IST';
@@ -442,6 +449,7 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
         return;
       }
       const fields = {
+        upcoming: 'start',
         billing:
           'receipt.number receipt.amount receipt.paidAt receipt.refundedAt paymentMethod refundRequested',
         medicines: 'doses.status doses.at doses.id doses.name',

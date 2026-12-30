@@ -260,11 +260,13 @@ test('patient and doctor share an appointment with an independently scoped admin
   await patient.getByText('History', { exact: true }).click();
   await expect(patient.getByText('Sample A')).toBeVisible();
   await patient.getByRole('link', { name: 'Care assistant' }).click();
+  await patient.getByRole('button', { name: 'Suggestions', exact: true }).click();
   await patient.getByText('How much did I pay?', { exact: true }).click();
   await expect(patient.getByRole('status')).toContainText('Paid ₹650.00');
+  await patient.getByRole('button', { name: 'Suggestions', exact: true }).click();
   await patient.getByText('Last prescription', { exact: true }).click();
   await expect(patient.getByRole('status')).toHaveCount(2);
-  await expect(patient.getByRole('status').first()).toContainText(
+  await expect(patient.getByRole('status').last()).toContainText(
     'Signed prescriptions · 1 matching visit',
   );
   await patient
