@@ -39,8 +39,8 @@ function Upload({ v, close }: { v: Visit; close: () => void }) {
           }}
         >
           <p>
-            Review the highlighted lines. For dates with slashes, we read the day first. Correct any
-            mistakes before sharing.
+            Review the highlighted lines. For dates with slashes, we read the day first. Correct any mistakes
+            before sharing.
           </p>
           <div className="document-preview prose">
             {fields.lines.map((line, i) => (
@@ -189,7 +189,11 @@ export function VisitDocument({ v, viewOnly = false }: { v: Visit; viewOnly?: bo
                 {doc.reference && <small>Ref. {doc.reference}</small>}
               </div>
             )}
-            <div className="document-preview prose">{doc.body}</div>
+            {me.role === 'doctor' ? (
+              <ReportReader doc={doc} />
+            ) : (
+              <div className="document-preview prose">{doc.body}</div>
+            )}
             {editable &&
               (opened === 'remove' ? (
                 <>
@@ -222,5 +226,57 @@ export function VisitDocument({ v, viewOnly = false }: { v: Visit; viewOnly?: bo
         </Dialog>
       )}
     </>
+  );
+}
+
+function ReportReader({ doc }: { doc: NonNullable<Visit['preparation']> }) {
+  const fields = suggestFields(doc.body);
+  const pairs = [
+    ['Title', fields.title, doc.title],
+    ['Reference', fields.reference, doc.reference],
+    ['Date', fields.documentDate, doc.documentDate],
+  ];
+  const results = fields.lines.flatMap((line, i) => {
+    const match = line.match(
+      /^\s*(test|result|units?|specimen|reference range|sample|findings|impression)\s*:\s*(.+)$/i,
+    );
+    if (!match) return [];
+    fields.source.add(i);
+    return [{ i, label: match[1], text: match[2] }];
+  });
+  return (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,190px),1fr))',
+        gap: 12,
+        overflowWrap: 'anywhere',
+      }}
+    >
+      <div>
+        <b>Shared source text</b>
+        <div className="document-preview prose">
+          {fields.lines.map((line, i) => (
+            <div key={i}>{fields.source.has(i) ? <mark>{line}</mark> : line || ' '}</div>
+          ))}
+        </div>
+      </div>
+      <div>
+        <b>Local extraction</b>
+        <small>Verify highlighted lines against the patient’s text.</small>
+        {pairs.map(([key, value, shared]) => (
+          <p key={key}>
+            {key} · {value || 'Not extracted'}
+            {value && value !== shared && <small>Patient entered · {shared || 'Blank'}</small>}
+          </p>
+        ))}
+        {results.map((r) => (
+          <p key={r.i}>
+            {r.label} · {r.text}
+            <small>Line {r.i + 1}</small>
+          </p>
+        ))}
+      </div>
+    </div>
   );
 }

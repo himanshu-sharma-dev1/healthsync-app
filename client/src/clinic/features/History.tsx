@@ -1,3 +1,4 @@
+import { Journey } from './Journey';
 import { Exchange, SharedRecords } from './Exchange';
 import { Highlight } from './Highlight';
 import { useState } from 'react';
@@ -12,9 +13,7 @@ function MedicineReports({ v }: { v: Visit }) {
   const { me } = useClinic();
   const [all, expand] = useState(false);
   if (!v.doses?.length || me.role !== 'doctor') return null;
-  const past = v.doses
-    .filter((d) => Date.parse(d.at) <= Date.now())
-    .sort((a, b) => b.at.localeCompare(a.at));
+  const past = v.doses.filter((d) => Date.parse(d.at) <= Date.now()).sort((a, b) => b.at.localeCompare(a.at));
   const taken = past.filter((d) => d.status === 'taken').length;
   const skipped = past.filter((d) => d.status === 'skipped').length;
   return (
@@ -198,6 +197,7 @@ export function Records() {
           )}
         </div>
       </Heading>
+      {!doctor && <Journey />}
       {doctor && !filtered && <SharedRecords />}
       {doctor && drafts.length > 0 && (
         <Panel title="Unsigned drafts" className="history-drafts">
@@ -522,8 +522,8 @@ export function VisitHistory({
             {busy ? 'Searching…' : 'Find passages'}
           </button>
           <small>
-            Local search across the last {Math.min(20, previous.length)} signed visits with you. Results
-            quote summaries and instructions.
+            Local search across the last {Math.min(20, previous.length)} signed visits with you. Results quote
+            summaries and instructions.
           </small>
         </form>
         <Problem error={error} />

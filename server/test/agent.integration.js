@@ -340,3 +340,64 @@ for (const [role, names] of Object.entries(expectedTools)) {
     }
   });
 }
+
+test('coordination scopes visits, separates operational evidence and rechecks replies', async () => {
+  const patient = await signIn('patient'),
+    doctor = await signIn('doctor'),
+    other = await signIn('doctor', 5),
+    admin = await signIn('admin');
+  const read = async (who, query = '') =>
+    (
+      await api
+        .get('/api/agent/coordination' + query)
+        .set(who)
+        .expect(200)
+    ).body;
+  await api.get('/api/agent/coordination').set(patient).expect(403);
+  const visits = (await api.get('/api/appointments').set(patient)).body;
+  const mine = (await api.get('/api/appointments').set(doctor)).body;
+  const visit = visits.find((v) => v.status === 'completed' && mine.some((m) => m.id === v.id));
+  assert.ok(visit);
+  const send = (who) =>
+    api
+      .post('/api/appointments/' + visit.id + '/messages')
+      .set(who)
+      .send({ body: 'private test excerpt' })
+      .expect(200);
+  await send(patient);
+  const pending = (r) =>
+    r.cases.find((c) => c.id === visit.id)?.items.some((t) => t.issue === 'Patient awaiting reply');
+  assert.ok(pending(await read(doctor)));
+  assert.ok(!(await read(other)).cases.some((c) => c.id === visit.id));
+  const staff = await read(admin);
+  assert.doesNotMatch(
+    JSON.stringify(staff),
+    /private test excerpt|Example A|Patient awaiting reply|journal/i,
+  );
+  const yesterday = await read(admin, '?day=yesterday');
+  assert.ok(yesterday.cases.every((c) => c.date === yesterday.yesterday));
+  await send(doctor);
+  assert.ok(!pending(await read(doctor)));
+});
+
+test('a missing future slot is detected independently of other reminders and clears on recovery', async () => {
+  const doctor = await signIn('doctor');
+  const rows = (await api.get('/api/appointments').set(doctor).expect(200)).body;
+  const row = rows.find(
+    (v) =>
+      v.records?.at(-1)?.medicines.length && v.doses.filter((d) => Date.parse(d.at) > Date.now()).length >= 3,
+  );
+  assert.ok(row);
+  const read = async () =>
+    (await api.get('/api/agent/coordination').set(doctor).expect(200)).body.cases
+      .find((c) => c.id === row.id)
+      ?.items.find((t) => t.issue.startsWith('Missing future reminders'));
+  assert.equal(await read(), undefined);
+  const v = await Visit.findById(row.id);
+  const [slot] = v.doses.splice(-2, 1);
+  await v.save();
+  assert.equal((await read()).issue, 'Missing future reminders · 1');
+  v.doses.push(slot);
+  await v.save();
+  assert.equal(await read(), undefined);
+});

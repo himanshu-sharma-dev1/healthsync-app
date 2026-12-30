@@ -1,3 +1,4 @@
+import { Coordination } from './Coordination';
 import { Briefing } from './Briefing';
 import { OpeningChoices, type Opening } from './OpeningAssistant';
 import { useState } from 'react';
@@ -237,8 +238,18 @@ export function Assistant() {
       'Wait times and no-shows today',
     ],
   };
+  const [coordination, requestCheck] = useState<{ day: string }>();
   const ask = (message: string) =>
     run(async () => {
+      if (
+        ['doctor', 'admin'].includes(me.role) &&
+        /\b(needs? attention|unfinished work|open handoffs|outstanding care)\b/i.test(message) &&
+        !/(today|tomorrow|last week|before|since)/i.test(message)
+      ) {
+        requestCheck({ day: /yesterday/i.test(message) ? 'yesterday' : 'all' });
+        setQuestion('');
+        return;
+      }
       const answer = await api<Reply>('/ai/chat', { message });
       setReplies((prev) => [{ question: message, answer }, ...prev]);
       setQuestion('');
@@ -247,6 +258,7 @@ export function Assistant() {
     <>
       <Heading title="Clinic assistant" sub="Read-only checks with links to your records." />
       <Briefing />
+      <Coordination request={coordination} />
       {examples[me.role].length > 0 && (
         <Panel className="assistant">
           <span className="tile">

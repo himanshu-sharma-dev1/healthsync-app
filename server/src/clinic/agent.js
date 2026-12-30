@@ -1,3 +1,4 @@
+import { coordinationRoute } from './coordination.js';
 import { z } from 'zod';
 import { rateLimit } from 'express-rate-limit';
 import { route, clinicDate } from './common.js';
@@ -286,6 +287,7 @@ export async function briefing(user, focus, decide, tools = openTools) {
 
 export function agentRoutes(api, { sandbox, agentDecide }) {
   historyRoute(api);
+  coordinationRoute(api);
   const limit = rateLimit({
     keyGenerator: (req) => req.user.id,
     windowMs: 60000,

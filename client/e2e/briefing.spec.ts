@@ -58,3 +58,64 @@ test('an administrator follows the handoff evidence, approves outreach and compa
     await patient.close();
   }
 });
+
+test('local coordination and timeline link back to signed evidence and an unsent doctor draft', async ({
+  page,
+  browser,
+  request,
+}) => {
+  const { visit, sign, login, make } = await sampleVisit(request, 'Tanu', 49, '13:30');
+  await sign({ followUp: visit.date });
+  const second = await make(50, '13:30');
+  await sign({ instructions: 'Second fictional direction' }, second.id);
+  await login(page);
+  await page.goto('/patient/records');
+  await page.getByLabel('Ask my timeline').selectOption({ label: 'What changed since my previous visit?' });
+  await expect(page.getByText(/Directions differ/)).toBeVisible();
+  await page.getByRole('button', { name: /Second fictional direction/ }).click();
+  await expect(page).toHaveURL(new RegExp(second.id + '$'));
+  const doctor = await browser.newPage();
+  try {
+    await loginDemo(doctor, 'Doctor');
+    await doctor.goto('/doctor/assistant');
+    await doctor.getByLabel('Ask a question').fill('Which patients still need attention from yesterday?');
+    await doctor.getByLabel('Ask assistant').click();
+    await expect(doctor.getByText(/visits with open work/)).toBeVisible();
+    await doctor.getByText('Check all visits', { exact: true }).click();
+    await doctor
+      .getByText(/Tanu Kapoor · .*open/)
+      .first()
+      .click();
+    await expect(doctor.getByText(/Follow-up · /).first()).toBeVisible();
+    await doctor.goto('/doctor/visit/' + second.id);
+    await doctor.getByText('Compare last two signed visits').click();
+    await expect(doctor.getByText(/Directions differ/)).toBeVisible();
+    await doctor.getByText('Draft instructions from signed plan').click();
+    await doctor.getByText('Review before sending').click();
+    await expect(doctor.locator('textarea').first()).toHaveValue(/Second fictional direction/);
+  } finally {
+    await doctor.close();
+  }
+});
+
+test('the doctor reviews local excerpts and persists a SOAP draft without signing', async ({
+  page,
+  request,
+}) => {
+  const { visit } = await sampleVisit(request, 'Vani', 51, '13:30');
+  await loginDemo(page, 'Doctor');
+  await page.goto('/doctor/visit/' + visit.id);
+  await page.getByRole('button', { name: 'Start consultation' }).click();
+  await page.getByText('Prepare draft').click();
+  await page.getByText('Prepare SOAP note').click();
+  await expect(page.getByRole('textbox', { name: 'Subjective', exact: true })).toHaveValue(/Vani/);
+  const append = page.getByText('Append reviewed SOAP note');
+  await expect(append).toBeDisabled();
+  for (const name of ['Objective', 'Assessment', 'Plan'])
+    await page.getByRole('textbox', { name, exact: true }).fill('Fictional ' + name);
+  await append.click();
+  await page.getByText('Save draft', { exact: true }).click();
+  await expect(page.getByText('Draft saved', { exact: true }).first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Visit summary')).toHaveValue(/Assessment — Fictional Assessment/);
+});

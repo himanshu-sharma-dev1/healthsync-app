@@ -67,6 +67,8 @@ test('the patient previews local PDF text, reviews source fields and shares only
   await doctor.getByRole('button', { name: /Previous visit note/ }).click();
   await expect(doctor.getByRole('dialog')).toContainText('Summary of earlier sample visit.');
   await expect(doctor.getByRole('dialog')).toContainText('Patient-provided');
+  await expect(doctor.getByRole('dialog')).toContainText('Local extraction');
+  await expect(doctor.getByRole('dialog').locator('mark')).toContainText('0014');
   await expect(doctor.getByRole('button', { name: 'Remove document' })).toHaveCount(0);
   await doctor.goto('/doctor/call/' + visit.id);
   await expect(doctor.getByRole('button', { name: /Previous visit note/ })).toBeVisible();

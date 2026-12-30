@@ -1,3 +1,4 @@
+import { Comparison } from './Copilot';
 import { ArrowUpRight, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { appointment, title, useClinic, useData, when } from '../api';
@@ -50,6 +51,9 @@ export function ConsultationBrief({ v }: { v: Visit }) {
                   Last signed note · {when(data.latest.date)} · Revision {data.latest.revision}
                 </small>
                 <p className="prose">{data.latest.summary}</p>
+                <small>Previous instructions</small>
+                <p className="prose">{data.latest.instructions}</p>
+                <Comparison v={v} />
                 <button className="link" onClick={() => view(data.latest!.id)}>
                   Review source & directions <ArrowUpRight />
                 </button>
@@ -80,11 +84,7 @@ export function ConsultationBrief({ v }: { v: Visit }) {
               <div>
                 <b>Open handoffs</b>
                 {data.pending.map((p) => (
-                  <button
-                    className="link"
-                    key={p.order}
-                    onClick={() => go('care?view=labs&item=' + p.order)}
-                  >
+                  <button className="link" key={p.order} onClick={() => go('care?view=labs&item=' + p.order)}>
                     {p.test} · {title(p.status)} <ArrowUpRight />
                   </button>
                 ))}

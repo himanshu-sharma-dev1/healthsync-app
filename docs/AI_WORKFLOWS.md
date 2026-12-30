@@ -90,3 +90,26 @@ To enable the optional planner on a separate demonstration, supply a single oper
 - A [study of generated message drafts in 122 physicians](https://jamanetwork.com/journals/jamanetworkopen/fullarticle/2817615) found increased reading time and no significant change in reply time. That makes actual time to review, overlooked items and corrections useful future evaluation measures. This project has no measured time-saving claim.
 
 For implementation details see the [tool registry](../server/src/clinic/agent.js), [model adapter](../server/src/clinic/gemini.js), [run history](../server/src/clinic/briefing-history.js) and [integration tests](../server/test/agent.integration.js).
+
+## Coordinating care across visits
+
+In the doctor or administrator assistant, ask “Which patients still need attention from yesterday?” or select **Check all visits**. Yesterday uses the scheduled visit date in India. The local check groups work by visit. A role such as Reception is a routing suggestion. A named outreach owner comes from the saved assignment.
+
+- Both roles can open follow-ups, outstanding orders and pickup balances. **Review assignment** lets a person take responsibility for an unassigned follow-up. The visit remains the source for invitations, ownership and closure.
+- Doctors see their own patients’ unanswered messages and gaps between future signed reminder times and stored entries. A recorded dose is self-reported. Pickup status describes fulfillment, not inventory.
+- Administrators see delivery exceptions and unsettled payments. Their response omits clinical content and conversations.
+
+**Verify again** reads the records again. A visit that disappears from the same check gets a history link for inspection. This comparison lasts while the panel is open. The underlying records and outreach audit persist. The check runs on request. It does not contact people, silently repair a schedule or initiate payments.
+
+## My health journey
+
+Open **My health → My records**. The timeline combines signed revisions, consultation events, released reports, dose reports, messages and receipts. Use **Ask my timeline** for five supported questions. Open a row to verify the source. Comparisons use the latest signed revision of each of the two most recent signed visits by appointment date. Differences describe text and schedule fields. They do not establish a change in health.
+
+## Doctor copilot
+
+1. Open a return visit. Inspect previous instructions and compare up to two signed visits with this patient under your own account.
+2. Open a shared document. The local reader highlights explicit fields beside the patient-reviewed source text. It can show discrepancies between extracted and submitted metadata. The PDF stays on the patient device. Scans without selectable text need manual entry.
+3. In an active visit choose **Prepare draft → Prepare SOAP note**. Review the intake and available consented excerpts. The doctor writes Objective, Assessment and Plan. Append the reviewed text, edit the summary and save. Signing is a separate action.
+4. In the signed visit, open **Draft instructions from signed plan**. Check the revision, directions and follow-up, then review the unsent message. Existing drafts are preserved. Recheck the latest signed record before sending, especially after an amendment.
+
+These workflows use local record queries, field matching and extractive drafting. They do not send documents, patient text or clinical decisions to Gemini. Use fictional records for demonstrations.

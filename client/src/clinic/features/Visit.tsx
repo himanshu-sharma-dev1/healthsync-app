@@ -1,3 +1,4 @@
+import { Soap, SignedHandoff } from './Copilot';
 import { Aftercare } from './Aftercare';
 import { ConsultationBrief } from './ConsultationBrief';
 import { DrugReference } from './DrugReference';
@@ -38,12 +39,7 @@ function MedicineFields({
       </div>
       <label>
         Medicine and strength
-        <input
-          required
-          value={med.name}
-          onChange={(e) => patch({ name: e.target.value })}
-          maxLength={120}
-        />
+        <input required value={med.name} onChange={(e) => patch({ name: e.target.value })} maxLength={120} />
       </label>
       <label>
         Dose, route and instructions
@@ -57,12 +53,7 @@ function MedicineFields({
       <div className="form-row">
         <label>
           Start date
-          <input
-            type="date"
-            required
-            value={med.start}
-            onChange={(e) => patch({ start: e.target.value })}
-          />
+          <input type="date" required value={med.start} onChange={(e) => patch({ start: e.target.value })} />
         </label>
         <label>
           Days
@@ -221,9 +212,20 @@ export function Editor({ v, done, inRoom = false }: { v: Visit; done: () => void
           <div className="hint stack">
             <b>From intake and available transcript excerpts</b>
             <p className="prose">{suggestion.summary}</p>
-            <small>
-              Review excerpts before adding them. The signed summary is shared with the patient.
-            </small>
+            <small>Review excerpts before adding them. The signed summary is shared with the patient.</small>
+            <Soap
+              key={suggestion.summary}
+              excerpt={suggestion.summary}
+              remaining={4000 - form.summary.length - (form.summary ? 1 : 0)}
+              apply={(text) => {
+                patch({
+                  summary: [form.summary, text].filter(Boolean).join('\n'),
+                  source: 'assisted',
+                  references: [...new Set([...(form.references || []), ...suggestion.references])],
+                });
+                setSuggestion(undefined);
+              }}
+            />
             {combined.length > 4000 && (
               <Problem error="The combined summary exceeds 4,000 characters. Shorten your note before adding these excerpts." />
             )}
@@ -351,9 +353,7 @@ export function Editor({ v, done, inRoom = false }: { v: Visit; done: () => void
               </h3>
               <NotePreview note={latest()} />
             </div>
-            <p>
-              Loading the newer version replaces your local text. Copy any edits you want to keep first.
-            </p>
+            <p>Loading the newer version replaces your local text. Copy any edits you want to keep first.</p>
             <div className="wrap">
               <button className="secondary" onClick={() => setCompare(false)}>
                 Keep editing locally
@@ -476,8 +476,8 @@ export function VisitPage({ v }: { v: Visit }) {
         {missed && (
           <Dialog title="Mark as missed?" close={() => setMissed(false)}>
             <p>
-              Confirm the patient did not attend. This closes the video room and keeps the existing payment
-              on record.
+              Confirm the patient did not attend. This closes the video room and keeps the existing payment on
+              record.
             </p>
             <Problem error={error} />
             <button
@@ -571,6 +571,7 @@ export function VisitPage({ v }: { v: Visit }) {
           )}
           {signed && (
             <Panel title="Signed record">
+              {me.role === 'doctor' && <SignedHandoff v={v} />}
               <Record v={v} record={signed} planLinks={!!patientPlan} />
               {v
                 .records!.slice(0, -1)
