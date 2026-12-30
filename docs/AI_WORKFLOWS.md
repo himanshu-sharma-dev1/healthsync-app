@@ -61,7 +61,17 @@ An exact string can miss a brand, ingredient, strength, spelling variant or a re
 
 The model receives a fixed administrative prompt, role, focus, tool names and aggregate sample counts. The prompt contains no names, dates of birth, visit IDs, clinical text, user questions, messages, recordings, transcripts, contact details, payment details or access codes. Source labels in the screenshot are joined on the server after inspection.
 
-**Recent briefings** shows up to eight runs in the last seven days for the same account and role. Comparison uses the previous run with the same focus and sample scope and only compares common queues. The history stores owner, role, timing, engine, usage, fallback flag and counts. It contains no patient-level links or model prompts. People using the same shared identity also share its briefing history. MongoDB expires old history with a TTL index.
+**Recent briefings** shows up to eight runs in the last seven days for the same account and role. Comparison uses the previous run with the same focus and sample scope and only compares common queues. The history stores owner, role, timing, engine, usage, fallback flag, counts and a bounded execution trace. It contains no patient-level links or model prompts. People using the same shared identity also share its briefing history. MongoDB expires old history with a TTL index.
+
+### Inspect and recover a briefing
+
+Open **How this was checked → Execution details** for the current result or expand a run under **Recent briefings**. Each step shows the planner stage or queue, status and elapsed milliseconds. Queue steps show observed counts. Planner steps show token totals when reported. Older runs can lack a trace.
+
+A failed queue gets one fresh read. If that also fails, the briefing lists the missing queue and keeps the other results. An unavailable queue contributes no count. **Retry local checks** or **Retry Gemini on samples** starts a new read with the previous focus and scope. A retry never replays an assignment or invitation.
+
+For a local doctor or administrator briefing, open **Outstanding work** and find an unassigned follow-up. Review the linked visit or choose **Review assignment**. Cancel to leave it untouched. **Approve assignment** uses the signed-in staff member’s existing outreach permissions. The browser reads back the owner even if the write response was lost. If verification fails, **Check ownership again** repeats only the read. Sending an invitation is a separate decision in the visit. The planner cannot assign work.
+
+The [agent tests](../server/test/agent.integration.js) exercise five roles across three focuses, invalid model outputs, outages, partial reads, recovery, source scope and saved usage. The [browser scenario](../client/e2e/briefing.spec.ts) drops a successful assignment response and checks that the browser verifies ownership with a single write. These scenarios use fictional records and controlled failures.
 
 To enable the optional planner on a separate demonstration, supply a single operator-managed API key in `.clinic/ai/gemini`, readable by the clinic service under the private parent directory. Restart the clinic. Leave the file absent for local-only briefings. The configured model is [Gemini 3.5 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite). [Google's API terms](https://ai.google.dev/gemini-api/terms) restrict clinical practice and medical advice, impose age requirements and limit sensitive inputs. Never connect the example planner to clinical care.
 

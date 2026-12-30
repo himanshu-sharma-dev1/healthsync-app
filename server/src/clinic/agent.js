@@ -115,6 +115,7 @@ function openTools(user, sampleOnly) {
           ? [
               {
                 ...fromVisit(v),
+                claimId: outreach.owner || sampleOnly ? undefined : v.id,
                 label:
                   v.patient.name +
                   ' · ' +
@@ -173,33 +174,78 @@ function openTools(user, sampleOnly) {
   };
 }
 
-async function briefing(user, focus, decide) {
+export async function briefing(user, focus, decide, tools = openTools) {
   const role = user.role;
   const allowed = checks[role];
   const started = Date.now();
   const steps = [];
   const meter = usageMeter();
   const cards = new Map();
-  const inspect = openTools(user, Boolean(decide));
+  const trace = [];
+  const unavailable = new Set();
+  let inspect = tools(user, Boolean(decide));
   async function read(names) {
     for (const key of names) {
-      if (!cards.has(key)) cards.set(key, await inspect(key));
+      if (cards.has(key) || unavailable.has(key)) continue;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const start = Date.now();
+        try {
+          const card = await inspect(key);
+          cards.set(key, card);
+          trace.push({
+            kind: 'queue',
+            key,
+            status: attempt ? 'recovered' : 'ok',
+            total: card.total,
+            elapsedMs: Date.now() - start,
+          });
+          break;
+        } catch {
+          trace.push({ kind: 'queue', key, status: 'failed', elapsedMs: Date.now() - start });
+          // A rejected cached query cannot be reused, even for another queue.
+          inspect = tools(user, Boolean(decide));
+          if (attempt) unavailable.add(key);
+        }
+      }
+    }
+  }
+  async function plan(step, totals, schema) {
+    const start = Date.now();
+    const before = meter.stats().tokens?.total ?? 0;
+    const event = { kind: 'planner', key: step, status: 'failed' };
+    try {
+      const raw = await meter.ask(decide, { role, focus, step, allowed, totals });
+      event.status = 'invalid';
+      const validated = schema.parse(raw);
+      event.status = 'ok';
+      return validated;
+    } finally {
+      event.elapsedMs = Date.now() - start;
+      const after = meter.stats().tokens;
+      if (after && after.total > before) event.tokens = after.total - before;
+      trace.push(event);
     }
   }
   let first,
     fallback = false;
   if (decide) {
     try {
-      const plan = await meter.ask(decide, { role, focus, step: 'plan', allowed, totals: {} });
-      const parsed = z.strictObject({ checks: z.array(z.enum(allowed)).min(1).max(8) }).parse(plan);
+      const parsed = await plan(
+        'plan',
+        {},
+        z.strictObject({ checks: z.array(z.enum(allowed)).min(1).max(8) }),
+      );
       const chosen = [...new Set(parsed.checks)].slice(0, 3);
       steps.push({ label: 'Selected read-only tools', keys: chosen });
       await read(chosen);
       const totals = Object.fromEntries([...cards].map(([key, c]) => [key, c.total]));
       steps.push({ label: 'Checked the sample worklists', keys: chosen });
-      const follow = z
-        .strictObject({ first: z.enum(chosen), also: z.enum(allowed) })
-        .parse(await meter.ask(decide, { role, focus, step: 'focus', allowed, totals }));
+      if (unavailable.size) throw new Error('Incomplete sample counts');
+      const follow = await plan(
+        'focus',
+        totals,
+        z.strictObject({ first: z.enum(chosen), also: z.enum(allowed) }),
+      );
       first = follow.first;
       await read([follow.also]);
       steps.push({
@@ -208,7 +254,7 @@ async function briefing(user, focus, decide) {
       });
     } catch {
       fallback = true;
-      steps.push({ label: 'Planner unavailable. Using local checks.', keys: [] });
+      steps.push({ label: 'Planning interrupted. Using local checks.', keys: [] });
     }
   }
   if (!decide || fallback) {
@@ -229,6 +275,8 @@ async function briefing(user, focus, decide) {
     sampleOnly: Boolean(decide),
     focus,
     cards: rows,
+    trace,
+    incomplete: unavailable.size > 0,
     steps,
     at: new Date(),
     elapsedMs: Date.now() - started,

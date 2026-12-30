@@ -4,7 +4,10 @@ import { ArrowUpRight, ChevronRight, ListChecks, LoaderCircle, Sparkles } from '
 import { api, stamp, title, useAction, useClinic, useData } from '../api';
 import { Panel, Problem } from '../ui';
 
+import { Execution, ReviewAssignment, type TraceEntry } from './BriefingDetails';
 type Brief = {
+  trace?: TraceEntry[];
+  incomplete?: boolean;
   focus: string;
   engine: string;
   fallback: boolean;
@@ -20,7 +23,7 @@ type Brief = {
     key: string;
     total: number;
     change?: number;
-    sources: { label: string; path: string }[];
+    sources: { label: string; path: string; claimId?: string }[];
   }[];
 };
 const choices = [
@@ -46,7 +49,7 @@ function Usage({ run }: { run: Brief | Past }) {
     </small>
   );
 }
-function RecentRuns() {
+function RecentRuns({ retry, busy, cloud }: { retry: (r: Past) => void; busy: boolean; cloud: boolean }) {
   const { data, error } = useData<Past[]>('/agent/runs', 0);
   if (error) return <Problem error="Could not load recent runs." />;
   if (!data?.length) return null;
@@ -69,6 +72,15 @@ function RecentRuns() {
             </small>
           </div>
           <Usage run={r} />
+          <div className="agent-history">
+            {r.incomplete && <small>Incomplete check</small>}
+            <Execution trace={r.trace} />
+            {(r.incomplete || r.fallback) && (!r.sampleOnly || cloud) && (
+              <button className="link" disabled={busy} onClick={() => retry(r)}>
+                {r.sampleOnly ? 'Retry Gemini on samples' : 'Retry local checks'}
+              </button>
+            )}
+          </div>
         </div>
       ))}
     </details>
@@ -82,11 +94,13 @@ export function Briefing() {
   const [result, setResult] = useState<Brief>();
   const { busy, error, run } = useAction();
   const cloud = config.sandbox && me.demo && me.role !== 'patient' && config.agentPlanner;
-  const check = () =>
+  const check = (target = focus, samples = useGemini) =>
     run(async () => {
+      setFocus(target);
+      setGemini(samples);
       setResult(undefined);
       setResult(
-        await api<Brief>('/agent/briefing', { focus, mode: cloud && useGemini ? 'examples' : 'local' }),
+        await api<Brief>('/agent/briefing', { focus: target, mode: cloud && samples ? 'examples' : 'local' }),
       );
     });
   return (
@@ -115,7 +129,7 @@ export function Briefing() {
               </option>
             ))}
           </select>
-          <button className="primary" disabled={busy} onClick={check}>
+          <button className="primary" disabled={busy} onClick={() => check()}>
             {busy ? <LoaderCircle className="spin" /> : <ListChecks />}
             {busy ? 'Checking…' : 'Run briefing'}
           </button>
@@ -157,15 +171,23 @@ export function Briefing() {
             </small>
           </div>
           {result.fallback && (
-            <p>
-              Gemini was unavailable or returned an invalid step. Showing local checks for the example
-              cases.
+            <p>Gemini planning was interrupted. Showing local checks for the example cases.</p>
+          )}
+          {result.incomplete && (
+            <p role="alert">
+              Incomplete check. Unavailable queues after retry ·{' '}
+              {result.trace
+                ?.filter((t) => t.kind === 'queue' && !result.cards.some((c) => c.key === t.key))
+                .map((t) => title(t.key))
+                .filter((k, i, a) => a.indexOf(k) === i)
+                .join(', ')}
+              . Run the briefing again to refresh.
             </p>
           )}
           {result.comparedAt && (
             <small>
-              Changes compare matching queues with the {stamp(result.comparedAt)} IST check for this focus
-              and scope.
+              Changes compare matching queues with the {stamp(result.comparedAt)} IST check for this focus and
+              scope.
             </small>
           )}
           <div className="brief-cards">
@@ -183,10 +205,13 @@ export function Briefing() {
                 </div>
                 <h3>{c.title}</h3>
                 {c.sources.slice(0, 5).map((s, i) => (
-                  <button key={i} className="link" onClick={() => go(s.path)}>
-                    {s.label}
-                    <ArrowUpRight />
-                  </button>
+                  <div key={s.path + i}>
+                    <button className="link" onClick={() => go(s.path)}>
+                      {s.label}
+                      <ArrowUpRight />
+                    </button>
+                    {s.claimId && <ReviewAssignment id={s.claimId} label={s.label} />}
+                  </div>
                 ))}
                 {c.total > c.sources.length && <small>Showing the first {c.sources.length} matches.</small>}
               </div>
@@ -195,24 +220,23 @@ export function Briefing() {
           <details>
             <summary>How this was checked</summary>
             <Usage run={result} />
+            <Execution trace={result.trace} />
             {result.steps.map((step, i) => (
               <div className="brief-step" key={i}>
                 <b>{step.label}</b>
                 <small>
-                  {step.keys
-                    .map((k) => result.cards.find((c) => c.key === k)?.title || title(k))
-                    .join(' · ')}
+                  {step.keys.map((k) => result.cards.find((c) => c.key === k)?.title || title(k)).join(' · ')}
                 </small>
               </div>
             ))}
             <small>
-              All counts and links come from local records. The assistant has read-only access and can’t
-              make care decisions.
+              All counts and links come from local records. The assistant has read-only access and can’t make
+              care decisions.
             </small>
           </details>
         </div>
       )}
-      <RecentRuns />
+      <RecentRuns busy={busy} cloud={!!cloud} retry={(r) => check(r.focus, r.sampleOnly)} />
     </Panel>
   );
 }

@@ -22,10 +22,9 @@ before(async () => {
       calls.push(request);
       if (reportUsage) reportUsage({ promptTokenCount: 12, candidatesTokenCount: 5, totalTokenCount: 19 });
       if (mode === 'offline') throw Error('Unavailable');
+      if (mode === 'bad-focus' && request.step === 'focus') return { first: 'write', also: 'labs' };
       if (mode === 'unsafe') return { checks: ['write_prescription'] };
-      return request.step === 'plan'
-        ? { checks: ['labs', 'waiting'] }
-        : { first: 'labs', also: 'rechecks' };
+      return request.step === 'plan' ? { checks: ['labs', 'waiting'] } : { first: 'labs', also: 'rechecks' };
     },
   });
   api = request(clinic.server);
@@ -167,8 +166,7 @@ test(
     const ask = (who, question) => api.post('/api/ai/records/search').set(who).send({ question });
     const patient = await signIn('patient');
     const own = (await api.get('/api/appointments').set(patient)).body;
-    for (const role of ['admin', 'doctor', 'pharmacy'])
-      await ask(await signIn(role), 'journal').expect(403);
+    for (const role of ['admin', 'doctor', 'pharmacy']) await ask(await signIn(role), 'journal').expect(403);
     const { body } = await ask(patient, 'journal').expect(200);
     assert.ok(['MiniLM', 'keyword'].includes(body.engine));
     assert.equal(body.total, 4);
@@ -177,9 +175,9 @@ test(
       body.sources.every((s) => own.find((v) => v.id === s.id)?.records.at(-1)?.[s.field] === s.text),
     );
     assert.ok(
-      !JSON.stringify(
-        (await ask(await signIn('patient', 1), 'activity journal').expect(200)).body,
-      ).includes('Maya'),
+      !JSON.stringify((await ask(await signIn('patient', 1), 'activity journal').expect(200)).body).includes(
+        'Maya',
+      ),
     );
     assert.deepEqual((await ask(patient, 'Should I change my medicine?').expect(200)).body.sources, []);
     await ask(patient, ' ').expect(400);
@@ -261,3 +259,84 @@ test('coordinator links a precise delivery and missed appointment, respects outr
   assert.deepEqual(await history(other), []);
   assert.ok((await history(admin)).every((r) => r.engine === 'local'));
 });
+
+test('a transient read recovers and a persistent failure stays unknown without losing other evidence', async () => {
+  const { briefing } = await import('../src/clinic/agent.js');
+  const attempts = {};
+  const tools = () => async (key) => {
+    attempts[key] = (attempts[key] || 0) + 1;
+    if (key === 'ready' || (key === 'partial' && attempts[key] === 1)) throw Error('private failure');
+    return { key, total: 2, sources: [] };
+  };
+  const result = await briefing({ role: 'pharmacy' }, 'shift', null, tools);
+  assert.deepEqual(attempts, { ready: 2, partial: 2, held: 1 });
+  assert.equal(result.incomplete, true);
+  assert.deepEqual(
+    result.cards.map((c) => c.key),
+    ['partial', 'held'],
+  );
+  assert.deepEqual(
+    result.trace.map((t) => t.status),
+    ['failed', 'failed', 'failed', 'recovered', 'ok'],
+  );
+  assert.doesNotMatch(JSON.stringify(result), /private failure/);
+});
+
+test('invalid second step preserves measured usage and history, then a new read recovers', async () => {
+  const who = await signIn('doctor', 2);
+  const run = async () =>
+    (await api.post('/api/agent/briefing').set(who).send({ focus: 'shift', mode: 'examples' }).expect(200))
+      .body;
+  mode = 'bad-focus';
+  const first = await run();
+  assert.equal(first.fallback, true);
+  assert.equal(first.trace.at(-1).kind, 'queue');
+  assert.deepEqual(
+    first.trace.filter((t) => t.kind === 'planner').map((t) => [t.status, t.tokens]),
+    [
+      ['ok', 19],
+      ['invalid', 19],
+    ],
+  );
+  mode = 'ok';
+  const second = await run();
+  assert.equal(second.fallback, false);
+  const history = (await api.get('/api/agent/runs').set(who).expect(200)).body;
+  assert.deepEqual(history[1].trace, first.trace);
+  assert.deepEqual(history[0].trace, second.trace);
+  assert.ok(second.trace.every((t) => t.elapsedMs >= 0));
+});
+
+const expectedTools = {
+  patient: 'upcoming reminders labs pickup rechecks messages payments',
+  doctor: 'waiting drafts labs outreach rechecks messages pickup',
+  admin: 'waiting payments outreach deliveries unsigned rechecks labs pickup',
+  lab: 'orders processing rejected verified',
+  pharmacy: 'ready partial held',
+};
+for (const [role, names] of Object.entries(expectedTools)) {
+  test('evaluate all three briefing focuses with scoped sources for ' + role, async () => {
+    const who = await signIn(role);
+    const allowed = names.split(' ').sort();
+    for (const focus of ['shift', 'handoffs', 'outstanding']) {
+      const { body } = await api.post('/api/agent/briefing').set(who).send({ focus }).expect(200);
+      assert.equal(body.incomplete, false);
+      assert.equal(body.calls, 0);
+      assert.deepEqual(body.trace.map((t) => t.key).sort(), allowed);
+      for (const card of body.cards) {
+        const step = body.trace.find((t) => t.key === card.key);
+        assert.equal(step.status, 'ok');
+        assert.equal(step.total, card.total);
+        assert.equal(card.sources.length, Math.min(5, card.total));
+        for (const source of card.sources) {
+          assert.match(source.path, /^(visit\/|messages\?|deliveries\?|medicines\?|home\?|care\?)/);
+          if (source.claimId) {
+            assert.ok(['admin', 'doctor'].includes(role));
+            assert.equal(card.key, 'outreach');
+            assert.equal(source.path, 'visit/' + source.claimId);
+          }
+        }
+      }
+    }
+  });
+}

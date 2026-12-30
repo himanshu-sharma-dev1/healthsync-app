@@ -1644,3 +1644,22 @@ mark {
     display: none;
   }
 }
+.agent-history {
+  flex-basis: 100%;
+}
+.agent-trace {
+  padding-left: 22px;
+}
+.agent-trace li {
+  margin-block: 8px;
+  font-size: 13px;
+}
+.agent-trace small {
+  display: block;
+}
+.agent-review {
+  border-left: 3px solid var(--brand);
+  padding: 0 10px;
+  margin-bottom: 10px;
+  background: var(--tint);
+}

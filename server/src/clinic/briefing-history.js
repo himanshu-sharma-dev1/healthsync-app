@@ -1,7 +1,7 @@
 import mongoose, { Schema } from 'mongoose';
 import { route } from './common.js';
 
-// Only counters survive a run. Refreshing a briefing always re-reads authorized
+// Only counters and bounded step metadata survive a run. Refreshing a briefing always re-reads authorized
 // records. Historical entries cannot be used to replay a document or an action.
 const retention = 7 * 24 * 3600;
 const schema = new Schema(
@@ -19,6 +19,23 @@ const schema = new Schema(
       { input: Number, output: Number, total: Number, measuredCalls: Number },
       { _id: false },
     ),
+    trace: {
+      type: [
+        new Schema(
+          {
+            kind: String,
+            key: String,
+            status: String,
+            elapsedMs: Number,
+            total: Number,
+            tokens: Number,
+          },
+          { _id: false },
+        ),
+      ],
+      default: undefined,
+    },
+    incomplete: Boolean,
     counts: [new Schema({ key: String, total: Number }, { _id: false })],
   },
   { versionKey: false },
@@ -71,6 +88,8 @@ export async function remember(user, result) {
     fallback,
     calls,
     tokens,
+    trace: result.trace,
+    incomplete: result.incomplete,
     counts,
   });
   if (previous) {
@@ -85,9 +104,7 @@ export function historyRoute(api) {
   api.get(
     '/agent/runs',
     route(async (req, res) => {
-      res.json(
-        await Run.find(scope(req.user)).sort({ at: -1 }).limit(8).select('-_id -owner -role').lean(),
-      );
+      res.json(await Run.find(scope(req.user)).sort({ at: -1 }).limit(8).select('-_id -owner -role').lean());
     }),
   );
 }

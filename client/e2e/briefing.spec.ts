@@ -19,6 +19,22 @@ test('an administrator follows the handoff evidence, approves outreach and compa
     await expect(page.getByLabel('Briefing focus')).toHaveValue('outstanding');
     await page.getByRole('button', { name: 'Run briefing' }).click();
     const source = page.getByRole('button', { name: /Sumi Kapoor · Booking help requested/ });
+    const review = page.getByRole('group', { name: /Assignment for Sumi Kapoor/ });
+    let claims = 0;
+    await page.route('**/appointments/' + visit.id + '/outreach', async (route) => {
+      if (route.request().postDataJSON().action !== 'claim') return route.continue();
+      claims++;
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      await route.abort('failed');
+    });
+    await review.getByText('Review assignment').click();
+    await review.getByText('Cancel').click();
+    expect(claims).toBe(0);
+    await review.getByText('Review assignment').click();
+    await review.getByText('Approve assignment').click();
+    await expect(review).toContainText('Assigned to you');
+    expect(claims).toBe(1);
     await source.click();
     await expect(page).toHaveURL(new RegExp(visit.id + '$'));
     await page.getByRole('button', { name: 'Invite patient' }).click();
@@ -31,6 +47,12 @@ test('an administrator follows the handoff evidence, approves outreach and compa
     await page.reload();
     await page.getByText(/Recent briefings/).click();
     await expect(page.locator('.recent-briefs')).toContainText('No model calls');
+    await page
+      .locator('.recent-briefs')
+      .getByText(/Execution details/)
+      .first()
+      .click();
+    await expect(page.locator('.recent-briefs .agent-trace').first()).toContainText('Outreach');
     await expect(page.locator('.recent-briefs')).not.toContainText('Sumi');
   } finally {
     await patient.close();
