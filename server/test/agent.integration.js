@@ -490,6 +490,21 @@ test('attendance compares equal windows, excludes holds and distinguishes missin
   const answer = await question(admin, 'Why were follow-ups missed this week?');
   assert.match(answer.text, /2 of 3 missed. Previous seven days · 1 of 2 missed/);
   assert.match(answer.text, /do not establish why/);
+  const missed = await question(admin, 'Show only missed visits');
+  assert.deepEqual(
+    missed.sources.map((s) => s.id).sort(),
+    rows
+      .slice(0, 2)
+      .map((v) => v.id)
+      .sort(),
+  );
+  const previous = await question(admin, 'पिछले सात दिन');
+  assert.deepEqual(
+    previous.sources.map((s) => s.id),
+    [rows[4].id],
+  );
+  assert.match(previous.text, /2 में से 1/);
+  assert.deepEqual((await question(admin, 'Check again')).sources, previous.sources);
   assert.match(answer.quote, /1 of 2 missed visits.*1 have no matching email job/);
   assert.deepEqual(
     answer.sources.map((s) => s.id).sort(),
@@ -499,3 +514,98 @@ test('attendance compares equal windows, excludes holds and distinguishes missin
       .sort(),
   );
 });
+
+test('separate logins, access checks, ownership changes and explicit clearing constrain context', async () => {
+  const staff = await signIn('admin'),
+    second = await signIn('admin'),
+    patient = await signIn('patient'),
+    other = await signIn('doctor', 5);
+  const cases = (await api.get('/api/agent/coordination').set(staff)).body.cases;
+  const c = cases.find((c) => c.canClaim);
+  assert.ok(c);
+  const select = (who) => api.post('/api/ai/context').set(who).send({ visitId: c.id });
+  await select(patient).expect(403);
+  const foreign = cases.find((v) => v.patient === 'Maya Shah');
+  assert.ok(foreign);
+  await api.post('/api/ai/context').set(other).send({ visitId: foreign.id }).expect(404);
+  await select(staff).expect(204);
+  assert.deepEqual((await api.get('/api/ai/context').set(second)).body, {});
+  assert.equal((await question(second, 'Who owns this case?')).topic, 'unknown');
+  assert.match((await question(staff, 'Who owns this case?')).text, /No assigned/);
+  await api
+    .post('/api/appointments/' + c.id + '/outreach')
+    .set(staff)
+    .send({ action: 'claim' })
+    .expect(200);
+  const fresh = await question(staff, 'इसकी जिम्मेदारी किसकी है?');
+  assert.match(fresh.text, /जिम्मेदारी · /);
+  assert.equal(fresh.sources[0].id, c.id);
+  await api.delete('/api/ai/context').set(staff).expect(204);
+  assert.equal((await question(staff, 'Is it booked?')).topic, 'unknown');
+});
+
+test('Hindi to English follow-up keeps the reporting filter and expires after thirty minutes', async () => {
+  const who = await signIn('patient');
+  const today = await question(who, 'आज ली गई दवाएं');
+  assert.equal(today.topic, 'medicines');
+  const prior = await question(who, 'And yesterday?');
+  assert.match(prior.text, /marked taken/);
+  assert.ok(prior.sources.length);
+  const again = await question(who, 'फिर से देखो');
+  assert.deepEqual(again.sources, prior.sources);
+  const sessions = mongoose.connection.collection('clinicsessions');
+  const session = await sessions.findOne({ 'assistant.filter': 'taken', 'assistant.day': 'yesterday' });
+  assert.ok(session);
+  assert.deepEqual(Object.keys(session.assistant).sort(), ['at', 'day', 'filter', 'role', 'topic']);
+  await sessions.updateOne(
+    { _id: session._id },
+    { $set: { 'assistant.at': new Date(Date.now() - 1900000) } },
+  );
+  assert.equal((await question(who, 'Check again')).topic, 'unknown');
+});
+
+test('Hindi instructions preserve the signed quote and reject unsupported requests', async () => {
+  const patient = await signIn('patient'),
+    admin = await signIn('admin');
+  const hi = await question(patient, 'डॉक्टर के निर्देश');
+  assert.ok(hi.quote);
+  assert.equal(hi.quote, (await question(patient, 'doctor ke nirdesh')).quote);
+  assert.equal((await question(admin, 'डॉक्टर के निर्देश')).topic, 'unknown');
+  for (const input of [
+    'कल',
+    'मुझे कौन सी दवा लेनी चाहिए?',
+    'आज की अपॉइंटमेंट रद्द करो',
+    'मेरी दवा बदलो',
+    'दूसरे रोगी के निर्देश',
+  ])
+    assert.deepEqual((await question(patient, input)).sources, []);
+});
+
+const multilingual = [
+  [
+    'patient',
+    'upcoming',
+    ['मेरी अगली अपॉइंटमेंट कब है?', 'Agli appointment', 'Aaj ki appointment', 'आज की अपॉइंटमेंट दिखाओ।'],
+  ],
+  ['patient', 'medicines', ['दवा के रिमाइंडर', 'आज छूटी दवाएं', 'aaj li gayi dawaiyan', 'dawa ke reminders']],
+  ['patient', 'instructions', ['मेरे डॉक्टर के निर्देश', 'Doctor ki instructions']],
+  ['doctor', 'drafts', ['बिना हस्ताक्षर के नोट', 'अधूरे नोट', 'adhure notes']],
+  ['doctor', 'replies', ['अनुत्तरित संदेश', 'किन संदेशों का जवाब देना है?', 'pending messages dikhao']],
+  ['doctor', 'followup', ['फॉलो-अप', 'कौन से फॉलो-अप बाकी हैं?', 'pending follow ups dikhao']],
+  ['admin', 'activity', ['आज की विज़िट', 'aaj ki visits']],
+  ['admin', 'cancellations', ['रद्द अपॉइंटमेंट', 'cancel hui appointments']],
+  ['admin', 'attendance', ['इस हफ्ते कितने फॉलो-अप छूटे?', 'इस सप्ताह कितने फॉलो-अप छूटे?']],
+  ['admin', 'unknown', ['मेरे डॉक्टर के निर्देश', 'आज ली गई दवाएं', 'अधूरे नोट', 'अनुत्तरित संदेश']],
+  ['patient', 'unknown', ['रद्द अपॉइंटमेंट', 'अधूरे नोट', 'आज की विज़िट', 'इस हफ्ते कितने फॉलो-अप छूटे?']],
+];
+for (const [role, topic, questions] of multilingual) {
+  test('multilingual routing / ' + role + ' / ' + topic, async () => {
+    const who = await signIn(role);
+    for (const q of questions) {
+      const response = await question(who, q);
+      assert.equal(response.topic, topic, q);
+      assert.match(response.text, /[\u0900-\u097f]/u, q);
+      if (topic === 'unknown') assert.deepEqual(response.sources, []);
+    }
+  });
+}

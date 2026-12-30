@@ -123,3 +123,11 @@ class AssistantTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(choose("patient", text), topic)
                 self.assertEqual(choose("admin", text), "unknown")
+
+class RetrievalBoundaryTests(unittest.TestCase):
+    def test_interpreter_is_a_service_and_interpretation_is_not_a_lookup(self):
+        from assistant import rank_sources
+        passages = ['A Hindi interpreter was requested.', 'Laboratory result received.']
+        self.assertEqual(rank_sources('Hindi interpreter', passages), [0])
+        for request in ('Interpret my laboratory result', 'Interpretation of laboratory result'):
+            self.assertEqual(rank_sources(request, passages), [])

@@ -91,6 +91,10 @@ test('local coordination and timeline link back to signed evidence and an unsent
     await detail.getByText('Investigate case').click();
     await expect(detail.getByText('Linked booking')).toBeVisible();
     await expect(detail.getByText('Both calendars')).toBeVisible();
+    await detail.getByText('Continue in assistant').click();
+    await expect(doctor.locator('.chat-memory')).toContainText('Tanu Kapoor');
+    await doctor.getByText('Who owns this case?', { exact: true }).click();
+    await expect(doctor.getByText('No assigned outreach owner.')).toBeVisible();
     await detail.getByText('Case history').click();
     await expect(detail.getByText(/Opened ·/)).toBeVisible();
     await doctor.goto('/doctor/visit/' + second.id);
@@ -124,4 +128,31 @@ test('the doctor reviews local excerpts and persists a SOAP draft without signin
   await expect(page.getByText('Draft saved', { exact: true }).first()).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Visit summary')).toHaveValue(/Assessment — Fictional Assessment/);
+});
+
+test('mobile Hindi follow-ups keep the topic across reload and the execution graph is interactive', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await loginDemo(page, 'Patient');
+  await page.goto('/patient/assistant');
+  await page.getByRole('button', { name: 'हिन्दी', exact: true }).click();
+  await page.getByRole('button', { name: 'आज ली गई दवाएं' }).click();
+  await expect(page.locator('.chat-memory')).toContainText('ली गई दर्ज दवाएं');
+  await page.reload();
+  await expect(page.locator('.chat-memory')).toContainText('Reported taken');
+  await page.getByRole('button', { name: 'And yesterday?' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'marked taken' })).toBeVisible();
+  await page.getByText('Clear context', { exact: true }).click();
+  await expect(page.locator('.chat-memory')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Run briefing' }).click();
+  await page.getByText('How this was checked').click();
+  await page
+    .locator('.brief-result')
+    .getByText(/Execution details/)
+    .click();
+  const graph = page.locator('.brief-result .execution-map');
+  await graph.getByRole('button').nth(1).click();
+  await expect(graph.locator('.flow-inspector')).toContainText('Step 2 of 7');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });

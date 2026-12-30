@@ -1,3 +1,5 @@
+import { conversation } from './identity.js';
+import { contextFor, contextRoutes, resolveTurn, localize } from './conversation.js';
 import { attendance, compareSigned } from './investigation.js';
 import express from 'express';
 import { careTasks } from './continuity.js';
@@ -232,7 +234,7 @@ function answer(rows, role, topic, question) {
       quote: record?.instructions,
     };
   }
-  return { text, topic, sources };
+  return { text, topic, sources, count: found.length };
 }
 
 // This lookup is scoped before choosing an answer. Never fall back to another
@@ -276,6 +278,7 @@ function visitAnswer(visit, note, topic, message) {
 }
 
 export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
+  contextRoutes(api);
   const metrics = { requests: 0, failures: 0, lastMs: null };
   async function send(path, body) {
     const start = performance.now();
@@ -343,17 +346,25 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
         /\bmiss(?:ed|ing)\b/i.test(message) &&
         /follow[- ]?ups?/i.test(message) &&
         /this week|last (?:seven|7) days/i.test(message)
-      )
-        return res.json(await attendance(req.user));
+      ) {
+        const result = await attendance(req.user);
+        await conversation(req, { topic: 'attendance' });
+        return res.json(result);
+      }
       if (
         !focus &&
         req.user.role === 'patient' &&
         /^(?:what changed since my (?:last|previous) visit|compare my last two (?:visits|appointments))\??$/i.test(
           message,
         )
-      )
+      ) {
+        await conversation(req, null);
         return res.json(await compareSigned(req.user));
-      const { topic } = await send('/choose', { question: message, role: req.user.role });
+      }
+      const turn = focus ? null : await resolveTurn(req, message, allowed[req.user.role]);
+      if (turn?.reply) return res.json(turn.reply);
+      const { topic } = turn || (await send('/choose', { question: message, role: req.user.role }));
+      if (!focus && !contextFor(topic, message)) await conversation(req, null);
       if (focus && topic !== focus)
         return res.json({
           topic: 'unknown',
@@ -444,7 +455,10 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
         .sort({ start: 1 })
         .select('status paymentStatus date time patient doctor ' + (fields[topic] || ''));
       if (topic === 'followup') await linkRechecks(rows);
-      res.json(answer(rows, req.user.role, topic, message));
+      const reply = answer(rows, req.user.role, topic, turn?.query || message);
+      const context = turn?.context || contextFor(topic, message);
+      if (context) await conversation(req, context);
+      res.json(turn?.hindi ? localize(reply, context) : reply);
     }),
   );
   const prompt = z.strictObject({ question: z.string().trim().min(1).max(300) });

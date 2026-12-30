@@ -11,6 +11,10 @@ const Session = mongoose.model(
   new mongoose.Schema({
     digest: { type: String, unique: true },
     user: { type: mongoose.ObjectId, ref: 'User' },
+    assistant: new mongoose.Schema(
+      { role: String, topic: String, filter: String, day: String, visitId: String, at: Date },
+      { _id: false },
+    ),
     expiresAt: { type: Date, expires: 0 },
   }),
 );
@@ -395,4 +399,20 @@ export function identityRoutes(
 }
 export async function revokeSessions(user) {
   await Session.deleteMany({ user });
+}
+
+// Store only bounded navigation context on this login. Session revocation removes it.
+export async function conversation(req, value) {
+  const match = { digest: digest(tokenFrom(req)), user: req.user._id, expiresAt: { $gt: new Date() } };
+  if (value !== undefined) {
+    await Session.updateOne(
+      match,
+      value === null
+        ? { $unset: { assistant: 1 } }
+        : { $set: { assistant: { ...value, role: req.user.role, at: new Date() } } },
+    );
+    return;
+  }
+  const saved = (await Session.findOne(match).select('assistant').lean())?.assistant;
+  if (saved?.role === req.user.role && Date.now() - saved.at.getTime() < 1800000) return saved;
 }

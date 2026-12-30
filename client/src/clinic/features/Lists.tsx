@@ -4,7 +4,7 @@ import { OpeningChoices, type Opening } from './OpeningAssistant';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, Bell, Check, ChevronRight, SendHorizontal, Sparkles } from 'lucide-react';
-import { api, notificationTarget, stamp, title, upcoming, useAction, useClinic } from '../api';
+import { api, notificationTarget, stamp, title, upcoming, useAction, useClinic, useData } from '../api';
 import { Empty, Heading, Panel, Problem, VisitList } from '../ui';
 
 export function Appointments() {
@@ -241,6 +241,58 @@ export function Assistant() {
       'Wait times and no-shows today',
     ],
   };
+  const [hi, setHi] = useState(false);
+  const { data: memory } = useData<{
+    topic?: string;
+    label: string;
+    hi: string;
+    day?: string;
+    dates: boolean;
+  }>('/ai/context', 60000, examples[me.role].length > 0);
+  const hindiExamples = {
+    patient: [
+      'मेरी अगली अपॉइंटमेंट कब है?',
+      'आज की अपॉइंटमेंट',
+      'मेरे फॉलो-अप',
+      'डॉक्टर के निर्देश',
+      'आज ली गई दवाएं',
+      'आज छूटी दवाएं',
+      'दवा के रिमाइंडर',
+      'किन संदेशों का जवाब देना है?',
+    ],
+    doctor: [
+      'इस हफ्ते कितने फॉलो-अप छूटे?',
+      'आज की अपॉइंटमेंट',
+      'आने वाले कल की अपॉइंटमेंट',
+      'कौन से फॉलो-अप बाकी हैं?',
+      'अधूरे नोट',
+      'अनुत्तरित संदेश',
+    ],
+    admin: [
+      'इस हफ्ते कितने फॉलो-अप छूटे?',
+      'आज की विज़िट',
+      'आज की अपॉइंटमेंट',
+      'आने वाले कल की अपॉइंटमेंट',
+      'रद्द अपॉइंटमेंट',
+      'कौन से फॉलो-अप बाकी हैं?',
+    ],
+    lab: [],
+    pharmacy: [],
+  };
+  const followups =
+    memory?.topic === 'attendance'
+      ? hi
+        ? ['सिर्फ छूटे हुए दिखाओ', 'पिछले सात दिन']
+        : ['Show only missed visits', 'Previous seven days']
+      : memory?.topic === 'case'
+        ? hi
+          ? ['इसकी जिम्मेदारी किसकी है?', 'क्या फॉलो-अप बुक है?']
+          : ['Who owns this case?', 'Is it booked?']
+        : memory?.dates
+          ? hi
+            ? ['बीता कल', 'आज', 'आने वाला कल']
+            : ['And yesterday?', 'What about today?', 'And tomorrow?']
+          : [];
   const [coordination, requestCheck] = useState<{ day: string }>();
   const ask = (message: string) =>
     run(async () => {
@@ -254,7 +306,7 @@ export function Assistant() {
         return;
       }
       const answer = await api<Reply>('/ai/chat', { message });
-      setReplies((prev) => [{ question: message, answer }, ...prev]);
+      setReplies((prev) => [{ question: message, answer }, ...prev].slice(0, 10));
       setQuestion('');
     });
   return (
@@ -267,11 +319,58 @@ export function Assistant() {
           <span className="tile">
             <Sparkles />
           </span>
-          <h2>What would you like to check?</h2>
+          <div className="split">
+            <h2>{hi ? 'आप क्या देखना चाहते हैं?' : 'What would you like to check?'}</h2>
+            <button className="secondary" onClick={() => setHi(!hi)}>
+              {hi ? 'English' : 'हिन्दी'}
+            </button>
+          </div>
           <p>
-            Find visits and open work in your workspace. This assistant can’t diagnose, prescribe or change
-            records.
+            {hi
+              ? 'अपनी जानकारी देखने के लिए नीचे दिए प्रश्न चुनें। डॉक्टर के निर्देश मूल भाषा में दिखेंगे।'
+              : 'Find visits and open work. This assistant cannot diagnose, prescribe or change records.'}
           </p>
+          {memory?.topic && (
+            <div className="chat-memory" aria-live="polite">
+              <small>{hi ? 'इस सत्र में याद रखा गया विषय · 30 मिनट' : 'Current context · 30 minutes'}</small>
+              <b>
+                {hi ? memory.hi : memory.label}
+                {memory.day
+                  ? ' · ' +
+                    (hi
+                      ? (
+                          { today: 'आज', yesterday: 'बीता कल', tomorrow: 'आने वाला कल' } as Record<
+                            string,
+                            string
+                          >
+                        )[memory.day]
+                      : memory.day)
+                  : ''}
+              </b>
+              <div className="wrap">
+                {[...followups, hi ? 'फिर से देखो' : 'Check again'].map((t) => (
+                  <button key={t} className="link" disabled={busy} onClick={() => ask(t)}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {(memory?.topic || replies.length > 0) && (
+            <button
+              className="link"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await api('/ai/context', undefined, 'DELETE');
+                  setReplies([]);
+                  setQuestion('');
+                })
+              }
+            >
+              {hi ? 'संदर्भ मिटाएं' : 'Clear context'}
+            </button>
+          )}
           <form
             className="composer"
             onSubmit={(e) => {
@@ -280,18 +379,23 @@ export function Assistant() {
             }}
           >
             <input
-              aria-label="Ask a question"
+              id="assistant-question"
+              aria-label={hi ? 'सवाल पूछें' : 'Ask a question'}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               maxLength={500}
-              placeholder="Ask about your clinic records"
+              placeholder={hi ? 'जैसे, आज की अपॉइंटमेंट' : 'Ask about your clinic records'}
             />
-            <button className="primary" disabled={busy || !question.trim()} aria-label="Ask assistant">
+            <button
+              className="primary"
+              disabled={busy || !question.trim()}
+              aria-label={hi ? 'पूछें' : 'Ask assistant'}
+            >
               <SendHorizontal />
             </button>
           </form>
           <div className="wrap">
-            {examples[me.role].map((t) => (
+            {(hi ? hindiExamples : examples)[me.role].map((t) => (
               <button className="secondary" key={t} disabled={busy} onClick={() => ask(t)}>
                 {t}
               </button>

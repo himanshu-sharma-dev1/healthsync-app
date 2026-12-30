@@ -119,3 +119,15 @@ Open **My health → My records**. The timeline combines signed revisions, consu
 4. In the signed visit, open **Draft instructions from signed plan**. Check the revision, directions and follow-up, then review the unsent message. Existing drafts are preserved. Recheck the latest signed record before sending, especially after an amendment.
 
 These workflows use local record queries, field matching and extractive drafting. They do not send documents, patient text or clinical decisions to Gemini. Use fictional records for demonstrations.
+
+## Continue an investigation
+
+In Assistant, choose **हिन्दी** and try **आज ली गई दवाएं** as a patient. Switch to English and ask **And yesterday?**. Doctors and administrators can start with **इस हफ्ते कितने फॉलो-अप छूटे?** and compare the previous seven days. Use **Continue in assistant** from a case to check its current owner or booking status.
+
+The login session remembers the topic, date range, filters or selected case across reloads. Follow-ups query authorized records again. After 30 minutes of inactivity the assistant ignores the previous context. **Clear context** removes it immediately. Separate logins have independent contexts. Hindi and Romanized Hindi support covers selected questions and summaries. Signed directions and record excerpts stay in their original language.
+
+Run a briefing and open **How this was checked → Execution details**. Select a step to inspect the recorded tool result and timing. Bars compare each step to the longest step in that run. The graph shows recorded execution order.
+
+## Evaluate retrieval
+
+Run `python evaluate.py` and `python evaluate_workflows.py` inside the assistant container. The second benchmark adds 48 fictional English questions with separate scores for direct matches, paraphrases, missing evidence and unsupported requests. Compare semantic search with the keyword baseline. The agent integration suite checks Hindi and Hinglish routing, login isolation and refreshed evidence separately.

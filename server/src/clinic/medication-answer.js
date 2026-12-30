@@ -27,6 +27,7 @@ export function medicationAnswer(rows, question, day = clinicDate()) {
       : 'without a report';
   return {
     topic: 'medicines',
+    count: found.length,
     text:
       'Medication reminders · ' +
       found.length +

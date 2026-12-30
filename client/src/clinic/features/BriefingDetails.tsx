@@ -1,5 +1,6 @@
+import { TraceGraph } from './TraceGraph';
 import { useState } from 'react';
-import { api, appointment, title, useAction, useClinic } from '../api';
+import { api, appointment, useAction, useClinic } from '../api';
 import type { Visit } from '../types';
 import { Problem } from '../ui';
 
@@ -17,26 +18,7 @@ export function Execution({ trace }: { trace?: TraceEntry[] }) {
   return (
     <details>
       <summary>Execution details · {trace.length} steps</summary>
-      <ol className="agent-trace">
-        {trace.map((entry, i) => (
-          <li key={i}>
-            <b>
-              {entry.kind === 'planner'
-                ? entry.key === 'plan'
-                  ? 'Select queues'
-                  : 'Prioritize results'
-                : title(entry.key)}
-            </b>
-            <small>
-              {entry.status === 'ok' ? 'Completed' : title(entry.status)}
-              {entry.total !== undefined && ' · ' + entry.total + ' matches'}
-              {entry.kind === 'planner' &&
-                (entry.tokens !== undefined ? ' · ' + entry.tokens + ' tokens' : ' · Usage unavailable')}
-              {' · ' + entry.elapsedMs + ' ms'}
-            </small>
-          </li>
-        ))}
-      </ol>
+      <TraceGraph trace={trace} />
     </details>
   );
 }

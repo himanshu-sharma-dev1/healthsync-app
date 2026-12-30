@@ -236,7 +236,7 @@ STOP = {
     "all",
 }
 UNSUPPORTED = re.compile(
-    r"\b(should|dose|dosage|diagnos\w*|symptom\w*|treat\w*|recommend\w*|prescribe|double|safe|pain|emergency|interpret\w*|mean|normal|dangerous|interaction\w*)\b",
+    r"\b(should|dose|dosage|diagnos\w*|symptom\w*|treat\w*|recommend\w*|prescribe|double|safe|pain|emergency|interpret(?!ers?\b)\w*|mean|normal|dangerous|interaction\w*)\b",
     re.IGNORECASE,
 )
 

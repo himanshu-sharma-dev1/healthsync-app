@@ -3,7 +3,7 @@ import { loadVisit, Visit, scope } from './visits.js';
 import { followUpFor } from './follow-ups.js';
 import { directoryOpenings } from './scheduling.js';
 
-export async function attendance(user) {
+export async function attendance(user, filter, hindi = false) {
   const today = clinicDate();
   const rows = await Visit.find({
     ...scope(user),
@@ -33,6 +33,23 @@ export async function attendance(user) {
         'outreach.state outreach.owner.id',
       )
     : [];
+  if (filter === 'missed' || filter === 'previous') {
+    const subset = filter === 'previous' ? previous : current;
+    const selected = subset.filter((v) => v.status === 'missed');
+    const range = filter === 'previous' ? [nextDate(today, -13), nextDate(today, -7)] : [split, today];
+    return {
+      topic: 'attendance',
+      text:
+        range.join(' – ') +
+        ' IST · ' +
+        (hindi
+          ? subset.length
+            ? subset.length + ' में से ' + selected.length + ' फॉलो-अप छूटे।'
+            : 'कोई पूरा या छूटा हुआ फॉलो-अप नहीं मिला।'
+          : describe(subset)),
+      sources: selected.map((v) => ({ id: v.id, label: v.patient.name + ' · ' + v.date })),
+    };
+  }
   const evidence = [];
   if (user.role === 'admin' && missed.length) {
     const jobs = missed.map((v) => v.outbox.find((d) => d.slot && +d.slot === +v.start));

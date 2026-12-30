@@ -83,6 +83,18 @@ export function Investigation({ id }: { id: string }) {
       <Problem error={error} />
       {data && (
         <>
+          <button
+            className="link"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await api('/ai/context', { visitId: id });
+                document.getElementById('assistant-question')?.focus();
+              })
+            }
+          >
+            Continue in assistant
+          </button>
           <small>Local investigation · {stamp(data.at)} IST</small>
           <ol className="agent-trace">
             {data.steps.map((s, i) => (
