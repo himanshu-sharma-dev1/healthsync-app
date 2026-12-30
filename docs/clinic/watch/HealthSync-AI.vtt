@@ -1,0 +1,28 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:08.617
+Maya asks which medicines she marked as taken today.
+
+00:00:08.617 --> 00:00:15.702
+She switches to English. The assistant remembers the topic and checks yesterday’s records.
+
+00:00:15.702 --> 00:00:27.210
+On fictional cases, Gemini selects read-only checks. The clinic keeps control of record access.
+
+00:00:27.210 --> 00:00:34.667
+Open the execution path to inspect a model call and the worklists it selected.
+
+00:00:34.667 --> 00:00:41.222
+The administrator starts a local review. Each batch saves up to three counts with timestamps.
+
+00:00:41.222 --> 00:00:48.988
+After a reload, the review resumes from the saved checkpoint. Earlier counts stay in place.
+
+00:00:48.988 --> 00:00:55.346
+Compare recent briefing times, fallback counts and recorded tokens for this account.
+
+00:00:55.346 --> 00:01:01.482
+The same 66 fictional questions are scored three ways. Filter to see the 12 paraphrases.
+
+00:01:01.482 --> 00:01:07.184
+All 12 matched with clinic vocabulary. This small development set measures search, not clinical accuracy.

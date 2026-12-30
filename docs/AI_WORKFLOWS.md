@@ -131,3 +131,27 @@ Run a briefing and open **How this was checked → Execution details**. Select a
 ## Evaluate retrieval
 
 Run `python evaluate.py` and `python evaluate_workflows.py` inside the assistant container. The second benchmark adds 48 fictional English questions with separate scores for direct matches, paraphrases, missing evidence and unsupported requests. Compare semantic search with the keyword baseline. The agent integration suite checks Hindi and Hinglish routing, login isolation and refreshed evidence separately.
+
+## Resume a worklist review
+
+From **Assistant → Worklist review**, select **Start review**. Each click reads at most three local queues using the same role and record permissions as the briefing. Reload or sign in again to the same account and choose **Resume review**. Completed reviews offer **Start new review**. This is a user-paced read-only workflow. It does not run in the background or resume a model conversation.
+
+MongoDB stores one checkpoint per account and role for seven days after the last successful batch. It contains queue identifiers, counts, timestamps and a revision. People sharing a demo account share its checkpoint, unlike the per-login chat topic. Each count is a historical observation. Run a fresh briefing for current source links. If two tabs submit the same revision, only one batch is saved. A failed batch leaves the last saved checkpoint intact.
+
+For a bilingual example, ask “कृपया बताइए मैंने आज कौन सी दवाएं ली हैं?” and follow with “And yesterday?”. Hindi and Hinglish support covers a limited vocabulary for reading worklists, date filters and recorded medication status. “कल” alone needs clarification. The assistant keeps signed wording unchanged.
+
+## Compare performance
+
+Open **AI performance & search evaluations**. Bars show elapsed milliseconds for up to eight recent briefings from this account, oldest first. L means local checks and S means a sample planner request, including requests that fell back locally. Different scopes and worklist sizes affect timing. Usage totals include only reported tokens.
+
+The offline chart compares three search configurations on the same 66 fictional questions. Select **Paraphrase** for the 12 reworded questions. The vocabulary helps rank candidate passages without editing the signed record. These examples guided development. They cannot establish accuracy on real patients or unfamiliar wording.
+
+Regenerate the snapshot from the repository root after rebuilding the assistant image.
+
+```sh
+docker compose exec -T assistant python benchmark.py > /tmp/healthsync-benchmark.json &&
+  cp /tmp/healthsync-benchmark.json client/src/clinic/features/benchmark.json
+docker compose exec -T assistant python evaluate_transfer.py
+```
+
+The second command runs a separate 12-question set with new wording, distracting passages and unsupported requests. It is excluded from the 66-question comparison.

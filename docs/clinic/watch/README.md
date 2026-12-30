@@ -2,7 +2,7 @@
 
 [Open the video library](https://iktaratech.com:9019/watch/) to follow a fictional patient from her first question through a confirmed return visit. The player opens without a clinic code. It never signs you in or changes a record.
 
-**To watch offline**, keep this folder together and open [index.html](index.html) in a browser. For standalone playback, use the MP4 links below. The first four videos are narrated. The real-time call proof is silent with captions. The hosted clinic uses a self-signed certificate. If your device cannot verify the site, use a local copy of the videos.
+**To watch offline**, keep this folder together and open [index.html](index.html) in a browser. For standalone playback, use the MP4 links below. The first four videos are narrated. The real-time call proof and AI walkthrough are silent with captions. The hosted clinic uses a self-signed certificate. If your device cannot verify the site, use a local copy of the videos.
 
 | Video | Length | Scenes | What to look for | English captions |
 | --- | ---: | ---: | --- | --- |
@@ -11,6 +11,7 @@
 | [Clinic checks](HealthSync-Clinic-Checks.mp4) | 3:31 | 11 | Watch the clinic respond to payment failures, changes and staff requests. | [SRT](HealthSync-Clinic-Checks.srt) · [VTT](HealthSync-Clinic-Checks.vtt) |
 | [On a phone](HealthSync-Mobile.mp4) | 1:13 | 6 | Move a visit, export a calendar event and look up an earlier prescription. | [SRT](HealthSync-Mobile.srt) · [VTT](HealthSync-Mobile.vtt) |
 | [Call proof](HealthSync-Call-Proof.mp4) | 1:12 | 7 | Two browsers on one host, in real time with WebRTC counters. Silent with captions. | [SRT](HealthSync-Call-Proof.srt) · [VTT](HealthSync-Call-Proof.vtt) |
+| [AI in the clinic](HealthSync-AI.mp4) | 1:07 | 9 | [Watch bilingual questions, Gemini tool calls, resumable reviews and benchmarks](https://iktaratech.com:9019/watch/#ai). | [SRT](HealthSync-AI.srt) · [VTT](HealthSync-AI.vtt) |
 
 ## A few places to start
 

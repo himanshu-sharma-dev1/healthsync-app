@@ -2487,5 +2487,162 @@ window.HealthSyncFilms = [
         "chapter": "leave"
       }
     ]
+  },
+  {
+    "id": "ai",
+    "name": "AI in the clinic",
+    "description": "Follow a bilingual question, inspect a sample briefing and resume an interrupted review.",
+    "file": "HealthSync-AI",
+    "duration": 67.184,
+    "silent": true,
+    "portrait": false,
+    "chapters": [
+      {
+        "id": "question",
+        "title": "Ask in Hindi",
+        "description": "Maya asks which medicines she marked as taken today.",
+        "roles": [
+          "Patient"
+        ],
+        "start": 0.0,
+        "end": 8.617
+      },
+      {
+        "id": "context",
+        "title": "Change the date",
+        "description": "She switches to English. The assistant remembers the topic and checks yesterday’s records.",
+        "roles": [
+          "Patient"
+        ],
+        "start": 8.617,
+        "end": 15.702
+      },
+      {
+        "id": "planner",
+        "title": "Plan a briefing",
+        "description": "On fictional cases, Gemini selects read-only checks. The clinic keeps control of record access.",
+        "roles": [
+          "Admin"
+        ],
+        "start": 15.702,
+        "end": 27.21
+      },
+      {
+        "id": "steps",
+        "title": "Inspect the trace",
+        "description": "Open the execution path to inspect a model call and the worklists it selected.",
+        "roles": [
+          "Admin"
+        ],
+        "start": 27.21,
+        "end": 34.667
+      },
+      {
+        "id": "review",
+        "title": "Save progress",
+        "description": "The administrator starts a local review. Each batch saves up to three counts with timestamps.",
+        "roles": [
+          "Admin"
+        ],
+        "start": 34.667,
+        "end": 41.222
+      },
+      {
+        "id": "resume",
+        "title": "Resume the review",
+        "description": "After a reload, the review resumes from the saved checkpoint. Earlier counts stay in place.",
+        "roles": [
+          "Admin"
+        ],
+        "start": 41.222,
+        "end": 48.988
+      },
+      {
+        "id": "latency",
+        "title": "Compare runs",
+        "description": "Compare recent briefing times, fallback counts and recorded tokens for this account.",
+        "roles": [
+          "Admin"
+        ],
+        "start": 48.988,
+        "end": 55.346
+      },
+      {
+        "id": "search",
+        "title": "Test paraphrases",
+        "description": "The same 66 fictional questions are scored three ways. Filter to see the 12 paraphrases.",
+        "roles": [
+          "Admin"
+        ],
+        "start": 55.346,
+        "end": 61.482
+      },
+      {
+        "id": "limits",
+        "title": "Read the results",
+        "description": "All 12 matched with clinic vocabulary. This small development set measures search, not clinical accuracy.",
+        "roles": [
+          "Admin"
+        ],
+        "start": 61.482,
+        "end": 67.184
+      }
+    ],
+    "captions": [
+      {
+        "start": 0.0,
+        "end": 8.617,
+        "text": "Maya asks which medicines she marked as taken today.",
+        "chapter": "question"
+      },
+      {
+        "start": 8.617,
+        "end": 15.702,
+        "text": "She switches to English. The assistant remembers the topic and checks yesterday’s records.",
+        "chapter": "context"
+      },
+      {
+        "start": 15.702,
+        "end": 27.21,
+        "text": "On fictional cases, Gemini selects read-only checks. The clinic keeps control of record access.",
+        "chapter": "planner"
+      },
+      {
+        "start": 27.21,
+        "end": 34.667,
+        "text": "Open the execution path to inspect a model call and the worklists it selected.",
+        "chapter": "steps"
+      },
+      {
+        "start": 34.667,
+        "end": 41.222,
+        "text": "The administrator starts a local review. Each batch saves up to three counts with timestamps.",
+        "chapter": "review"
+      },
+      {
+        "start": 41.222,
+        "end": 48.988,
+        "text": "After a reload, the review resumes from the saved checkpoint. Earlier counts stay in place.",
+        "chapter": "resume"
+      },
+      {
+        "start": 48.988,
+        "end": 55.346,
+        "text": "Compare recent briefing times, fallback counts and recorded tokens for this account.",
+        "chapter": "latency"
+      },
+      {
+        "start": 55.346,
+        "end": 61.482,
+        "text": "The same 66 fictional questions are scored three ways. Filter to see the 12 paraphrases.",
+        "chapter": "search"
+      },
+      {
+        "start": 61.482,
+        "end": 67.184,
+        "text": "All 12 matched with clinic vocabulary. This small development set measures search, not clinical accuracy.",
+        "chapter": "limits"
+      }
+    ]
   }
 ];

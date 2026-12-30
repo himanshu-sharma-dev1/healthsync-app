@@ -1,0 +1,77 @@
+[
+  {
+    "label": "Keywords",
+    "groups": {
+      "literal": [
+        24,
+        24
+      ],
+      "paraphrase": [
+        3,
+        12
+      ],
+      "no evidence": [
+        6,
+        6
+      ],
+      "unsupported": [
+        6,
+        6
+      ],
+      "original": [
+        12,
+        18
+      ]
+    }
+  },
+  {
+    "label": "MiniLM + keywords",
+    "groups": {
+      "literal": [
+        24,
+        24
+      ],
+      "paraphrase": [
+        5,
+        12
+      ],
+      "no evidence": [
+        6,
+        6
+      ],
+      "unsupported": [
+        6,
+        6
+      ],
+      "original": [
+        17,
+        18
+      ]
+    }
+  },
+  {
+    "label": "With clinic vocabulary",
+    "groups": {
+      "literal": [
+        24,
+        24
+      ],
+      "paraphrase": [
+        12,
+        12
+      ],
+      "no evidence": [
+        6,
+        6
+      ],
+      "unsupported": [
+        6,
+        6
+      ],
+      "original": [
+        18,
+        18
+      ]
+    }
+  }
+]

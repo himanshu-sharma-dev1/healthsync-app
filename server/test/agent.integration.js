@@ -609,3 +609,45 @@ for (const [role, topic, questions] of multilingual) {
     }
   });
 }
+
+test('review checkpoints resume after login, reject stale retries and isolate accounts', async () => {
+  const login = async (role) => ({
+    Authorization: 'Bearer ' + (await api.post('/api/auth/demo').send({ role }).expect(200)).body.token,
+  });
+  const path = '/api/agent/checkpoint';
+  const user = await login('doctor');
+  const advance = (who, revision, restart = false) => api.post(path).set(who).send({ revision, restart });
+  const first = await advance(user, null).expect(200);
+  assert.equal(first.body.rows.length, 3);
+  const again = await login('doctor');
+  assert.deepEqual((await api.get(path).set(again)).body, first.body);
+  const other = await login('patient');
+  assert.deepEqual((await api.get(path).set(other)).body.rows, []);
+  await advance(other, first.body.revision).expect(409);
+  const pair = await Promise.all([advance(user, first.body.revision), advance(again, first.body.revision)]);
+  assert.deepEqual(pair.map((r) => r.status).sort(), [200, 409]);
+  const next = pair.find((r) => r.status === 200).body;
+  assert.equal(next.rows.length, 6);
+  const last = (await advance(user, next.revision).expect(200)).body;
+  assert.equal(new Set(last.rows.map((r) => r.key)).size, last.total);
+  assert.deepEqual(last.rows.slice(0, 3), first.body.rows);
+  assert.deepEqual(Object.keys(last.rows[0]).sort(), ['at', 'key', 'total']);
+  await advance(user, last.revision).expect(409);
+  assert.equal((await advance(user, last.revision, true)).body.rows.length, 3);
+});
+test('composed Hindi and Hinglish requests preserve filters, clarify dates and decline advice', async () => {
+  const who = await signIn('patient');
+  for (const [q, topic, expected] of [
+    ['कृपया बताइए मैंने आज कौन सी दवाएं ली हैं?', 'medicines', /ली गई दर्ज/],
+    ['mujhe beete kal ki skipped medicines dikhao please', 'medicines', /छोड़ी गई/],
+    ['please meri upcoming appointments aaj ki dikhao', 'upcoming', /अपॉइंटमेंट/],
+    ['और कल का क्या?', 'unknown', /बीता कल/],
+    ['कौन सी दवा लेनी चाहिए', 'unknown', /डॉक्टर/],
+    ['mujhe aaj medicines aur appointments dikhao', 'unknown', /सूची/],
+    ['mujhe aaj ke pending messages dikhao', 'replies', /संदेश/],
+  ]) {
+    const r = await question(who, q);
+    assert.equal(r.topic, topic, q);
+    assert.match(r.text, expected);
+  }
+});

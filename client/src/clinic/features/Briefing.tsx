@@ -1,3 +1,4 @@
+import { ReviewProgress, Performance } from './ReviewProgress';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, ChevronRight, ListChecks, LoaderCircle, Sparkles } from 'lucide-react';
@@ -52,38 +53,41 @@ function Usage({ run }: { run: Brief | Past }) {
 function RecentRuns({ retry, busy, cloud }: { retry: (r: Past) => void; busy: boolean; cloud: boolean }) {
   const { data, error } = useData<Past[]>('/agent/runs', 0);
   if (error) return <Problem error="Could not load recent runs." />;
-  if (!data?.length) return null;
+  if (!data?.length) return <Performance runs={[]} />;
   return (
-    <details className="recent-briefs">
-      <summary>Recent briefings · {data.length}</summary>
-      <small>
-        Up to eight runs from this account over seven days. Only counts, scope and run details are kept.
-      </small>
-      {data.map((r, i) => (
-        <div className="brief-step" key={i}>
-          <div className="grow">
-            <b>
-              {choices.find((c) => c[0] === r.focus)?.[1]} · {stamp(r.at)} IST
-            </b>
-            <small>
-              {r.engine === 'local' ? 'Local checks' : r.engine}
-              {r.sampleOnly ? ' · Sample cases' : ''}
-              {r.fallback ? ' · Fallback' : ''} · {r.counts.length} queues checked
-            </small>
+    <>
+      <Performance runs={data} />
+      <details className="recent-briefs">
+        <summary>Recent briefings · {data.length}</summary>
+        <small>
+          Up to eight runs from this account over seven days. Only counts, scope and run details are kept.
+        </small>
+        {data.map((r, i) => (
+          <div className="brief-step" key={i}>
+            <div className="grow">
+              <b>
+                {choices.find((c) => c[0] === r.focus)?.[1]} · {stamp(r.at)} IST
+              </b>
+              <small>
+                {r.engine === 'local' ? 'Local checks' : r.engine}
+                {r.sampleOnly ? ' · Sample cases' : ''}
+                {r.fallback ? ' · Fallback' : ''} · {r.counts.length} queues checked
+              </small>
+            </div>
+            <Usage run={r} />
+            <div className="agent-history">
+              {r.incomplete && <small>Incomplete check</small>}
+              <Execution trace={r.trace} />
+              {(r.incomplete || r.fallback) && (!r.sampleOnly || cloud) && (
+                <button className="link" disabled={busy} onClick={() => retry(r)}>
+                  {r.sampleOnly ? 'Retry Gemini on samples' : 'Retry local checks'}
+                </button>
+              )}
+            </div>
           </div>
-          <Usage run={r} />
-          <div className="agent-history">
-            {r.incomplete && <small>Incomplete check</small>}
-            <Execution trace={r.trace} />
-            {(r.incomplete || r.fallback) && (!r.sampleOnly || cloud) && (
-              <button className="link" disabled={busy} onClick={() => retry(r)}>
-                {r.sampleOnly ? 'Retry Gemini on samples' : 'Retry local checks'}
-              </button>
-            )}
-          </div>
-        </div>
-      ))}
-    </details>
+        ))}
+      </details>
+    </>
   );
 }
 export function Briefing() {
@@ -236,6 +240,7 @@ export function Briefing() {
           </details>
         </div>
       )}
+      <ReviewProgress />
       <RecentRuns busy={busy} cloud={!!cloud} retry={(r) => check(r.focus, r.sampleOnly)} />
     </Panel>
   );

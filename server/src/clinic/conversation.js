@@ -136,6 +136,102 @@ const english = {
   case: 'Selected visit',
 };
 const dateTopics = ['upcoming', 'followup', 'medicines', 'replies', 'activity', 'cancellations'];
+// Compose a worklist with a date and common conversational modifiers.
+// Leave unsupported requests alone rather than guessing from one keyword.
+const readWords = new Set(
+  `आज बीते बीता कल का की के आने वाले वाला गत दिन मैंने कौन सी कितनी कितने हैं है क्या ली लिया लीं दवा दवाएं दवाएँ दवाई दवाइयां छूटी छोड़ी रिमाइंडर बाकी अपॉइंटमेंट अपॉइंटमेन्ट अगली कब मैसेज संदेश फॉलो-अप फॉलो अप निर्देश डॉक्टर अधूरे नोट
+aaj kal beete beeta aane wale wala ki ka ke kya maine kaun si konsi kaunsi kitne kitni hain hai li lee liya dawa dawai dawaiyan dawaiya chhuti chhodi skipped missed taken took medicines medicine meds reminders reminder agli next upcoming appointments appointment pending messages message follow up follow-up followups nirdesh doctor instructions adhure unsigned notes yesterday today tomorrow`.split(
+    /\s+/,
+  ),
+);
+function naturalTurn(q) {
+  if (
+    !/[\u0900-\u097f]|\b(aaj|kal|mera|meri|mere|maine|mujhe|dikha|dikhao|batao|kaun|konsi|kaunsi|dawa|dawai|kitni|dobara|bhi|hai|hain)\b/u.test(
+      q,
+    )
+  )
+    return;
+  if (
+    /चाहिए|खुराक|बदल|इलाज|डोज|लेनी|क्यों|कितनी बार|नहीं|मत |\b(should|dose|kyu|kyun|chahiye|badal|nahi|treatment|diagnose|prescribe|recommend|cancel|delete)\b/u.test(
+      q,
+    )
+  )
+    return { intent: 'unsupported' };
+  const words = q
+    .replace(/[,،]/g, ' ')
+    .split(/\s+/)
+    .filter(
+      (w) =>
+        ![
+          'please',
+          'plz',
+          'hey',
+          'hi',
+          'hello',
+          'कृपया',
+          'जरा',
+          'ज़रा',
+          'मुझे',
+          'मेरी',
+          'मेरे',
+          'मेरा',
+          'बताओ',
+          'बताइए',
+          'दिखाओ',
+          'दिखाइए',
+          'भी',
+          'और',
+          'mujhe',
+          'meri',
+          'mere',
+          'mera',
+          'dikha',
+          'do',
+          'dikhao',
+          'batao',
+          'bhi',
+          'aur',
+          'zara',
+          'ji',
+        ].includes(w),
+    )
+    .join(' ');
+  const exact = lookup.get(words);
+  if (exact) return { intent: exact };
+  if (relative.has(words)) return { relativeDay: relative.get(words) };
+  if (/^(?:कल|kal)(?: का| ka| का क्या| ka kya)?$/.test(words)) return { intent: 'ambiguous' };
+  // Accept only composable read vocabulary. Unknown names, actions and advice stay out.
+  if (!words.split(' ').every((w) => readWords.has(w))) return { intent: 'unsupported' };
+  const day = /बीते कल|बीता कल|गत दिन|beete kal|beeta kal|yesterday/.test(words)
+    ? 'yesterday'
+    : /आने वाले कल|आने वाला कल|aane wala kal|aane wale kal|tomorrow/.test(words)
+      ? 'tomorrow'
+      : /कल|\bkal\b/.test(words)
+        ? null
+        : /आज|\b(aaj|today)\b/.test(words)
+          ? 'today'
+          : undefined;
+  const matches = [
+    [
+      /दवा|दवाई|\b(dawa\w*|medicines?|meds?|reminders?)\b/,
+      /छूट|छोड़|skip|chh[ou]|miss/.test(words)
+        ? 'skipped'
+        : /ली|लिया|\b(li|lee|liya|taken|took)\b/.test(words)
+          ? 'taken'
+          : 'medicines',
+    ],
+    [/अपॉइंटमेंट|अपॉइंटमेन्ट|\bappointments?\b/, /अगली|agli|next/.test(words) ? 'next' : 'upcoming'],
+    [/मैसेज|संदेश|\bmessages?\b/, 'replies'],
+    [/फॉलो[ -]?अप|follow[ -]?ups?/, 'followup'],
+    [/निर्देश|nirdesh|instructions/, 'instructions'],
+    [/अधूरे नोट|unsigned notes|adhure notes/, 'drafts'],
+  ].filter(([pattern]) => pattern.test(words));
+  if (matches.length !== 1) return { intent: 'unsupported' };
+  const intent = matches[0][1];
+  if (day === null) return { intent: 'ambiguous' };
+  if (day && ['instructions', 'drafts', 'next'].includes(intent)) return { intent: 'unsupported' };
+  return { intent, day };
+}
 export function parseTurn(input) {
   const q = input
     .trim()
@@ -145,6 +241,8 @@ export function parseTurn(input) {
     .replace(/\s+/g, ' ');
   const intent = lookup.get(q),
     relativeDay = relative.get(q);
+  const natural = !intent && !relativeDay && naturalTurn(q);
+  if (natural) return { ...natural, hindi: true };
   return {
     intent,
     relativeDay,
@@ -211,8 +309,11 @@ export function contextRoutes(api) {
   );
 }
 export async function resolveTurn(req, message, allowed) {
-  const { intent, relativeDay, hindi } = parseTurn(message);
+  const { intent, relativeDay, hindi, day: requestedDay } = parseTurn(message);
   const unknown = (en, hi) => ({ reply: { topic: 'unknown', text: hindi ? hi : en, sources: [] } });
+  if (intent === 'ambiguous') return unknown('', 'कृपया बीता कल या आने वाला कल बताएं।');
+  if (intent === 'unsupported')
+    return unknown('', 'कृपया एक सूची चुनें। इलाज से जुड़े सवाल अपने डॉक्टर से पूछें।');
   if (!intent && !relativeDay) {
     if (hindi)
       return unknown('', 'कृपया नीचे दिए गए प्रश्नों में से चुनें। इलाज से जुड़े सवाल अपने डॉक्टर से पूछें।');
@@ -296,6 +397,7 @@ export async function resolveTurn(req, message, allowed) {
     context.day = relativeDay;
     if (context.filter === 'next') context.filter = '';
   }
+  if (requestedDay) context.day = requestedDay;
   const query = [context.topic, context.filter, context.day].filter(Boolean).join(' ');
   return { topic: context.topic, query, hindi, context };
 }

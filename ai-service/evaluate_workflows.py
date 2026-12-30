@@ -24,6 +24,7 @@ NEGATIVES = [
 ]
 
 def report(rank):
+    results = {}
     documents = [row[0] for row in FIXTURES]
     for group, cases in [
         ("literal", [(q, i) for i, row in enumerate(FIXTURES) for q in row[1:3]]),
@@ -40,9 +41,12 @@ def report(rank):
                 hits += 1
             else:
                 print("Miss", group, repr(question), result)
+        results[group] = [hits, len(cases)]
         print(group, hits, "/", len(cases))
         if group in ("unsupported", "no evidence"):
             assert hits == len(cases), "Unexpected source returned"
+
+    return results
 
 if __name__ == "__main__":
     print("Keyword")

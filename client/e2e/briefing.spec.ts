@@ -156,3 +156,22 @@ test('mobile Hindi follow-ups keep the topic across reload and the execution gra
   await expect(graph.locator('.flow-inspector')).toContainText('Step 2 of 7');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test('checkpoint survives reload and benchmark switches cohorts on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await loginDemo(page, 'Doctor');
+  await page.goto('/doctor/assistant');
+  await page.getByText(/Worklist review ·/).click();
+  await page.getByRole('button', { name: 'Start review', exact: true }).click();
+  await expect(page.locator('.review-line')).toHaveCount(3);
+  await page.reload();
+  await page.getByText('Worklist review · 3 of 7').click();
+  await page.getByText('Resume review').click();
+  await expect(page.locator('.review-line')).toHaveCount(6);
+  await page.getByText('Resume review').click();
+  await expect(page.locator('.review-line')).toHaveCount(7);
+  await page.getByText('AI performance & search evaluations').click();
+  await page.getByLabel('Evaluation set').selectOption('paraphrase');
+  await expect(page.locator('.review-score span')).toHaveText(['3 / 12', '5 / 12', '12 / 12']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});

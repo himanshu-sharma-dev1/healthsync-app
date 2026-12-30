@@ -1,3 +1,4 @@
+import { checkpointRoutes } from './checkpoints.js';
 import { coordinationRoute } from './coordination.js';
 import { z } from 'zod';
 import { rateLimit } from 'express-rate-limit';
@@ -308,6 +309,7 @@ export function agentRoutes(api, { sandbox, agentDecide }) {
     legacyHeaders: false,
     message: { message: 'Wait a minute before running another briefing.' },
   });
+  checkpointRoutes(api, limit, checks, openTools);
   api.post(
     '/agent/briefing',
     limit,

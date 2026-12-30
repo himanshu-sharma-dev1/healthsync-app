@@ -5,7 +5,6 @@ import threading
 import urllib.request
 from pathlib import Path
 
-
 REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
 BASE = f"https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/{REVISION}/"
 GRAPH = "onnx/model_quint8_avx2.onnx"
@@ -62,7 +61,7 @@ class LocalSearch:
         pooled = (states * mask).sum(axis=1) / mask.sum(axis=1).clip(min=1)
         return pooled / np.linalg.norm(pooled, axis=1, keepdims=True).clip(min=1e-9)
 
-    def rank(self, question, excerpts):
+    def rank(self, question, excerpts, *, vocabulary=True):
         from assistant import lookup_words, rank_sources, tokens
 
         words = lookup_words(question)
@@ -78,11 +77,14 @@ class LocalSearch:
                 scores.extend((vectors @ query).tolist())
         # Keep literal matches even in a long document beyond the token limit.
         literal = rank_sources(question, excerpts)
+        from concepts import concepts
+        requested = concepts(question) if vocabulary else set()
         ranked = []
         for i, score in enumerate(scores):
-            if i in literal or score >= 0.40:
+            overlap = requested & concepts(excerpts[i]) if requested else set()
+            if i in literal or score >= 0.40 or (overlap and overlap == requested):
                 coverage = len(words & tokens(excerpts[i])) / len(words)
-                ranked.append((i, score + 0.18 * coverage))
+                ranked.append((i, score + 0.18 * coverage + 0.32 * len(overlap)))
         return [i for i, _ in sorted(ranked, key=lambda item: -item[1])[:3]]
 
 
