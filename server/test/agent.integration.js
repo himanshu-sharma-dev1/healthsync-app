@@ -354,6 +354,29 @@ for (const [role, names] of Object.entries(expectedTools)) {
   });
 }
 
+test('Gemini chat uses only demo tool inputs, keeps trace evidence and labels local recovery', async () => {
+  const patient = await signIn('patient'),
+    staff = await signIn('doctor');
+  const post = (who, thread = 'new') =>
+    api.post('/api/agent/briefing').set(who).send({ focus: 'shift', mode: 'examples', thread });
+  await post(patient).expect(403);
+  mode = 'ok';
+  const before = calls.length;
+  const answer = (await post(staff).expect(200)).body;
+  assert.match(answer.engine, /gemini/);
+  assert.equal(calls.length, before + 2);
+  assert.ok(answer.trace.length > 2);
+  for (const call of calls.slice(before))
+    assert.deepEqual(Object.keys(call).sort(), ['allowed', 'focus', 'role', 'step', 'totals']);
+  mode = 'offline';
+  try {
+    const result = (await post(staff, answer.threadId).expect(200)).body;
+    assert.equal(result.engine, 'local');
+    assert.equal(result.fallback, true);
+  } finally {
+    mode = 'ok';
+  }
+});
 test('coordination scopes visits, separates operational evidence and rechecks replies', async () => {
   const patient = await signIn('patient'),
     doctor = await signIn('doctor'),
@@ -663,4 +686,58 @@ test('composed Hindi and Hinglish requests preserve filters, clarify dates and d
     assert.equal(r.topic, topic, q);
     assert.match(r.text, expected);
   }
+});
+
+test('saved chats isolate shared logins, restore the right topic and delete only the selected thread', async () => {
+  const patient = await signIn('patient'),
+    other = await signIn('patient');
+  const chat = async (message, thread = 'new') =>
+    (await api.post('/api/ai/chat').set(patient).send({ message, thread }).expect(200)).body;
+  const first = await chat('आज ली गई दवाएं');
+  const second = await chat('आज की अपॉइंटमेंट');
+  const base = '/api/ai/threads';
+  const path = base + '/' + first.threadId;
+  assert.notEqual(first.threadId, second.threadId);
+  assert.equal((await api.get(base).set(patient)).body.length, 2);
+  assert.deepEqual((await api.get(base).set(other)).body, []);
+  await api.get(path).set(other).expect(404);
+  await api.delete(path).set(other).expect(404);
+  await api
+    .post('/api/ai/chat')
+    .set(other)
+    .send({ thread: first.threadId, message: 'And yesterday?' })
+    .expect(404);
+  const follow = await chat('And yesterday?', first.threadId);
+  assert.equal(follow.topic, 'medicines');
+  assert.equal((await api.get(path).set(patient)).body.turns.length, 2);
+  await api.delete(path).set(patient).expect(204);
+  await api.get(path).set(patient).expect(404);
+  assert.equal((await api.get(base).set(patient)).body[0].id, second.threadId);
+});
+
+test('individual history survives another sign-in and expires without exposing a different account', async () => {
+  const credentials = { email: randomUUID() + '@example.test', password: randomUUID() };
+  const first = await api
+    .post('/api/auth/register')
+    .send({ ...credentials, firstName: 'Sample', lastName: 'Visitor' })
+    .expect(201);
+  const result = await api
+    .post('/api/ai/chat')
+    .set('Authorization', 'Bearer ' + first.body.token)
+    .send({ thread: 'new', message: 'आज की अपॉइंटमेंट' })
+    .expect(200);
+  const path = '/api/ai/threads/' + result.body.threadId;
+  const again = await api.post('/api/auth/login').send(credentials).expect(200);
+  const who = { Authorization: 'Bearer ' + again.body.token };
+  await api
+    .get(path)
+    .set(await signIn('patient'))
+    .expect(404);
+  const saved = await api.get(path).set(who).expect(200);
+  assert.equal(saved.body.turns[0].answer.text, result.body.text);
+  await mongoose
+    .model('AssistantThread')
+    .updateOne({ _id: result.body.threadId }, { $set: { expires: new Date(0) } });
+  await api.get(path).set(who).expect(404);
+  assert.deepEqual((await api.get('/api/ai/threads').set(who)).body, []);
 });

@@ -51,12 +51,13 @@ function Usage({ run }: { run: Brief | Past }) {
   );
 }
 function RecentRuns({ retry, busy, cloud }: { retry: (r: Past) => void; busy: boolean; cloud: boolean }) {
+  const { me } = useClinic();
   const { data, error } = useData<Past[]>('/agent/runs', 0);
   if (error) return <Problem error="Could not load recent runs." />;
-  if (!data?.length) return <Performance runs={[]} />;
+  if (!data?.length) return me.role === 'patient' ? null : <Performance runs={[]} />;
   return (
     <>
-      <Performance runs={data} />
+      {me.role !== 'patient' && <Performance runs={data} />}
       <details className="recent-briefs">
         <summary>Recent briefings · {data.length}</summary>
         <small>

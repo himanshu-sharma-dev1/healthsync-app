@@ -1,7 +1,8 @@
+import { beginThread } from './threads.js';
 import { attendance } from './investigation.js';
 import { z } from 'zod';
 import { conversation } from './identity.js';
-import { allow, route, clinicDate, nextDate } from './common.js';
+import { allow, route, clinicDate, nextDate, validId } from './common.js';
 import { loadVisit } from './visits.js';
 import { followUpFor } from './follow-ups.js';
 
@@ -276,6 +277,7 @@ export function contextRoutes(api) {
   api.get(
     '/ai/context',
     route(async (req, res) => {
+      if (req.query.thread) await beginThread(req, req.query.thread);
       const c = await conversation(req);
       if (!c) return res.json({});
       const key = titles[c.filter] ? c.filter : c.topic;
@@ -293,7 +295,9 @@ export function contextRoutes(api) {
   api.delete(
     '/ai/context',
     route(async (req, res) => {
+      if (req.query.thread) await beginThread(req, validId(req.query.thread));
       await conversation(req, null);
+      if (req.thread) await req.thread.save();
       res.sendStatus(204);
     }),
   );

@@ -209,3 +209,37 @@ test('chat keeps the input visible and pairs chronological replies while browsin
   await expect(page.locator('.ai-compose')).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
+
+test('search and resume a saved conversation on a phone without mixing follow-ups', async ({ page }) => {
+  await loginDemo(page, 'Patient');
+  await page.goto('/patient/assistant');
+  await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Coordination' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Suggestions', exact: true }).click();
+  await page.getByRole('button', { name: 'My next appointment', exact: true }).click();
+  await expect(page.locator('.chat-memory')).toContainText('Appointments');
+  await page.getByRole('button', { name: 'New chat', exact: true }).click();
+  await expect(page.locator('.ai-question')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Suggestions', exact: true }).click();
+  await page.getByRole('button', { name: /Which medicines did I mark/ }).click();
+  await expect(page.locator('.chat-memory')).toContainText('Reported taken');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.reload();
+  await expect(page.locator('.ai-question')).toHaveText(/Which medicines/);
+  await page.getByRole('button', { name: 'Chat history' }).click();
+  const drawer = page.getByRole('dialog');
+  await drawer.getByRole('searchbox').fill('appointment');
+  await expect(drawer.locator('.thread-open')).toHaveCount(1);
+  await drawer.locator('.thread-open').click();
+  await expect(page.locator('.chat-memory')).toContainText('Appointments');
+  await page.getByRole('button', { name: 'And tomorrow?' }).click();
+  await expect(page.locator('.ai-question')).toHaveText(['My next appointment', 'And tomorrow?']);
+  await expect(page.locator('.ai-response [role=status]').last()).toHaveText(/Appointments for/);
+  await page.getByRole('button', { name: 'Chat history' }).click();
+  page.once('dialog', (d) => d.accept());
+  await drawer.getByRole('button', { name: 'Delete My next appointment' }).click();
+  await expect(drawer.locator('.thread-open')).toHaveCount(1);
+  await expect(drawer.locator('.thread-open')).toContainText('Which medicines');
+  await drawer.getByRole('button', { name: 'Close history' }).click();
+  await expect(page.locator('.ai-question')).toHaveCount(0);
+});

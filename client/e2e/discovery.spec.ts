@@ -117,7 +117,7 @@ test('the care assistant rechecks an old suggestion and keeps intake private', a
   await page.getByLabel('Ask a question').fill(question);
   const prompt = page.waitForRequest((req) => req.url().endsWith('/api/ai/chat'));
   await page.getByRole('button', { name: 'Ask assistant' }).click();
-  expect((await prompt).postDataJSON()).toEqual({ message: question });
+  expect((await prompt).postDataJSON()).toEqual({ message: question, thread: 'new' });
   const choice = page.getByRole('button', { name: /Dr. Aditi Rao.*09:00/ });
   await expect(choice).toBeVisible();
   await sampleVisit(request, 'Another', 76, '09:00');

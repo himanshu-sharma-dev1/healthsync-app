@@ -1,3 +1,4 @@
+import { beginThread, saveTurn, threadRoutes } from './threads.js';
 import { conversation } from './identity.js';
 import { contextFor, contextRoutes, resolveTurn, localize } from './conversation.js';
 import { attendance, compareSigned } from './investigation.js';
@@ -340,135 +341,143 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
       res.json({ visitId: visit.id, revision, ...visitAnswer(visit, note, topic, message) });
     }),
   );
+  threadRoutes(api);
   api.post(
     '/ai/chat',
     route(async (req, res) => {
-      const { message, focus } = z
-        .object({ message: z.string().trim().min(1).max(500), focus: z.literal('openings').optional() })
+      const { message, focus, thread } = z
+        .object({
+          message: z.string().trim().min(1).max(500),
+          focus: z.literal('openings').optional(),
+          thread: z.string().min(1).optional(),
+        })
         .parse(req.body);
-      if (focus) check(req.user.role === 'patient', 403, 'Only patients can ask about their openings');
-      if (
-        !focus &&
-        ['admin', 'doctor'].includes(req.user.role) &&
-        /\bmiss(?:ed|ing)\b/i.test(message) &&
-        /follow[- ]?ups?/i.test(message) &&
-        /this week|last (?:seven|7) days/i.test(message)
-      ) {
-        const result = await attendance(req.user);
-        await conversation(req, { topic: 'attendance' });
-        return res.json(result);
-      }
-      if (
-        !focus &&
-        req.user.role === 'patient' &&
-        /^(?:what changed since my (?:last|previous) visit|compare my last two (?:visits|appointments))\??$/i.test(
-          message,
-        )
-      ) {
-        await conversation(req, null);
-        return res.json(await compareSigned(req.user));
-      }
-      const turn = focus ? null : await resolveTurn(req, message, allowed[req.user.role]);
-      if (turn?.reply) return res.json(turn.reply);
-      const { topic } = turn || (await send('/choose', { question: message, role: req.user.role }));
-      if (!focus && !contextFor(topic, message)) await conversation(req, null);
-      if (focus && topic !== focus)
-        return res.json({
-          topic: 'unknown',
-          openings: [],
-          sources: [],
-          text: 'This search checks appointment times only. Try “Who is available tomorrow?” or use the directory.',
-        });
-      if (!allowed[req.user.role].includes(topic))
-        return res.json(answer([], req.user.role, 'unknown', message));
-      if (topic === 'openings') return res.json(await openingAnswer(req.user.id, message));
-      if (guides[topic]) return res.json({ topic, sources: [], ...guides[topic] });
-      if (topic === 'labs' || topic === 'pickup') {
-        const data = await careTasks(req.user);
-        const lab = topic === 'labs',
-          patient = req.user.role === 'patient';
-        const items = lab ? data.orders : data.medicines;
-        const isPending = (r) => (lab ? r.status !== 'reviewed' : r.status !== 'fulfilled');
-        const pending = items.filter(isPending);
-        const review = lab && req.user.role === 'doctor' && /review|pending/i.test(message);
-        const requested = review
-          ? items.filter((r) => ['verified', 'rejected'].includes(r.status))
-          : /pending|waiting|not been/i.test(message)
-            ? pending
-            : /released/i.test(message)
-              ? items.filter((r) => !isPending(r))
-              : items;
-        const text =
-          (lab ? 'Lab tests' : 'Prescription pickups') +
-          ' · ' +
-          items.length +
-          ' total, ' +
-          pending.length +
-          ' open. ' +
-          (review
-            ? requested.length + ' need your review.'
-            : patient && lab
-              ? 'Report text appears after doctor review.'
-              : 'Open a source for details.');
-        const sources = requested.slice(0, 8).map((row) => ({
-          id: lab ? row.id : row.visitId + '-' + row.index,
-          label: (patient ? 'Dr. ' + row.doctor : row.patient) + ' · ' + row.date + ' · ' + row.status,
-        }));
-        return res.json({ topic, text, sources, destination: lab ? 'labwork' : 'handoffs' });
-      }
-      if (topic === 'reports') {
-        const day = requestedDay(message);
-        const report = await practiceReport(req.user, {
-          from: day || nextDate(clinicDate(), -6),
-          to: day || clinicDate(),
-        });
-        const t = report.totals;
-        const wait = t.waitSamples
-          ? 'Average wait was ' +
-            t.meanWait +
-            ' min from ' +
-            t.waitSamples +
-            ' paired check-in and start times.'
-          : 'No visits with both a check-in and a start time.';
-        const attendance =
-          t.noShowPercent === null
-            ? 'No completed or missed visits yet.'
-            : t.missed +
-              ' of ' +
-              (t.completed + t.missed) +
-              ' completed or missed visits were missed (' +
-              t.noShowPercent +
-              '%).';
-        res.json({
-          topic,
-          sources: [],
-          destination: 'reports',
-          date: day,
-          text: (day || report.from + ' to ' + report.to) + ' IST · ' + wait + ' ' + attendance,
-        });
-        return;
-      }
-      const fields = {
-        upcoming: 'start',
-        billing:
-          'receipt.number receipt.amount receipt.paidAt receipt.refundedAt paymentMethod refundRequested',
-        medicines: 'doses.status doses.at doses.id doses.name',
-        records: 'records.signedAt records.revision records.medicines.name',
-        instructions: 'records.signedAt records.instructions records.revision',
-        drafts: 'draft.revision',
-        replies: 'messages.sender messages.at',
-        followup: 'followUp followUpOf outreach',
-      };
-      const rows = await Visit.find(scope(req.user))
-        .sort({ start: 1 })
-        .select('status paymentStatus date time patient doctor ' + (fields[topic] || ''));
-      if (topic === 'followup') await linkRechecks(rows);
-      const reply = answer(rows, req.user.role, topic, turn?.query || message);
-      const context = turn?.context || contextFor(topic, message);
-      if (context) await conversation(req, context);
-      res.json(turn?.hindi ? localize(reply, context) : reply);
+      if (!focus) await beginThread(req, thread);
+      const result = await respond(req, message, focus);
+      res.json(await saveTurn(req, message, result));
     }),
   );
+  async function respond(req, message, focus) {
+    if (focus) check(req.user.role === 'patient', 403, 'Only patients can ask about their openings');
+    if (
+      !focus &&
+      ['admin', 'doctor'].includes(req.user.role) &&
+      /\bmiss(?:ed|ing)\b/i.test(message) &&
+      /follow[- ]?ups?/i.test(message) &&
+      /this week|last (?:seven|7) days/i.test(message)
+    ) {
+      const result = await attendance(req.user);
+      await conversation(req, { topic: 'attendance' });
+      return result;
+    }
+    if (
+      !focus &&
+      req.user.role === 'patient' &&
+      /^(?:what changed since my (?:last|previous) visit|compare my last two (?:visits|appointments))\??$/i.test(
+        message,
+      )
+    ) {
+      await conversation(req, null);
+      return await compareSigned(req.user);
+    }
+    const turn = focus ? null : await resolveTurn(req, message, allowed[req.user.role]);
+    if (turn?.reply) return turn.reply;
+    const { topic } = turn || (await send('/choose', { question: message, role: req.user.role }));
+    if (!focus && !contextFor(topic, message)) await conversation(req, null);
+    if (focus && topic !== focus)
+      return {
+        topic: 'unknown',
+        openings: [],
+        sources: [],
+        text: 'This search checks appointment times only. Try “Who is available tomorrow?” or use the directory.',
+      };
+    if (!allowed[req.user.role].includes(topic)) return answer([], req.user.role, 'unknown', message);
+    if (topic === 'openings') return await openingAnswer(req.user.id, message);
+    if (guides[topic]) return { topic, sources: [], ...guides[topic] };
+    if (topic === 'labs' || topic === 'pickup') {
+      const data = await careTasks(req.user);
+      const lab = topic === 'labs',
+        patient = req.user.role === 'patient';
+      const items = lab ? data.orders : data.medicines;
+      const isPending = (r) => (lab ? r.status !== 'reviewed' : r.status !== 'fulfilled');
+      const pending = items.filter(isPending);
+      const review = lab && req.user.role === 'doctor' && /review|pending/i.test(message);
+      const requested = review
+        ? items.filter((r) => ['verified', 'rejected'].includes(r.status))
+        : /pending|waiting|not been/i.test(message)
+          ? pending
+          : /released/i.test(message)
+            ? items.filter((r) => !isPending(r))
+            : items;
+      const text =
+        (lab ? 'Lab tests' : 'Prescription pickups') +
+        ' · ' +
+        items.length +
+        ' total, ' +
+        pending.length +
+        ' open. ' +
+        (review
+          ? requested.length + ' need your review.'
+          : patient && lab
+            ? 'Report text appears after doctor review.'
+            : 'Open a source for details.');
+      const sources = requested.slice(0, 8).map((row) => ({
+        id: lab ? row.id : row.visitId + '-' + row.index,
+        label: (patient ? 'Dr. ' + row.doctor : row.patient) + ' · ' + row.date + ' · ' + row.status,
+      }));
+      return { topic, text, sources, destination: lab ? 'labwork' : 'handoffs' };
+    }
+    if (topic === 'reports') {
+      const day = requestedDay(message);
+      const report = await practiceReport(req.user, {
+        from: day || nextDate(clinicDate(), -6),
+        to: day || clinicDate(),
+      });
+      const t = report.totals;
+      const wait = t.waitSamples
+        ? 'Average wait was ' +
+          t.meanWait +
+          ' min from ' +
+          t.waitSamples +
+          ' paired check-in and start times.'
+        : 'No visits with both a check-in and a start time.';
+      const attendance =
+        t.noShowPercent === null
+          ? 'No completed or missed visits yet.'
+          : t.missed +
+            ' of ' +
+            (t.completed + t.missed) +
+            ' completed or missed visits were missed (' +
+            t.noShowPercent +
+            '%).';
+      return {
+        topic,
+        sources: [],
+        destination: 'reports',
+        date: day,
+        text: (day || report.from + ' to ' + report.to) + ' IST · ' + wait + ' ' + attendance,
+      };
+    }
+    const fields = {
+      upcoming: 'start',
+      billing:
+        'receipt.number receipt.amount receipt.paidAt receipt.refundedAt paymentMethod refundRequested',
+      medicines: 'doses.status doses.at doses.id doses.name',
+      records: 'records.signedAt records.revision records.medicines.name',
+      instructions: 'records.signedAt records.instructions records.revision',
+      drafts: 'draft.revision',
+      replies: 'messages.sender messages.at',
+      followup: 'followUp followUpOf outreach',
+    };
+    const rows = await Visit.find(scope(req.user))
+      .sort({ start: 1 })
+      .select('status paymentStatus date time patient doctor ' + (fields[topic] || ''));
+    if (topic === 'followup') await linkRechecks(rows);
+    const reply = answer(rows, req.user.role, topic, turn?.query || message);
+    const context = turn?.context || contextFor(topic, message);
+    if (context) await conversation(req, context);
+    return turn?.hindi ? localize(reply, context) : reply;
+  }
   const prompt = z.strictObject({ question: z.string().trim().min(1).max(300) });
   async function history(user, question, limits = {}) {
     const previous = await Visit.find({

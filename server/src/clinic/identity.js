@@ -402,7 +402,17 @@ export async function revokeSessions(user) {
 }
 
 // Store only bounded navigation context on this login. Session revocation removes it.
+export const loginScope = (req) => digest(tokenFrom(req));
 export async function conversation(req, value) {
+  if (req.thread) {
+    if (value !== undefined) {
+      req.thread.context = value ? { ...value, at: new Date() } : null;
+      return;
+    }
+    const c = req.thread.context;
+    if (c && Date.now() - new Date(c.at).getTime() < 1800000) return c;
+    return;
+  }
   const match = { digest: digest(tokenFrom(req)), user: req.user._id, expiresAt: { $gt: new Date() } };
   if (value !== undefined) {
     await Session.updateOne(

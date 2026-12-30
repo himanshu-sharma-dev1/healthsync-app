@@ -1,8 +1,9 @@
+import { beginThread, saveTurn } from './threads.js';
 import { checkpointRoutes } from './checkpoints.js';
 import { coordinationRoute } from './coordination.js';
 import { z } from 'zod';
 import { rateLimit } from 'express-rate-limit';
-import { route, clinicDate } from './common.js';
+import { route, clinicDate, check } from './common.js';
 import { Visit, scope, linkRechecks } from './visits.js';
 import { followUpFor } from './follow-ups.js';
 import { careTasks } from './continuity.js';
@@ -38,6 +39,7 @@ const labels = {
   held: 'Awaiting stock',
 };
 const focusSchema = z.strictObject({
+  thread: z.string().min(1).optional(),
   focus: z.enum(['shift', 'handoffs', 'outstanding']),
   mode: z.enum(['local', 'examples']).default('local'),
 });
@@ -314,11 +316,40 @@ export function agentRoutes(api, { sandbox, agentDecide }) {
     '/agent/briefing',
     limit,
     route(async (req, res) => {
-      const { focus, mode } = focusSchema.parse(req.body);
+      const { focus, mode, thread } = focusSchema.parse(req.body);
       const external =
         mode === 'examples' && sandbox && req.user.clinicDemo && req.user.role !== 'patient' && agentDecide;
+      if (thread) {
+        check(
+          external && ['doctor', 'admin'].includes(req.user.role),
+          403,
+          'Only staff sample chats support Gemini.',
+        );
+        await beginThread(req, thread);
+      }
       const result = await briefing(req.user, focus, external);
       await remember(req.user, result);
+      if (thread) {
+        const question = {
+          shift: 'Summarize the sample shift',
+          handoffs: 'Check sample handoffs',
+          outstanding: 'Prioritize outstanding sample work',
+        }[focus];
+        const answer = {
+          topic: 'briefing',
+          engine: result.engine,
+          fallback: result.fallback,
+          trace: result.trace,
+          text:
+            (result.incomplete ? 'Partial check. ' : '') +
+            result.cards.map((c) => c.title + ' · ' + c.total).join('\n'),
+          sources: result.cards.flatMap((c) =>
+            c.sources.slice(0, 1).map((s) => ({ id: c.key, label: s.label, path: s.path })),
+          ),
+        };
+        req.thread.context = null;
+        return res.json(await saveTurn(req, question, answer));
+      }
       res.json(result);
     }),
   );

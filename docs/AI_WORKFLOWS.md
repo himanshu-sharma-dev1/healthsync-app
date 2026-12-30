@@ -12,7 +12,13 @@ Start with a fictional patient who remembers discussing a diary but cannot find 
 
 **Chat** opens first for patients, doctors and administrators. The newest question and reply appear together at the bottom of the conversation. Source links and booking choices stay with the reply that produced them. The lightbulb opens **Suggestions**. Choose a question or close the list to return to the conversation. An unsent draft stays in the input when you use a suggestion.
 
-**Briefing** contains the worklist review, performance comparison and recent runs. Lab and pharmacy accounts open directly here. Doctors and administrators can switch to **Coordination** and use **Continue in assistant** to return to chat with a selected visit. Switching views keeps the conversation on this page. Reloading keeps the session topic when available and removes the visible transcript.
+**New chat** starts a separate topic. Pick a recent chat or search by title in the sidebar. On a phone, tap the history clock. Answers are snapshots from the time shown. Ask again to refresh the information or open a linked record. The list shows the 60 most recent chats, each with up to 30 exchanges. Only conversations started after this update are saved.
+
+Individual accounts can reopen chats for seven days after the last message. Shared demo histories are private to the current login and expire after 12 hours of inactivity. Use the trash icon to delete a conversation. **Clear context** forgets the topic but keeps the transcript.
+
+**Gemini** in doctor and administrator demo chats offers three fictional worklist checks when configured. Choose **Summarize the sample shift** and expand **Execution details** to see which steps ran. Only controlled task and role names, queue names and aggregate sample counts go to the planner. Typed questions and record lookups stay local. The reply identifies local fallback if planning fails.
+
+**Briefing** shows the worklist review. Staff can also inspect performance and recent runs. Lab and pharmacy accounts open directly here. Doctors and administrators can switch to **Coordination** and use **Continue in assistant** to return to chat with a selected visit. Switching views keeps the conversation on this page. Reloading a saved chat restores its transcript.
 
 ## Where each kind of assistance belongs
 
@@ -130,7 +136,7 @@ These workflows use local record queries, field matching and extractive drafting
 
 In Assistant, choose **हिन्दी** and try **आज ली गई दवाएं** as a patient. Switch to English and ask **And yesterday?**. Doctors and administrators can start with **इस हफ्ते कितने फॉलो-अप छूटे?** and compare the previous seven days. Use **Continue in assistant** from a case to check its current owner or booking status.
 
-The login session remembers the topic, date range, filters or selected case across reloads. Follow-ups query authorized records again. After 30 minutes of inactivity the assistant ignores the previous context. **Clear context** removes it immediately. Separate logins have independent contexts. Hindi and Romanized Hindi support covers selected questions and summaries. Signed directions and record excerpts stay in their original language.
+Each saved chat remembers its own topic, date range, filters or selected case across reloads. Follow-ups query authorized records again. After 30 minutes of inactivity the assistant ignores the previous context. **Clear context** removes it immediately. Shared demo logins have independent contexts. Hindi and Romanized Hindi support covers selected questions and summaries. Signed directions and record excerpts stay in their original language.
 
 Run a briefing and open **How this was checked → Execution details**. Select a step to inspect the recorded tool result and timing. Bars compare each step to the longest step in that run. The graph shows recorded execution order.
 
