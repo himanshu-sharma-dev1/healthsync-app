@@ -1,3 +1,4 @@
+import { AnswerTools } from './AnswerTools';
 import { Coordination } from './Coordination';
 import { Briefing } from './Briefing';
 import { OpeningChoices, type Opening } from './OpeningAssistant';
@@ -103,6 +104,7 @@ export function Assistant() {
       'How do I book an appointment?',
       'How do I join a video call?',
       'Which conversations need a reply?',
+      'Unresolved payments',
       'My receipts',
       'How much did I pay?',
     ],
@@ -187,6 +189,11 @@ export function Assistant() {
 
   const [view, setView] = useState(!chat || params.has('focus') ? 'briefing' : 'chat');
   const [show, setShow] = useState(false);
+  const [query, filterPrompts] = useState('');
+  const composer = useRef<HTMLInputElement>(null);
+  const matches = (hi ? hindiExamples : examples)[me.role].filter((t) =>
+    t.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   const [pending, setPending] = useState('');
   const thread = useRef<HTMLDivElement>(null);
 
@@ -323,11 +330,13 @@ export function Assistant() {
       ? []
       : latestAnswer.topic === 'upcoming' && !latestAnswer.sources.length
         ? ['Who has openings tomorrow afternoon?']
-        : latestAnswer.topic === 'instructions' || latestAnswer.topic === 'records'
-          ? ['Medication reminders', 'When is my next follow-up?']
-          : latestAnswer.topic === 'medicines'
-            ? ['My latest instructions']
-            : [];
+        : latestAnswer.topic === 'billing'
+          ? ['My receipts', 'Unresolved payments'].filter((t) => t !== replies.at(-1)?.question)
+          : latestAnswer.topic === 'instructions' || latestAnswer.topic === 'records'
+            ? ['Medication reminders', 'When is my next follow-up?']
+            : latestAnswer.topic === 'medicines'
+              ? ['My latest instructions']
+              : [];
   const empty = !pending && !replies.length && !current;
   return (
     <section className={'care-ai ' + (chat ? 'with-history' : '')} data-view={view}>
@@ -425,7 +434,7 @@ export function Assistant() {
               )}
               {current && saved.isLoading && <p>Opening conversation…</p>}
               {replies.map(({ question: q, answer, at }, i) => (
-                <div className="ai-turn" key={i} ref={!pending && i === replies.length - 1 ? latest : null}>
+                <div className="ai-turn" key={at} ref={!pending && i === replies.length - 1 ? latest : null}>
                   <p className="ai-question">{q}</p>
                   <div className="ai-response">
                     <Sparkles />
@@ -475,29 +484,59 @@ export function Assistant() {
                           <ArrowUpRight />
                         </button>
                       )}
-                      {answer.sources.map((s) => (
-                        <button
-                          className="item"
-                          key={s.id}
-                          onClick={() =>
-                            go(
-                              s.path ||
-                                (answer.topic === 'medicines'
-                                  ? 'medicines?entry='
-                                  : answer.topic === 'pickup'
-                                    ? 'care?view=pharmacy&item='
-                                    : answer.topic === 'labs'
-                                      ? 'care?view=labs&item='
-                                      : answer.topic === 'replies'
-                                        ? 'messages?visit='
-                                        : 'visit/') + s.id,
-                            )
-                          }
-                        >
-                          {s.label}
-                          <ArrowUpRight />
-                        </button>
-                      ))}
+                      <div className="ai-evidence">
+                        {answer.sources.map((s) => (
+                          <button
+                            className="item"
+                            key={s.id}
+                            onClick={() =>
+                              go(
+                                s.path ||
+                                  (answer.topic === 'medicines'
+                                    ? 'medicines?entry='
+                                    : answer.topic === 'pickup'
+                                      ? 'care?view=pharmacy&item='
+                                      : answer.topic === 'labs'
+                                        ? 'care?view=labs&item='
+                                        : answer.topic === 'replies'
+                                          ? 'messages?visit='
+                                          : 'visit/') + s.id,
+                              )
+                            }
+                          >
+                            {s.label}
+                            <ArrowUpRight />
+                          </button>
+                        ))}
+                      </div>
+                      <AnswerTools
+                        text={[answer.text, answer.quote].filter(Boolean).join('\n')}
+                        topic={answer.topic}
+                        hi={hi}
+                        busy={busy}
+                        edit={
+                          answer.engine
+                            ? undefined
+                            : () => {
+                                if (
+                                  question.trim() &&
+                                  question !== q &&
+                                  !window.confirm(hi ? 'मौजूदा सवाल बदलें?' : 'Replace the current draft?')
+                                )
+                                  return;
+                                setQuestion(q);
+                                composer.current?.focus();
+                              }
+                        }
+                        repeat={
+                          i !== replies.length - 1 || (answer.engine && !gemini)
+                            ? undefined
+                            : () => {
+                                const focus = focusOptions.find(([, text]) => text === q)?.[0];
+                                if (!answer.engine || focus) ask(q, false, answer.engine ? focus : undefined);
+                              }
+                        }
+                      />
                     </div>
                   </div>
                 </div>
@@ -550,7 +589,24 @@ export function Assistant() {
                     <X />
                   </button>
                 </div>
-                {prompts.map((t) => (
+                <input
+                  type="search"
+                  aria-label={hi ? 'सुझाव खोजें' : 'Filter suggestions'}
+                  placeholder={hi ? 'सुझाव खोजें' : 'Filter suggestions…'}
+                  value={query}
+                  onChange={(e) => filterPrompts(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setShow(false);
+                  }}
+                />
+                {!matches.length && (
+                  <p>
+                    {hi
+                      ? 'कोई सुझाव नहीं मिला'
+                      : 'No matches. Try another word or type your own question below.'}
+                  </p>
+                )}
+                {matches.map((t) => (
                   <button key={t} disabled={busy} onClick={() => ask(t)}>
                     {t}
                     <ArrowUpRight />
@@ -622,6 +678,7 @@ export function Assistant() {
                   title={label}
                   disabled={busy}
                   onClick={() => {
+                    filterPrompts('');
                     setShow(!show);
                     setPlanner(false);
                   }}
@@ -630,6 +687,7 @@ export function Assistant() {
                   <span>{label}</span>
                 </button>
                 <input
+                  ref={composer}
                   id="assistant-question"
                   aria-label={hi ? 'सवाल पूछें' : 'Ask a question'}
                   value={question}

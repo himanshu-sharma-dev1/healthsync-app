@@ -24,7 +24,7 @@ const views: Record<string, (v: Visit) => boolean> = {
 };
 
 export function Billing() {
-  const { visits, open, me, go } = useClinic();
+  const { visits, open, me, go, config } = useClinic();
   const [params, setParams] = useSearchParams();
   const { run, busy, error } = useAction();
   const result = params.get('stripe');
@@ -55,7 +55,14 @@ export function Billing() {
         : 'Clinic payments';
   return (
     <>
-      <Heading title={heading} sub="Test transactions in INR. No real money changes hands." />
+      <Heading
+        title={heading}
+        sub={
+          me.role === 'patient' && !config.stripePayment && !config.onlinePayment
+            ? 'Local test payments only. Stripe and Razorpay are not connected.'
+            : 'Test transactions in INR. No real money changes hands.'
+        }
+      />
       {result && (
         <p className="hint">
           {busy

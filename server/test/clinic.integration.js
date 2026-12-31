@@ -517,6 +517,9 @@ test(
     await act(patient, pendingId, 'pay', { scenario: 'delayed', requestId: randomUUID() }).expect(200);
     const ask = async (user, message) =>
       (await api.post('/api/ai/chat').set(user).send({ message }).expect(200)).body;
+    const guidance = await ask(patient, 'Unresolved payments');
+    assert.match(guidance.text, /Check payment.*Do not pay again/);
+    assert.doesNotMatch(guidance.text, /awaiting checkout/);
     const review = await ask(admin, 'Unresolved payments');
     assert.ok(review.sources.some((s) => s.id === pendingId));
     assert.ok(!review.sources.some((s) => s.id === id));

@@ -123,7 +123,9 @@ function answer(rows, role, topic, question) {
   let matches;
   // Apply explicit qualifiers inside the permitted lookup. A matched topic alone
   // is too broad for questions about one prescription or unresolved payments.
-  if (topic === 'billing' && /\b(unresolved|pending|issues?|unconfirmed|outstanding|owe)\b/i.test(question)) {
+  const unresolved =
+    topic === 'billing' && /\b(unresolved|pending|issues?|unconfirmed|outstanding|owe)\b/i.test(question);
+  if (unresolved) {
     title = 'Unresolved payments';
     filter = (v) =>
       (v.status === 'reserved' && ['failed', 'review', 'pending'].includes(v.paymentStatus)) ||
@@ -198,6 +200,24 @@ function answer(rows, role, topic, question) {
   let text = title + ' · ' + found.length + ' matching visit' + (found.length === 1 ? '' : 's') + '.';
   if (totals) text += ' ' + totals;
   else if (found.length && ['billing', 'activity'].includes(topic)) text += ' ' + breakdown + '.';
+  if (unresolved && role === 'patient') {
+    const due = found.filter(
+      (v) =>
+        v.status === 'reserved' &&
+        ['pending', 'failed'].includes(v.paymentStatus) &&
+        v.paymentMethod !== 'desk',
+    );
+    if (due.length)
+      text +=
+        ' Reserved visits awaiting checkout: ' +
+        rupees.format(due.reduce((total, v) => total + v.amount, 0) / 100) +
+        '. Open a visit to check its hold before paying.';
+    if (found.some((v) => v.paymentStatus === 'review'))
+      text += ' For payments in review, use Check payment on the original visit. Do not pay again.';
+    if (found.some((v) => v.paymentMethod === 'desk' && v.paymentStatus === 'pending'))
+      text += ' Reception will record your desk payment.';
+    if (found.some((v) => v.refundRequested)) text += ' A requested refund still needs confirmation.';
+  }
   if (found.length && topic === 'cancellations')
     text +=
       ' The event history identifies who cancelled each visit. Reasons cannot be inferred from those events.';
@@ -461,7 +481,7 @@ export function assistantRoutes(api, { assistantUrl, notifyConsent }) {
     const fields = {
       upcoming: 'start',
       billing:
-        'receipt.number receipt.amount receipt.paidAt receipt.refundedAt paymentMethod refundRequested',
+        'amount receipt.number receipt.amount receipt.paidAt receipt.refundedAt paymentMethod refundRequested',
       medicines: 'doses.status doses.at doses.id doses.name',
       records: 'records.signedAt records.revision records.medicines.name',
       instructions: 'records.signedAt records.instructions records.revision',

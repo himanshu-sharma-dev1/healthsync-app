@@ -4,6 +4,7 @@ import { api, appointment, money, stamp, time, useAction, useClinic } from '../a
 import { Dialog, Panel, PaymentStatus, Problem } from '../ui';
 import type { Visit } from '../types';
 import { openTestCheckout } from './razorpay';
+import './checkout.css';
 import { download } from './Documents';
 
 function Hold({ expiresAt }: { expiresAt: string }) {
@@ -108,8 +109,7 @@ export function Checkout({ v }: { v: Visit }) {
   const online = stripe || v.paymentMethod === 'razorpay';
   const gateway = stripe ? 'stripe' : 'checkout';
   const label = stripe ? 'Stripe' : 'Razorpay';
-  const simulation =
-    v.testProvider === 'stripe' ? 'Stripe' : v.testProvider === 'razorpay' ? 'Razorpay' : '';
+  const simulation = v.testProvider === 'stripe' ? 'Stripe' : v.testProvider === 'razorpay' ? 'Razorpay' : '';
   const openStripe = async () => {
     const { url } = await api<{ url: string }>(appointment(v.id, 'stripe'), {});
     if (!url.startsWith('https://checkout.stripe.com/')) throw Error('Unable to open Stripe Test Mode.');
@@ -120,6 +120,7 @@ export function Checkout({ v }: { v: Visit }) {
   const external = !!v.receipt?.method;
   const canOperate = me.role !== 'doctor';
   const canTest = config.testPayments || config.sandbox;
+  const hosted = me.role === 'patient' && (config.stripePayment || config.onlinePayment);
   const review = v.paymentStatus === 'review';
   const canPay = me.role !== 'doctor' && v.status === 'reserved' && !review;
   const canMove = ['reserved', 'confirmed'].includes(v.status) && !review;
@@ -151,16 +152,34 @@ export function Checkout({ v }: { v: Visit }) {
           {v.paymentStatus === 'failed' && (
             <Problem error="Payment declined. Your slot is still held. Try again or change the payment method." />
           )}
-          {canTest && <BuiltInPayment v={v} busy={busy} run={run} />}
-          {config.stripePayment && me.role === 'patient' && (
-            <button disabled={busy} className="secondary" onClick={() => run(openStripe)}>
-              Open Stripe Test Mode
-            </button>
+          {hosted && (
+            <section className="gateway-options" aria-label="Provider checkout">
+              <small>Provider checkout · Test funds only</small>
+              <div>
+                {config.stripePayment && (
+                  <button disabled={busy} className="secondary" onClick={() => run(openStripe)}>
+                    <CreditCard /> Open Stripe Test Mode
+                  </button>
+                )}
+                {config.onlinePayment && (
+                  <button
+                    disabled={busy}
+                    className="secondary"
+                    onClick={() => run(() => openTestCheckout(v.id))}
+                  >
+                    <Smartphone /> Open Razorpay Test Mode
+                  </button>
+                )}
+              </div>
+            </section>
           )}
-          {config.onlinePayment && me.role === 'patient' && (
-            <button disabled={busy} className="secondary" onClick={() => run(() => openTestCheckout(v.id))}>
-              Open Razorpay Test Mode
-            </button>
+          {canTest && (
+            <>
+              <small className="local-payment-label">
+                {hosted ? 'Or simulate locally' : 'Local simulation · No bank transaction'}
+              </small>
+              <BuiltInPayment v={v} busy={busy} run={run} />
+            </>
           )}
           {!config.sandbox && (
             <button

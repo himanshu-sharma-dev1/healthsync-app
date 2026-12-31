@@ -36,12 +36,21 @@ For this path, use an individual patient account and an individual admin account
 
 ## Optional external test adapters
 
-These integrations are **off on the configured deployment**. Leave the private files absent for the built-in examples. The external paths are included for a developer with a test merchant account. Keep fictional input throughout.
+If Payments says **Local test payments only**, the deployment has no configured merchant checkout. Leave the private files absent for the built-in examples. The external paths are included for a developer with a test merchant account. Keep fictional input throughout.
 
 | Provider | Domain configuration read at startup | Browser entry |
 | --- | --- | --- |
 | Stripe | `.clinic/private/stripe.json` with `secretKey` beginning with `sk_test_` and `origin` equal to the exact browser origin without a trailing slash | **Open Stripe Test Mode** |
 | Razorpay | `.clinic/private/razorpay.json` with a `keyId` beginning with `rzp_test_` and the corresponding `secret` | **Open Razorpay Test Mode** |
+
+On the iktaratech.com domain deployment, run one of these from the project root in a private interactive terminal as the host operator. Enter only test credentials at the hidden prompts.
+
+```sh
+python3 scripts/connect-test-payments.py stripe
+python3 scripts/connect-test-payments.py razorpay
+```
+
+The helper installs one new configuration, refuses to overwrite existing files and restarts the clinic service. Run it between visits. It checks the format locally. To verify merchant access, reload and reserve a fictional visit, select **Provider checkout**, complete a provider test payment, then reload and verify the receipt. **Quick pay**, **Card** and **UPI** in the local section always simulate. A provider error never initiates a local payment.
 
 The Compose domain profile sets `CLINIC_STRIPE_FILE` and `CLINIC_RAZORPAY_FILE`. Files live outside Git, under the operator's private `.clinic` directory. They must be readable by the unprivileged clinic process. Restart the clinic after changing them and check the two config endpoints. The browser reads booleans named `stripePayment`, `onlinePayment` (Razorpay) and `testPayments` (built-in). A shared domain installation reads the same optional merchant configuration for both processes. Use a dedicated test deployment if the shared examples should have no external checkout. The application rejects live-key prefixes.
 

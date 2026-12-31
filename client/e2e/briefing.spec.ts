@@ -243,3 +243,27 @@ test('search and resume a saved conversation on a phone without mixing follow-up
   await drawer.getByRole('button', { name: 'Close history' }).click();
   await expect(page.locator('.ai-question')).toHaveCount(0);
 });
+
+test('filter billing suggestions, reuse an answer and open payments from chat', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await loginDemo(page, 'Patient');
+  await page.goto('/patient/assistant');
+  await page.getByRole('button', { name: 'Suggestions', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Filter suggestions' }).fill('unresolved');
+  await expect(page.locator('.ai-options > button')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Unresolved payments' }).click();
+  const answer = page.locator('.ai-response [role=status]');
+  await expect(answer).toContainText('Unresolved payments');
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toEqual(await answer.innerText());
+  await page.getByRole('button', { name: 'Edit question' }).click();
+  await expect(page.locator('#assistant-question')).toHaveValue('Unresolved payments');
+  await page.locator('#assistant-question').fill('Unsaved question');
+  await page.locator('.answer-tools').getByRole('button', { name: 'Check again' }).click();
+  await expect(answer).toHaveCount(2);
+  await expect(page.locator('#assistant-question')).toHaveValue('Unsaved question');
+  await page.locator('.answer-tools').last().getByRole('button', { name: 'Payments & receipts' }).click();
+  await expect(page.getByRole('heading', { name: 'Payments & receipts' })).toBeVisible();
+  await expect(page.getByText(/Stripe and Razorpay are not connected/)).toBeVisible();
+});

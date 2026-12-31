@@ -12,6 +12,8 @@ Start with a fictional patient who remembers discussing a diary but cannot find 
 
 **Chat** opens first for patients, doctors and administrators. The newest question and reply appear together at the bottom of the conversation. Source links and booking choices stay with the reply that produced them. The lightbulb opens **Suggestions**. Choose a question or close the list to return to the conversation. An unsent draft stays in the input when you use a suggestion.
 
+Filter suggestions by keyword, then choose a question. **Edit question** loads a local question into the composer for a new turn. **Copy** copies the answer text and any excerpt to the device clipboard. **Check again** reruns the latest question with current context and keeps any unsent draft. For a patient, **Unresolved payments** separates amounts awaiting checkout from transactions under review. Use a source link to open a specific visit or **Payments & receipts** to see the ledger. The assistant cannot submit a payment.
+
 **New chat** starts a separate topic. Pick a recent chat or search by title in the sidebar. On a phone, tap the history clock. Answers are snapshots from the time shown. Ask again to refresh the information or open a linked record. The list shows the 60 most recent chats, each with up to 30 exchanges. Only conversations started after this update are saved.
 
 Individual accounts can reopen chats for seven days after the last message. Shared demo histories are private to the current login and expire after 12 hours of inactivity. Use the trash icon to delete a conversation. **Clear context** forgets the topic but keeps the transcript.

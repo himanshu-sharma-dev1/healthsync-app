@@ -199,6 +199,7 @@ for (const [i, provider] of ['Stripe', 'Razorpay'].entries()) {
         if (/(razorpay|stripe)\.com/.test(r.url())) calls.push(r.url());
       });
       await login(page, 'maya');
+      await page.setViewportSize({ width: 360, height: 800 });
       await reserve(page, i ? '15:00' : '14:00');
       const methods = page.getByRole('group', { name: 'Payment method' });
       await expect(methods.getByRole('radio', { name: /Quick pay/ })).toBeChecked();
